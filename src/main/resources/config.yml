@@ -1,0 +1,10 @@
+starting-stardust: 3
+animation-seconds: 5
+# false = plain text bar for testing without the resource pack
+use-resource-pack: true
+flow-seconds: 15
+hot-bath-seconds: 10
+# Damage is in health points (2 = one heart)
+vortex-damage: 8
+hot-bath-damage: 3
+drown-damage: 2

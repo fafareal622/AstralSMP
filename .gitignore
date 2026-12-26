@@ -1,0 +1,23 @@
+# Maven
+target/
+
+# Output of make_pack.py
+/pack/
+/AstralPack.zip
+/flow_preview.gif
+/strip.png
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+
+# Local test server
+/run/
+
+# OS
+.DS_Store
+Thumbs.db

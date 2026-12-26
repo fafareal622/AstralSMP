@@ -1,0 +1,11 @@
+name: AstralSMP
+version: 1.0.0
+main: me.astralsmp.AstralPlugin
+api-version: '26.3'
+commands:
+  astral:
+    description: Astral SMP stars
+    usage: /astral <star|info|trust|withdraw|ability|start|set|give>
+permissions:
+  astral.admin:
+    default: op
