@@ -1,6 +1,6 @@
 name: AstralSMP
 version: 1.0.0
-main: me.astralsmp.AstralPlugin
+main: new.astralsmp.AstralPlugin
 api-version: '26.3'
 commands:
   astral:
