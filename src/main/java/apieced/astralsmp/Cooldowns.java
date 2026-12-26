@@ -1,4 +1,4 @@
-package me.astralsmp;
+package apieced.astralsmp;
 
 import java.util.*;
 import java.util.function.Predicate;

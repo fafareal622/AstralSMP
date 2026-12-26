@@ -1,6 +1,6 @@
 # AstralSMP
 
-A Paper plugin for an SMP where every player is given an elemental star. Stars are powered by stardust, which you lose when you die. Landing hits fills a combo bar, and the Ocean star turns a full bar into a flow state.
+A Paper plugin for an SMP where every player is given a star. Stars are powered by stardust, which you lose when you die. Landing hits fills a combo bar, and the Ocean star turns a full bar into a flow state.
 
 ## Stars
 
@@ -48,24 +48,97 @@ Admin commands need the `astral.admin` permission, which operators have by defau
 
 ## Building
 
-You need JDK 25 or newer and Maven. The plugin targets Paper 26.3.
+You need **JDK 25 or newer**. You don't need to install Maven: the included `mvnw` script downloads the right version the first time you run it. The plugin targets Paper 26.3.
+
+### 1. Install the JDK
+
+**Fedora**
 
 ```sh
-mvn package
+sudo dnf install java-25-openjdk-devel
 ```
 
-Copy `target/AstralSMP.jar` into the server's `plugins` folder and restart.
+The `-devel` package matters. Without it you only get the Java runtime, which can't compile code.
 
-### Resource pack
-
-The combo bar uses a custom font from a resource pack. To build it you need Python 3 and Pillow:
+**Ubuntu / Debian**
 
 ```sh
-pip install pillow
+sudo apt install openjdk-25-jdk
+```
+
+If your release doesn't have this package, use a JDK from [Adoptium](https://adoptium.net/temurin/releases/?version=25).
+
+**Windows**
+
+Install JDK 25 or newer from [Adoptium](https://adoptium.net/temurin/releases/?version=25).
+
+### 2. Build the plugin
+
+Run this from the project folder.
+
+**Linux**
+
+```sh
+./mvnw package
+```
+
+**Windows (PowerShell)**
+
+```powershell
+.\mvnw.cmd package
+```
+
+The plugin is saved as `target/AstralSMP.jar`. Copy it into your server's `plugins` folder and restart the server.
+
+### 3. Build the resource pack
+
+The combo bar uses a custom font from a resource pack. To play without it, set `use-resource-pack: false` in the config for a plain text bar.
+
+Building the pack needs Python 3 and Pillow.
+
+**Fedora**
+
+```sh
+sudo dnf install python3-pillow
+python3 make_pack.py
+```
+
+**Ubuntu / Debian**
+
+```sh
+sudo apt install python3-pil
+python3 make_pack.py
+```
+
+**Windows (PowerShell)**
+
+```powershell
+python -m pip install pillow
 python make_pack.py
 ```
 
-This creates `AstralPack.zip` for players to install, plus `flow_preview.gif` and `strip.png` to preview the bar. To play without the pack, set `use-resource-pack: false` in the config for a plain text bar.
+This creates `AstralPack.zip` for players to install, plus `flow_preview.gif` and `strip.png` to preview the bar.
+
+### Troubleshooting
+
+**`release version 25 not supported`**: Maven is using an older JDK. Run `./mvnw -version` (`.\mvnw.cmd -version` on Windows) to see which one, then point `JAVA_HOME` at the newer JDK for the current terminal:
+
+```sh
+# Fedora
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk
+```
+
+```sh
+# Ubuntu / Debian (64-bit Intel/AMD)
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
+```
+
+```powershell
+# Windows: change the path to match your JDK folder
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-26.0.2"
+```
+
+**`./mvnw: Permission denied`** on Linux: run `chmod +x mvnw`.
 
 ## Configuration
 

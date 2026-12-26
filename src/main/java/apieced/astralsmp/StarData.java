@@ -1,4 +1,4 @@
-package me.astralsmp;
+package apieced.astralsmp;
 
 import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
