@@ -1,9 +1,5 @@
 package apieced.astralsmp;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
@@ -23,18 +19,30 @@ public class StarItem {
     public ItemStack create(StarType type) {
         ItemStack item = new ItemStack(Material.NETHER_STAR);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text("✦ " + type.display + " Star", TextColor.color(type.color.asRGB()))
-                .decoration(TextDecoration.ITALIC, false));
-        meta.lore(List.of(Component.text("Equip it with /astral star", NamedTextColor.GRAY)));
+        meta.displayName(Text.fade("✦ " + type.display + " Star", type.light, type.main));
+        meta.lore(List.of(
+                Text.grey("Primary: " + type.abilityName(Ability.PRIMARY)),
+                Text.grey("Secondary: " + type.abilityName(Ability.SECONDARY)),
+                Text.grey("Equip it in your star slot")));
         meta.setMaxStackSize(1);
         meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, type.name());
         item.setItemMeta(meta);
         return item;
     }
 
+    /** True for any star, including types that no longer exist. Those shouldn't become crafting material. */
+    public boolean is(ItemStack item) {
+        return name(item) != null;
+    }
+
+    /** The star's type, or null if this isn't a star that can be used. */
     public StarType read(ItemStack item) {
-        if (item == null || !item.hasItemMeta()) return null;
-        String name = item.getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING);
+        String name = name(item);
         return name == null ? null : StarType.parse(name);
+    }
+
+    private String name(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return null;
+        return item.getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING);
     }
 }

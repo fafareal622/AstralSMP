@@ -1,117 +1,184 @@
 package apieced.astralsmp;
 
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Level;
 
+/**
+ * Who has which star, saved in players.yml. Everything is kept in memory. Changes are
+ * written once a second, away from the main thread.
+ */
 public class StarData {
-    public static final int MAX = 3;
-    private static final String[] STATES = {"Dying", "Damaged", "Lighted", "Shining"};
-    private final File file;
-    private final YamlConfiguration yaml;
+    private static class Profile {
+        StarType type;
+        boolean equipped = true;
+        int dust;
+        final Set<UUID> trusted = new HashSet<>();
+    }
+
     private final AstralPlugin plugin;
+    private final Path file;
+    private final Map<UUID, Profile> profiles = new HashMap<>();
+    private final Object writing = new Object();
+    private long version, written; // so an older save can't replace a newer one
+    private boolean started, changed;
 
     public StarData(AstralPlugin plugin) {
         this.plugin = plugin;
-        plugin.getDataFolder().mkdirs();
-        file = new File(plugin.getDataFolder(), "players.yml");
-        yaml = YamlConfiguration.loadConfiguration(file);
+        file = plugin.getDataFolder().toPath().resolve("players.yml");
+        load();
     }
 
-    public static String state(int dust) {
-        return STATES[Math.max(0, Math.min(MAX, dust))];
+    private void load() {
+        if (!Files.exists(file)) return;
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            yaml.load(file.toFile());
+        } catch (IOException | InvalidConfigurationException e) {
+            // Carrying on would replace everyone's stars with an empty file
+            throw new IllegalStateException("players.yml can't be read. Fix or remove it, then restart.", e);
+        }
+        started = yaml.getBoolean("started");
+        var players = yaml.getConfigurationSection("players");
+        if (players == null) return;
+        for (String key : players.getKeys(false)) {
+            var section = players.getConfigurationSection(key);
+            if (section == null) continue;
+            Profile profile = new Profile();
+            profile.type = StarType.parse(section.getString("type", ""));
+            profile.equipped = section.getBoolean("equipped", true);
+            profile.dust = Math.clamp(section.getInt("dust"), 0, StarState.MAX_DUST);
+            section.getStringList("trusted").forEach(id -> profile.trusted.add(UUID.fromString(id)));
+            profiles.put(UUID.fromString(key), profile);
+        }
     }
 
-    private static String path(UUID id) {
-        return "players." + id + ".";
+    private Profile edit(UUID id) {
+        changed = true;
+        return profiles.computeIfAbsent(id, k -> new Profile());
     }
 
-    /** The player's star, equipped or not. Null if they never had one. */
+    /** The player's star, equipped or not. Null if they never had one, or it was removed from the game. */
     public StarType owned(UUID id) {
-        String name = yaml.getString(path(id) + "type");
-        return name == null ? null : StarType.parse(name);
+        Profile profile = profiles.get(id);
+        return profile == null ? null : profile.type;
     }
 
     /** The equipped star, or null. */
     public StarType type(UUID id) {
-        return yaml.getBoolean(path(id) + "equipped", true) ? owned(id) : null;
+        Profile profile = profiles.get(id);
+        return profile == null || !profile.equipped ? null : profile.type;
     }
 
     public int dust(UUID id) {
-        return Math.max(0, Math.min(MAX, yaml.getInt(path(id) + "dust", 0)));
+        Profile profile = profiles.get(id);
+        return profile == null ? 0 : profile.dust;
     }
 
-    /** True when passives and abilities should work. */
-    public boolean isPowered(UUID id) {
-        return type(id) != null && dust(id) > 0;
+    public StarState state(UUID id) {
+        return StarState.of(dust(id));
+    }
+
+    /** The equipped star if it has any stardust, or null. Passives and abilities need this. */
+    public StarType powered(UUID id) {
+        return dust(id) > 0 ? type(id) : null;
     }
 
     public void setDust(UUID id, int amount) {
-        yaml.set(path(id) + "dust", Math.max(0, Math.min(MAX, amount)));
-        save();
+        edit(id).dust = Math.clamp(amount, 0, StarState.MAX_DUST);
     }
 
     /** Sets and equips a star. Existing stardust is kept. */
     public void setType(UUID id, StarType type) {
-        if (owned(id) == null) {
-            yaml.set(path(id) + "dust",
-                    Math.max(0, Math.min(MAX, plugin.getConfig().getInt("starting-stardust", MAX))));
-        }
-        yaml.set(path(id) + "type", type.name());
-        yaml.set(path(id) + "equipped", true);
-        save();
+        Profile profile = edit(id);
+        if (profile.type == null) profile.dust = plugin.settings().startingStardust();
+        profile.type = type;
+        profile.equipped = true;
     }
 
     public void unequip(UUID id) {
-        yaml.set(path(id) + "equipped", false);
-        save();
+        edit(id).equipped = false;
     }
 
     public Set<UUID> trusted(UUID owner) {
-        Set<UUID> set = new HashSet<>();
-        for (String s : yaml.getStringList(path(owner) + "trusted")) set.add(UUID.fromString(s));
-        return set;
+        Profile profile = profiles.get(owner);
+        return profile == null ? Set.of() : Collections.unmodifiableSet(profile.trusted);
     }
 
     public void setTrusted(UUID owner, UUID other, boolean trusted) {
-        Set<UUID> set = trusted(owner);
-        if (trusted) set.add(other); else set.remove(other);
-        yaml.set(path(owner) + "trusted", set.stream().map(UUID::toString).toList());
-        save();
+        if (trusted) edit(owner).trusted.add(other);
+        else edit(owner).trusted.remove(other);
     }
 
     public boolean started() {
-        return yaml.getBoolean("started");
+        return started;
     }
 
     public void setStarted() {
-        yaml.set("started", true);
-        save();
+        started = true;
+        changed = true;
     }
 
     /** A random type among those held by the fewest players. */
     public StarType leastUsed() {
         Map<StarType, Integer> counts = new EnumMap<>(StarType.class);
-        for (StarType t : StarType.values()) counts.put(t, 0);
-        var section = yaml.getConfigurationSection("players");
-        if (section != null) {
-            for (String key : section.getKeys(false)) {
-                StarType t = owned(UUID.fromString(key));
-                if (t != null) counts.merge(t, 1, Integer::sum);
-            }
+        for (StarType type : StarType.values()) counts.put(type, 0);
+        for (Profile profile : profiles.values()) {
+            if (profile.type != null) counts.merge(profile.type, 1, Integer::sum);
         }
         int low = Collections.min(counts.values());
-        List<StarType> options = new ArrayList<>(counts.keySet());
-        options.removeIf(t -> counts.get(t) != low);
-        return options.get(new Random().nextInt(options.size()));
+        List<StarType> options = counts.keySet().stream().filter(type -> counts.get(type) == low).toList();
+        return options.get(ThreadLocalRandom.current().nextInt(options.size()));
     }
 
-    private void save() {
-        try {
-            yaml.save(file);
-        } catch (IOException e) {
-            plugin.getLogger().severe("Could not save players.yml: " + e.getMessage());
+    /** Saves in the background if anything changed. */
+    public void saveIfChanged() {
+        if (!changed) return;
+        String text = snapshot();
+        long number = version;
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> write(text, number));
+    }
+
+    /** Saves straight away, for when the server stops. */
+    public void saveNow() {
+        String text = snapshot();
+        write(text, version);
+    }
+
+    private String snapshot() {
+        changed = false;
+        version++;
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("started", started);
+        profiles.forEach((id, profile) -> {
+            String path = "players." + id + ".";
+            if (profile.type != null) yaml.set(path + "type", profile.type.name());
+            yaml.set(path + "equipped", profile.equipped);
+            yaml.set(path + "dust", profile.dust);
+            if (!profile.trusted.isEmpty()) {
+                yaml.set(path + "trusted", profile.trusted.stream().map(UUID::toString).toList());
+            }
+        });
+        return yaml.saveToString();
+    }
+
+    /** Writes a new file and swaps it in, so a crash halfway can't damage the old one. */
+    private void write(String text, long number) {
+        synchronized (writing) {
+            if (number <= written) return;
+            try {
+                Files.createDirectories(file.getParent());
+                Path fresh = file.resolveSibling("players.yml.new");
+                Files.writeString(fresh, text);
+                Files.move(fresh, file, StandardCopyOption.REPLACE_EXISTING);
+                written = number;
+            } catch (IOException e) {
+                plugin.getLogger().log(Level.SEVERE, "Could not save players.yml", e);
+            }
         }
     }
 }

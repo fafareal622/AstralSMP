@@ -1,0 +1,165 @@
+//! Builds the AstralSMP resource pack.
+//!
+//! Run from the project folder:
+//!     cargo run --release --manifest-path pack-builder/Cargo.toml
+//!
+//! Options:
+//!     --out <folder>     where to write (default: target)
+//!     --keep-item-name   leave the held item's name where Minecraft puts it
+
+mod canvas;
+mod ocean;
+mod preview;
+mod symbols;
+mod velocity;
+
+use image::{ImageFormat, RgbaImage, imageops};
+use serde_json::{Map, Value, json};
+use std::error::Error;
+use std::fs::{self, File};
+use std::io::{Cursor, Write};
+use std::path::PathBuf;
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
+
+type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+/// Resource pack format of Minecraft 26.3. The text shader only fits this version.
+const PACK_FORMAT: u32 = 97;
+/// How far everything is lifted above where the action bar normally is.
+const RAISE: i32 = 8;
+
+// First character of each set of images. These must match the plugin.
+const OCEAN: u32 = 0xE000;
+const VELOCITY_BAR: u32 = 0xE200;
+const VELOCITY_METER: u32 = 0xE240;
+const VELOCITY_GAUGE: u32 = 0xE2B0;
+const ICONS: u32 = 0xE900;
+const FLASHBANG: u32 = 0xE910;
+const SPACES: u32 = 0xF820; // 8 positive powers of two, then 8 negative ones from 0xF830
+
+#[derive(Default)]
+struct Pack {
+    files: Vec<(String, Vec<u8>)>,
+    providers: Vec<Value>,
+}
+
+impl Pack {
+    fn add_png(&mut self, name: &str, image: &RgbaImage) -> Result<()> {
+        let mut bytes = Cursor::new(Vec::new());
+        image.write_to(&mut bytes, ImageFormat::Png)?;
+        self.files.push((format!("assets/astral/textures/font/{name}.png"), bytes.into_inner()));
+        Ok(())
+    }
+
+    fn add_glyphs(&mut self, name: &str, image: &RgbaImage, height: u32, ascent: i32, chars: &[String]) -> Result<()> {
+        // Minecraft refuses to load a font that breaks this rule
+        assert!(ascent <= height as i32, "{name}: ascent {ascent} is higher than height {height}");
+        self.add_png(name, image)?;
+        self.providers.push(json!({
+            "type": "bitmap", "file": format!("astral:font/{name}.png"),
+            "height": height, "ascent": ascent, "chars": chars,
+        }));
+        Ok(())
+    }
+
+    /// Adds images as one sheet, numbered from `first`.
+    fn add_sheet(&mut self, name: &str, images: &[RgbaImage], columns: u32, first: u32, ascent: i32) -> Result<()> {
+        let (width, height) = images[0].dimensions();
+        let rows = (images.len() as u32).div_ceil(columns);
+        let mut sheet = RgbaImage::new(width * columns, height * rows);
+        let mut chars = vec![String::new(); rows as usize];
+        for i in 0..columns * rows {
+            let (column, row) = (i % columns, i / columns);
+            match images.get(i as usize) {
+                Some(image) => {
+                    imageops::replace(&mut sheet, image, i64::from(column * width), i64::from(row * height));
+                    chars[row as usize].push(symbol(first + i)?);
+                }
+                None => chars[row as usize].push('\0'), // unused cell
+            }
+        }
+        self.add_glyphs(name, &sheet, height, ascent, &chars)
+    }
+
+    fn write_zip(mut self, path: &PathBuf) -> Result<()> {
+        let font = json!({ "providers": self.providers });
+        self.files.push(("assets/astral/font/bar.json".into(), serde_json::to_vec(&font)?));
+        let meta = json!({"pack": {
+            "description": "Astral SMP", "min_format": PACK_FORMAT, "max_format": PACK_FORMAT,
+        }});
+        self.files.push(("pack.mcmeta".into(), serde_json::to_vec(&meta)?));
+
+        let mut zip = ZipWriter::new(File::create(path)?);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        for (name, bytes) in &self.files {
+            zip.start_file(name.as_str(), options)?;
+            zip.write_all(bytes)?;
+        }
+        zip.finish()?;
+        Ok(())
+    }
+}
+
+fn symbol(code: u32) -> Result<char> {
+    char::from_u32(code).ok_or_else(|| format!("{code:#x} is not a character").into())
+}
+
+fn spaces() -> Result<Value> {
+    let mut advances = Map::new();
+    for i in 0..8 {
+        advances.insert(symbol(SPACES + i)?.to_string(), json!(1 << i));
+        advances.insert(symbol(SPACES + 0x10 + i)?.to_string(), json!(-(1 << i)));
+    }
+    Ok(json!({ "type": "space", "advances": advances }))
+}
+
+fn build(move_item_name: bool) -> Result<Pack> {
+    let mut pack = Pack::default();
+    pack.providers.push(spaces()?);
+
+    // An ascent of 10 puts the bar where the action bar text is
+    let bar_ascent = 10 + RAISE;
+    pack.add_sheet("ocean", &ocean::glyphs(), 4, OCEAN, bar_ascent)?;
+    pack.add_sheet("velocity", &velocity::bars(), 4, VELOCITY_BAR, bar_ascent)?;
+    // The half circle stands on top of the bar and the gauge hangs below it
+    let meter_ascent = velocity::METER_BASE + bar_ascent - 9;
+    pack.add_sheet("velocity_meter", &velocity::meters(), 7, VELOCITY_METER, meter_ascent)?;
+    pack.add_sheet("velocity_gauge", &velocity::gauges(), 7, VELOCITY_GAUGE, bar_ascent - 23)?;
+
+    let symbol_ascent = 7 + RAISE;
+    for (i, (name, image)) in symbols::icons().iter().enumerate() {
+        let chars = [symbol(ICONS + i as u32)?.to_string()];
+        pack.add_glyphs(name, image, symbols::HEIGHT, symbol_ascent, &chars)?;
+    }
+    let digits = [symbols::DIGIT_CHARS.to_string()];
+    pack.add_glyphs("digits", &symbols::digits(), symbols::HEIGHT, symbol_ascent, &digits)?;
+
+    // Shown as a title, which is 4 times bigger: 4096x2048, enough to cover any screen
+    let white = RgbaImage::from_pixel(16, 8, image::Rgba([255; 4]));
+    pack.add_glyphs("flashbang", &white, 512, 256, &[symbol(FLASHBANG)?.to_string()])?;
+
+    if move_item_name {
+        let shader = include_bytes!("../assets/text.vsh").to_vec();
+        pack.files.push(("assets/minecraft/shaders/core/text.vsh".into(), shader));
+    }
+    Ok(pack)
+}
+
+fn main() -> Result<()> {
+    let mut out = PathBuf::from("target");
+    let mut move_item_name = true;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--out" => out = args.next().ok_or("--out needs a folder")?.into(),
+            "--keep-item-name" => move_item_name = false,
+            other => return Err(format!("unknown option {other}").into()),
+        }
+    }
+    fs::create_dir_all(&out)?;
+    let zip = out.join("AstralPack.zip");
+    build(move_item_name)?.write_zip(&zip)?;
+    preview::write(&out)?;
+    println!("Built {}", zip.display());
+    Ok(())
+}

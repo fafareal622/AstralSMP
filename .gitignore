@@ -1,11 +1,5 @@
-# Maven
+# Maven and Cargo
 target/
-
-# Output of make_pack.py
-/pack/
-/AstralPack.zip
-/flow_preview.gif
-/strip.png
 
 # IDEs
 .idea/

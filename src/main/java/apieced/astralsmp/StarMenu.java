@@ -1,7 +1,5 @@
 package apieced.astralsmp;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -38,7 +36,7 @@ public class StarMenu implements Listener {
 
     public void open(Player p) {
         Holder holder = new Holder();
-        holder.inventory = Bukkit.createInventory(holder, 9, Component.text("Star Slot"));
+        holder.inventory = Bukkit.createInventory(holder, 9, Text.fade("Star Slot", 0x8F4BD8, 0x4B4FD8));
         for (int i = 0; i < 9; i++) holder.inventory.setItem(i, named(Material.BLACK_STAINED_GLASS_PANE, " "));
         render(holder.inventory, p);
         p.openInventory(holder.inventory);
@@ -50,15 +48,14 @@ public class StarMenu implements Listener {
         inv.setItem(SLOT, type == null
                 ? named(Material.LIGHT_BLUE_STAINED_GLASS_PANE, "Empty star slot: click a star in your inventory")
                 : plugin.starItem().create(type));
-        int dust = plugin.data().dust(id);
-        inv.setItem(INFO, named(Material.PAPER,
-                "Stardust " + dust + "/" + StarData.MAX + ": " + StarData.state(dust)));
+        inv.setItem(INFO, named(Material.PAPER, "Stardust " + plugin.data().dust(id) + "/" + StarState.MAX_DUST
+                + ": " + plugin.data().state(id).display));
     }
 
     private ItemStack named(Material material, String name) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text(name, NamedTextColor.GRAY));
+        meta.displayName(Text.grey(name));
         item.setItemMeta(meta);
         return item;
     }
@@ -85,7 +82,7 @@ public class StarMenu implements Listener {
 
         if (event.getRawSlot() == SLOT && equipped != null) {
             if (p.getInventory().firstEmpty() == -1) {
-                p.sendMessage(Component.text("Your inventory is full.", NamedTextColor.RED));
+                p.sendMessage(Text.error("Your inventory is full"));
                 return;
             }
             plugin.data().unequip(id);
@@ -99,7 +96,7 @@ public class StarMenu implements Listener {
         } else {
             return;
         }
-        plugin.bar().reset(id);
+        plugin.stars().reset(p);
         p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_NETHERITE, 1f, 1.3f);
         render(top, p);
     }

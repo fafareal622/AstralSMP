@@ -1,8 +1,5 @@
 package apieced.astralsmp;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
@@ -21,9 +18,8 @@ public class StardustItem {
     public ItemStack create(int amount) {
         ItemStack item = new ItemStack(Material.ECHO_SHARD, amount);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text("✦ Stardust", NamedTextColor.LIGHT_PURPLE)
-                .decoration(TextDecoration.ITALIC, false));
-        meta.lore(List.of(Component.text("Right-click to feed your star", NamedTextColor.GRAY)));
+        meta.displayName(Text.fade("✦ Stardust", 0xE3B5FF, 0x8F8BFF));
+        meta.lore(List.of(Text.grey("Right-click to feed your star")));
         meta.setEnchantmentGlintOverride(true);
         meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);

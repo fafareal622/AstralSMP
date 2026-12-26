@@ -1,0 +1,404 @@
+package apieced.astralsmp;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
+import org.bukkit.*;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlotGroup;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+import java.time.Duration;
+import java.util.*;
+
+/**
+ * Velocity star. Hits timed with the sweeping bar fill a speed meter, and the fuller it is
+ * the more perks it gives. A full meter is this star's flow state.
+ */
+public class VelocityStar implements Star {
+    // These must match velocity.rs in pack-builder
+    private static final int LEVELS = 48;
+    private static final int METER_WIDTH = 73, METER_LEFT = 55, GAUGE_WIDTH = 87, GAUGE_LEFT = 48;
+
+    private static final int FLASH_TICKS = 5, HITS_TO_FLASHBANG = 3, HIT_REFUND_SECONDS = 3;
+    private static final int DASH_TICKS = 4;
+    private static final double DASH_BLOCKS = 5, DASH_STEP = DASH_BLOCKS / DASH_TICKS, DASH_REACH = 0.6;
+    private static final double RING_RADIUS = 1.5;
+    private static final Color GOLD = Color.fromRGB(0xFFB81F), YELLOW = Color.fromRGB(0xFFE95C), WHITE = Color.WHITE;
+
+    private final AstralPlugin plugin;
+    private final Combat combat;
+    private final Cooldowns cooldowns;
+    private final NamespacedKey speedKey;
+    private final Map<UUID, Rider> riders = new HashMap<>();
+
+    /** One player's fight. */
+    private static class Rider {
+        final SpeedMeter meter = new SpeedMeter();
+        double speedGiven = -1;
+        int flashUntil;
+        UUID focus; // who they've been hitting without being hurt
+        int focusHits;
+        Dash dash;
+        int instinctUntil, lastDodge;
+        Location trail;
+    }
+
+    private static class Dash {
+        final Vector direction;
+        final Location start;
+        final double length;
+        final Set<UUID> hit = new HashSet<>();
+        int step;
+
+        Dash(Location start, Vector direction, double length) {
+            this.start = start;
+            this.direction = direction;
+            this.length = length;
+        }
+
+        Location at(double distance) {
+            return start.clone().add(direction.clone().multiply(Math.min(distance, length)));
+        }
+    }
+
+    public VelocityStar(AstralPlugin plugin, Combat combat, Cooldowns cooldowns) {
+        this.plugin = plugin;
+        this.combat = combat;
+        this.cooldowns = cooldowns;
+        speedKey = new NamespacedKey(plugin, "velocity_speed");
+    }
+
+    private Rider rider(UUID id) {
+        return riders.computeIfAbsent(id, k -> new Rider());
+    }
+
+    // Hits and the speed meter
+
+    @Override
+    public void hit(Player p, LivingEntity victim, int now) {
+        Rider rider = rider(p.getUniqueId());
+        boolean wasFlowing = rider.meter.inFlow();
+        if (Sweep.onTime(now, p.getPing())) {
+            rider.flashUntil = now + FLASH_TICKS;
+            p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, (float) (1 + rider.meter.value()));
+            if (rider.meter.boost()) {
+                p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "You are in flow state"));
+                p.playSound(p.getLocation(), Sound.ITEM_TRIDENT_THUNDER, 0.7f, 1.6f);
+            }
+        }
+
+        if (rider.meter.tier() < 2) {
+            rider.focus = null;
+        } else {
+            cooldowns.reduce(p.getUniqueId(), StarType.VELOCITY, HIT_REFUND_SECONDS);
+            if (!victim.getUniqueId().equals(rider.focus)) {
+                rider.focus = victim.getUniqueId();
+                rider.focusHits = 0;
+            }
+            if (++rider.focusHits >= HITS_TO_FLASHBANG) {
+                rider.focusHits = 0;
+                afterHit(victim, () -> flashbang(p, victim));
+            }
+        }
+        // The hit that starts flow doesn't strike too
+        if (wasFlowing) {
+            cooldowns.finish(p.getUniqueId(), StarType.VELOCITY, Ability.PRIMARY);
+            afterHit(victim, () -> {
+                victim.getWorld().strikeLightningEffect(victim.getLocation());
+                combat.hurt(victim, p, plugin.settings().lightningDamage(), DamageType.LIGHTNING_BOLT);
+            });
+        }
+    }
+
+    /** Extra damage has to wait until the hit that caused it has been dealt. */
+    private void afterHit(LivingEntity victim, Runnable action) {
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (Combat.targetable(victim)) action.run();
+        });
+    }
+
+    private void flashbang(Player p, LivingEntity victim) {
+        Location eyes = victim.getEyeLocation();
+        World world = victim.getWorld();
+        world.spawnParticle(Particle.FLASH, eyes, 1, WHITE);
+        world.spawnParticle(Particle.ELECTRIC_SPARK, eyes, 40, 0.3, 0.3, 0.3, 0.6);
+        world.playSound(eyes, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1.5f, 1.4f);
+        boolean dodges = isDodging(victim);
+        combat.hurt(victim, p, plugin.settings().flashbangDamage(), DamageType.SONIC_BOOM);
+        if (dodges || !(victim instanceof Player blinded)) return;
+
+        int ticks = plugin.settings().flashbangTicks();
+        if (ticks == 0) return;
+        blinded.playSound(eyes, Sound.BLOCK_BELL_RESONATE, 1f, 2f); // ringing ears
+        if (plugin.settings().resourcePack()) {
+            // Fully white at once, then a slow fade
+            blinded.showTitle(Title.title(Glyphs.flashbang(), Component.empty(), Title.Times.times(
+                    Duration.ZERO, Duration.ofMillis(ticks * 50L), Duration.ofMillis(ticks * 40L))));
+        } else {
+            Combat.effect(blinded, PotionEffectType.BLINDNESS, ticks * 2, 0);
+        }
+    }
+
+    @Override
+    public void damaged(Player p, UUID attacker, int now) {
+        rider(p.getUniqueId()).focusHits = 0;
+    }
+
+    // Every tick
+
+    @Override
+    public void tickPlayer(Player p, int now) {
+        Rider rider = rider(p.getUniqueId());
+        SpeedMeter meter = rider.meter;
+        if (meter.drain(plugin.settings().meterDrainTicks(), plugin.settings().velocityFlowTicks())) {
+            p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "Your flow state has ended"));
+            p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.7f, 1.6f);
+        }
+        int tier = meter.tier();
+        if (tier < 2) rider.focusHits = 0;
+        if (now % 10 == 0) {
+            Combat.effect(p, PotionEffectType.SPEED, 40, 0);
+            Combat.effect(p, PotionEffectType.HASTE, 40, tier >= 1 ? 1 : 0);
+            if (tier >= 1) Combat.effect(p, PotionEffectType.WEAVING, 40, 0);
+        }
+        if (now % 4 == 0) giveSpeed(p, rider);
+        if (tier >= 1) trail(p, rider, tier);
+        else rider.trail = null;
+        if (rider.dash != null) dash(p, rider);
+        if (now < rider.instinctUntil) instinctRing(p, now);
+    }
+
+    /** Fills the gap between Speed I and Speed III smoothly, which potion levels can't do. */
+    private void giveSpeed(Player p, Rider rider) {
+        double bonus = rider.meter.speedBonus();
+        if (Math.abs(bonus - rider.speedGiven) < 0.002 && (bonus > 0 || rider.speedGiven == 0)) return;
+        AttributeInstance speed = p.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (speed == null) return;
+        speed.removeModifier(speedKey);
+        if (bonus > 0) {
+            speed.addTransientModifier(new AttributeModifier(speedKey, bonus,
+                    AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
+        }
+        rider.speedGiven = bonus;
+    }
+
+    /** A white and yellow streak behind the player, with sparks from two thirds up. */
+    private void trail(Player p, Rider rider, int tier) {
+        Location here = p.getLocation(), last = rider.trail;
+        rider.trail = here;
+        if (last == null || last.getWorld() != here.getWorld() || p.getGameMode() == GameMode.SPECTATOR) return;
+        double moved = last.distance(here);
+        if (moved < 0.08 || moved > 8) return; // standing still, or teleported
+        World world = p.getWorld();
+        Vector step = here.toVector().subtract(last.toVector());
+        for (double t = 0; t < 1; t += 0.25) {
+            Location point = last.clone().add(step.clone().multiply(t));
+            world.spawnParticle(Particle.DUST, point.clone().add(0, 0.35, 0), 1, 0.05, 0.05, 0.05,
+                    new Particle.DustOptions(YELLOW, 1.2f));
+            world.spawnParticle(Particle.DUST, point.add(0, 0.95, 0), 1, 0.05, 0.05, 0.05,
+                    new Particle.DustOptions(WHITE, 1.1f));
+        }
+        if (tier >= 2) {
+            world.spawnParticle(Particle.ELECTRIC_SPARK, last.clone().add(0, 0.8, 0), 5, 0.2, 0.45, 0.2, 0.15);
+        }
+    }
+
+    // Abilities
+
+    @Override
+    public void use(Player p, Ability ability) {
+        if (ability == Ability.PRIMARY) {
+            startDash(p);
+            return;
+        }
+        int now = plugin.getServer().getCurrentTick();
+        rider(p.getUniqueId()).instinctUntil = now + plugin.settings().instinctTicks();
+        p.getWorld().playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1f, 1.8f);
+        p.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, p.getLocation().add(0, 1, 0), 40, 0.6, 0.8, 0.6, 0.4);
+    }
+
+    private void startDash(Player p) {
+        Vector direction = p.getLocation().getDirection();
+        // Looking down at someone while standing shouldn't dash into the floor
+        if (direction.getY() < 0 && p.isOnGround()) direction.setY(0);
+        if (direction.lengthSquared() < 0.01) {
+            double yaw = Math.toRadians(p.getLocation().getYaw());
+            direction = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
+        }
+        direction.normalize();
+        Location start = p.getLocation().add(0, p.getHeight() / 2, 0);
+        RayTraceResult wall = p.getWorld().rayTraceBlocks(start, direction, DASH_BLOCKS, FluidCollisionMode.NEVER, true);
+        double length = wall == null ? DASH_BLOCKS : wall.getHitPosition().distance(start.toVector());
+        rider(p.getUniqueId()).dash = new Dash(start, direction, length);
+        World world = p.getWorld();
+        world.playSound(start, Sound.ENTITY_BREEZE_WIND_BURST, 1f, 1.5f);
+        world.playSound(start, Sound.ITEM_TRIDENT_THUNDER, 0.6f, 1.9f);
+        world.spawnParticle(Particle.ELECTRIC_SPARK, start, 30, 0.3, 0.5, 0.3, 0.5);
+    }
+
+    /** One tick of dashing. The push is the same every tick, so lag doesn't change how far it goes. */
+    private void dash(Player p, Rider rider) {
+        Dash dash = rider.dash;
+        p.setFallDistance(0);
+        if (dash.step >= DASH_TICKS) {
+            p.setVelocity(dash.direction.clone().multiply(0.25));
+            rider.dash = null;
+            return;
+        }
+        p.setVelocity(dash.direction.clone().multiply(DASH_STEP));
+        double from = dash.step * DASH_STEP;
+        dash.step++;
+        if (from >= dash.length) return;
+        Location a = dash.at(from), b = dash.at(from + DASH_STEP);
+        lightning(a, b);
+
+        double length = a.distance(b);
+        BoundingBox near = BoundingBox.of(a, b).expand(2);
+        for (var entity : p.getWorld().getNearbyEntities(near)) {
+            if (!(entity instanceof LivingEntity e) || e.equals(p) || !Combat.targetable(e)
+                    || dash.hit.contains(e.getUniqueId())) continue;
+            BoundingBox body = e.getBoundingBox().expand(DASH_REACH);
+            if (!body.contains(a.toVector()) && body.rayTrace(a.toVector(), dash.direction, length) == null) continue;
+            dash.hit.add(e.getUniqueId());
+            explode(e.getLocation().add(0, e.getHeight() / 2, 0));
+            combat.hurt(e, p, plugin.settings().dashDamage(), DamageType.PLAYER_ATTACK);
+        }
+    }
+
+    /** Three jagged bolts along the dash, in white, yellow and gold. */
+    private void lightning(Location a, Location b) {
+        World world = a.getWorld();
+        Random random = new Random();
+        Vector step = b.toVector().subtract(a.toVector());
+        for (Color color : new Color[]{WHITE, YELLOW, GOLD}) {
+            Particle.DustOptions dust = new Particle.DustOptions(color, color == WHITE ? 0.9f : 1.3f);
+            Vector from = jag(random), to = jag(random);
+            for (double t = 0; t < 1; t += 0.1) {
+                // a corner halfway makes it look like lightning rather than a line
+                Vector bend = t < 0.5 ? from.clone().multiply(1 - t * 2).add(to.clone().multiply(t * 2))
+                        : to.clone().multiply(2 - t * 2);
+                world.spawnParticle(Particle.DUST, a.clone().add(step.clone().multiply(t)).add(bend), 1, dust);
+            }
+        }
+        world.spawnParticle(Particle.ELECTRIC_SPARK, a, 12, 0.3, 0.5, 0.3, 0.3);
+        world.spawnParticle(Particle.END_ROD, a, 2, 0.2, 0.4, 0.2, 0.05);
+    }
+
+    private static Vector jag(Random random) {
+        return new Vector(random.nextDouble() - 0.5, (random.nextDouble() - 0.5) * 1.6, random.nextDouble() - 0.5);
+    }
+
+    private void explode(Location at) {
+        World world = at.getWorld();
+        world.spawnParticle(Particle.EXPLOSION, at, 2, 0.3, 0.3, 0.3, 0);
+        world.spawnParticle(Particle.FLASH, at, 1, YELLOW);
+        world.spawnParticle(Particle.ELECTRIC_SPARK, at, 60, 0.3, 0.4, 0.3, 1.2);
+        world.spawnParticle(Particle.FIREWORK, at, 25, 0.2, 0.3, 0.2, 0.25);
+        world.spawnParticle(Particle.DUST, at, 30, 0.7, 0.7, 0.7, new Particle.DustOptions(GOLD, 1.6f));
+        world.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.9f, 1.5f);
+        world.playSound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 0.8f, 1.7f);
+    }
+
+    private void instinctRing(Player p, int now) {
+        World world = p.getWorld();
+        Location feet = p.getLocation().add(0, 0.15, 0);
+        if (now % 2 == 0) {
+            for (int i = 0; i < 24; i++) {
+                double a = i * Math.PI / 12 + now * 0.08;
+                world.spawnParticle(Particle.DUST, ring(feet, a), 1,
+                        new Particle.DustOptions(i % 3 == 0 ? GOLD : YELLOW, 1.2f));
+            }
+        }
+        // two sparks chasing each other around it
+        for (int i = 0; i < 2; i++) {
+            world.spawnParticle(Particle.ELECTRIC_SPARK, ring(feet, now * 0.5 + i * Math.PI), 2, 0.03, 0.1, 0.03, 0.05);
+        }
+    }
+
+    private static Location ring(Location feet, double angle) {
+        return feet.clone().add(Math.cos(angle) * RING_RADIUS, 0, Math.sin(angle) * RING_RADIUS);
+    }
+
+    public boolean isDodging(LivingEntity e) {
+        Rider rider = riders.get(e.getUniqueId());
+        return rider != null && plugin.getServer().getCurrentTick() < rider.instinctUntil;
+    }
+
+    /** Returns true if Supersonic Instinct is active, and shows the player avoiding a hit. */
+    public boolean dodge(Player p, int now) {
+        if (!isDodging(p)) return false;
+        Rider rider = rider(p.getUniqueId());
+        if (now - rider.lastDodge < 3) return true; // one effect is enough for hits this close together
+        rider.lastDodge = now;
+        World world = p.getWorld();
+        // afterimages to both sides
+        Vector side = p.getLocation().getDirection().setY(0).rotateAroundY(Math.PI / 2);
+        if (side.lengthSquared() > 0.01) side.normalize();
+        for (int i = -3; i <= 3; i++) {
+            if (i == 0) continue;
+            Location image = p.getLocation().add(side.clone().multiply(i * 0.3)).add(0, 1, 0);
+            world.spawnParticle(Particle.DUST, image, 6, 0.06, 0.45, 0.06,
+                    new Particle.DustOptions(Math.abs(i) == 3 ? GOLD : YELLOW, 1.3f - Math.abs(i) * 0.2f));
+        }
+        world.spawnParticle(Particle.ELECTRIC_SPARK, p.getLocation().add(0, 1, 0), 18, 0.4, 0.6, 0.4, 0.5);
+        world.playSound(p.getLocation(), Sound.ENTITY_BREEZE_DEFLECT, 0.9f, 1.5f);
+        return true;
+    }
+
+    // State and the bar
+
+    @Override
+    public void reset(Player p) {
+        Rider rider = riders.remove(p.getUniqueId());
+        AttributeInstance speed = p.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (speed != null) speed.removeModifier(speedKey);
+        if (rider != null && rider.meter.inFlow()) {
+            p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "Your flow state has ended"));
+        }
+    }
+
+    @Override
+    public boolean inFlow(UUID id) {
+        Rider rider = riders.get(id);
+        return rider != null && rider.meter.inFlow();
+    }
+
+    @Override
+    public boolean barChanged(UUID id, int now) {
+        return plugin.data().powered(id) != null; // the sweep never stops
+    }
+
+    @Override
+    public Component bar(UUID id, int now) {
+        boolean dead = plugin.data().powered(id) == null;
+        Rider rider = rider(id);
+        boolean flow = rider.meter.inFlow();
+        int look = now < rider.flashUntil ? 2 : flow ? 1 : 0;
+        int level = (int) Math.round(rider.meter.value() * LEVELS);
+        return Component.empty()
+                .append(Glyphs.image(Glyphs.VELOCITY_BAR + look * Sweep.STEPS + (dead ? 0 : Sweep.step(now))))
+                .append(Glyphs.shift(METER_LEFT - Glyphs.BAR_WIDTH))
+                .append(Glyphs.image(Glyphs.VELOCITY_METER + (flow ? LEVELS + 1 : 0) + level))
+                .append(Glyphs.shift(GAUGE_LEFT - METER_LEFT - METER_WIDTH))
+                .append(Glyphs.image(Glyphs.VELOCITY_GAUGE + level))
+                .append(Glyphs.shift(Glyphs.BAR_WIDTH - GAUGE_LEFT - GAUGE_WIDTH));
+    }
+
+    @Override
+    public String plainBar(UUID id, int now) {
+        Rider rider = rider(id);
+        // 16 steps: the line is in the middle, the block is the sweep
+        StringBuilder out = new StringBuilder("▱".repeat(Sweep.STEPS));
+        out.setCharAt(Sweep.step(now), '▰');
+        out.insert(Sweep.STEPS / 2, Sweep.touching(now) ? '◆' : '│');
+        return out + " " + Math.round(rider.meter.value() * 100) + "%"
+                + (rider.meter.inFlow() ? " " + Text.smallCaps("flow") : "");
+    }
+}

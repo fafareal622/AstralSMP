@@ -1,33 +1,47 @@
 # AstralSMP
 
-A Paper plugin for an SMP where every player is given a star. Stars are powered by stardust, which you lose when you die. Landing hits fills a combo bar, and the Ocean star turns a full bar into a flow state.
+A Paper plugin for an SMP where every player is given a star. Stars are powered by stardust, which you lose when you die. Each star has its own bar, a flow state to fight your way into, and two abilities.
 
 ## Stars
 
-| Star | Status |
-| --- | --- |
-| Ocean | Passives, flow state and two abilities |
-| Fire, Earth, Air | Combo bar only, no powers yet |
+Every star has a **primary** ability (swap hands key, `F` by default) and a **secondary** ability (sneak + swap hands key). Only you see the chat messages about your abilities, cooldowns and flow state.
 
 ### Ocean
 
 - **Passives:** water breathing and faster underwater mining.
-- **Flow state:** land 5 hits in a row on the same target. For 15 seconds you get Speed II, Dolphin's Grace, Weaving and Conduit Power, your hits drown the target for 3 seconds, and cooldowns run 25% faster. Being hit by your target before the bar is full resets the combo.
-- **Water Vortex** (swap hands key, `F` by default): a whirlpool in front of you that pulls in, damages and slows anything inside for 3 seconds.
-- **Hot Bath** (sneak + swap hands key): a pool around you for 10 seconds. It heals you and players you trust, and damages other players through armour.
+- **Bar:** fill 5 stages by hitting the same target. A mob is worth 1 stage and a player 2. Being hit by your target resets it.
+- **Flow state:** a full bar gives you 15 seconds of Speed II, Dolphin's Grace, Weaving and Conduit Power. Your hits drown the target for 3 seconds and cooldowns run 25% faster.
+- **Primary, Water Vortex:** a 7 block tall water tornado in front of you that pulls in, damages and slows anything inside for 3 seconds.
+- **Secondary, Hot Bath:** a pool around you for 10 seconds. It heals you and players you trust, and damages other players through armour.
+
+### Velocity
+
+- **Passives:** Speed I and Haste I.
+- **Bar:** a segment sweeps back and forth. Hit something while it touches the line in the middle and the bar flashes and the speed meter goes up by a third. The meter waits 2 seconds, then drains. Your speed follows it smoothly, from Speed I when empty to Speed III when full.
+
+| Speed meter | What you get |
+| --- | --- |
+| 1/3 | Haste II, Weaving and a white and yellow trail |
+| 2/3 | Also sparks on the trail, and every hit takes 3 seconds off your cooldowns. Hit the same target 3 times without taking damage to flashbang it: 2 hearts, and players see only white for a moment |
+| Full | Flow state: the meter can't go up, drains much more slowly, and you keep everything above until it is empty. Every hit also strikes the target with lightning and resets Sonic Dash |
+
+- **Primary, Sonic Dash:** dash 5 blocks. Anything you pass through is hit by an explosion of sparks.
+- **Secondary, Supersonic Instinct:** a yellow ring surrounds you for 5 seconds and you dodge every hit. Falling, drowning and the void still hurt.
+
+### Cooldowns
 
 Abilities recharge faster with more stardust:
 
-| Stardust | State | Water Vortex | Hot Bath |
-| --- | --- | --- | --- |
-| 3 | Shining | 75s | 60s |
-| 2 | Lighted | 105s | 80s |
-| 1 | Damaged | 150s | 105s |
-| 0 | Dying | No powers | No powers |
+| Stardust | State | Water Vortex | Hot Bath | Sonic Dash | Supersonic Instinct |
+| --- | --- | --- | --- | --- | --- |
+| 4-5 | Shining | 75s | 60s | 15s | 70s |
+| 2-3 | Lighted | 105s | 80s | 20s | 95s |
+| 1 | Dying | 150s | 105s | 35s | 140s |
+| 0 | Dead | The star stops working | | | |
 
 ## Stardust
 
-- Players start with 3, which is also the maximum.
+- Players start with 5, which is also the maximum.
 - Dying costs 1 stardust, which drops as an item.
 - Right-click stardust to feed it to your equipped star.
 
@@ -39,9 +53,9 @@ Abilities recharge faster with more stardust:
 | `/astral info` | Show your star and stardust |
 | `/astral withdraw [amount]` | Turn stored stardust into items |
 | `/astral trust <add\|remove\|list> [player]` | Choose who your Hot Bath heals |
-| `/astral ability <vortex\|bath>` | Use an Ocean ability without the keybind |
+| `/astral ability <primary\|secondary>` | Use an ability without the keybind |
 | `/astral start` | Admin: give a star to everyone online without one. Later joiners get theirs automatically |
-| `/astral set <player> <type>` | Admin: set an online player's star |
+| `/astral set <player> <star>` | Admin: set an online player's star to `ocean` or `velocity` |
 | `/astral give <player> [amount]` | Admin: give 1-64 stardust items |
 
 Admin commands need the `astral.admin` permission, which operators have by default.
@@ -92,32 +106,29 @@ The plugin is saved as `target/AstralSMP.jar`. Copy it into your server's `plugi
 
 ### 3. Build the resource pack
 
-The combo bar uses a custom font from a resource pack. To play without it, set `use-resource-pack: false` in the config for a plain text bar.
+The pack has the bars and the white flash. It also moves the name of the item you're holding from above the hotbar to the right of it, so the bars don't cover it. It only works with **Minecraft 26.3**. To play without it, set `use-resource-pack: false` in the config for a plain text bar.
 
-Building the pack needs Python 3 and Pillow.
+Building it needs [Rust](https://rust-lang.org/tools/install/) 1.85 or newer.
 
 **Fedora**
 
 ```sh
-sudo dnf install python3-pillow
-python3 make_pack.py
+sudo dnf install cargo
 ```
 
-**Ubuntu / Debian**
+**Ubuntu / Debian and Windows**
+
+Install Rust with [rustup](https://rustup.rs). Packaged versions on older releases can be too old. On Windows it may ask you to install the Visual Studio C++ build tools.
+
+Then run this from the project folder. It's the same on every system:
 
 ```sh
-sudo apt install python3-pil
-python3 make_pack.py
+cargo run --release --manifest-path pack-builder/Cargo.toml
 ```
 
-**Windows (PowerShell)**
+This creates `target/AstralPack.zip` for players to install, plus `preview.png`, `ocean.gif` and `velocity.gif` to look at the bars without opening the game.
 
-```powershell
-python -m pip install pillow
-python make_pack.py
-```
-
-This creates `AstralPack.zip` for players to install, plus `flow_preview.gif` and `strip.png` to preview the bar.
+The item name is found by its position on the screen, so other text in exactly the same spot, like a line of a tooltip, can move too. If that bothers you, add `-- --keep-item-name` to the end of the command to leave item names alone.
 
 ### Troubleshooting
 
@@ -146,17 +157,32 @@ Settings are in `plugins/AstralSMP/config.yml`. Restart the server after changin
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `starting-stardust` | 3 | Stardust given with a player's first star |
+| `starting-stardust` | 5 | Stardust given with a player's first star |
 | `animation-seconds` | 5 | Length of the star reveal |
-| `use-resource-pack` | true | Use the custom bar instead of plain text |
-| `flow-seconds` | 15 | Length of flow state |
-| `hot-bath-seconds` | 10 | Length of Hot Bath |
+| `use-resource-pack` | true | Use the custom bars instead of plain text |
+| `flow-seconds` | 15 | Length of Ocean's flow state |
+| `drown-damage` | 2 | Damage per second while drowning |
 | `vortex-damage` | 8 | Damage per second in Water Vortex |
 | `hot-bath-damage` | 3 | Damage per second in Hot Bath |
-| `drown-damage` | 2 | Damage per second while drowning |
+| `hot-bath-seconds` | 10 | Length of Hot Bath |
+| `meter-drain-seconds` | 20 | Time for a full speed meter to empty |
+| `velocity-flow-seconds` | 45 | Length of Velocity's flow state |
+| `dash-damage` | 28.6 | Sonic Dash damage before armour. This is 2.5 hearts to full Protection IV diamond, but 14 hearts to someone without armour |
+| `instinct-seconds` | 5 | Length of Supersonic Instinct |
+| `lightning-damage` | 5 | Lightning damage before armour |
+| `flashbang-damage` | 4 | Flashbang damage, ignoring armour |
+| `flashbang-seconds` | 1.5 | Time the screen stays white before it fades. 0 turns the white screen off |
 
 Damage is in health points, so 2 is one heart. Player data is saved in `plugins/AstralSMP/players.yml`.
 
-## Adding a star
+## Code
 
-Add it to `StarType.java` and to `STARS` in `make_pack.py`, in the same order. The frame counts in `StarBar.java` and `make_pack.py` must also match.
+- `Stars` passes hits, damage and ticks to each player's `Star`. `OceanStar` and `VelocityStar` are the two so far.
+- `Combo`, `SpeedMeter`, `Sweep` and `Cooldowns` hold the rules. They don't need a server, so `RulesTest` can check them on every build.
+- `pack-builder` is a Rust program that draws the resource pack. The plugin itself is Java, because Paper only runs Java plugins.
+
+### Adding a star
+
+1. Add it to `StarType` and create its class in `Stars`.
+2. Draw its bar and two icons in `pack-builder/src`, and give them characters in `main.rs`.
+3. Add the same characters to `Glyphs`.

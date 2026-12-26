@@ -1,7 +1,5 @@
 package apieced.astralsmp;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.*;
 import org.bukkit.entity.Display;
@@ -49,7 +47,7 @@ public class StarAnimation {
         }
         stars.put(id, list);
 
-        int length = Math.max(2, plugin.getConfig().getInt("animation-seconds", 5)) * 20;
+        int length = plugin.settings().animationTicks();
         BukkitRunnable task = new BukkitRunnable() {
             int tick;
             double angle;
@@ -92,9 +90,8 @@ public class StarAnimation {
         p.getWorld().spawnParticle(Particle.DUST, loc, 150, 0.8, 1, 0.8, new Particle.DustOptions(type.color, 1.8f));
         p.getWorld().spawnParticle(Particle.FIREWORK, loc, 60, 0.2, 0.3, 0.2, 0.2);
         p.getWorld().playSound(loc, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
-        p.showTitle(Title.title(
-                Component.text("✦ " + type.display + " Star ✦", TextColor.color(type.color.asRGB())),
-                Component.text("Your star has chosen you")));
+        p.showTitle(Title.title(Text.fade("✦ " + type.display + " Star ✦", type.light, type.main),
+                Text.fade("Your star has chosen you", 0xFFFFFF, type.light)));
     }
 
     public void cancel(UUID id) {
