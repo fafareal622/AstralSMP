@@ -86,7 +86,7 @@ impl Pack {
         let font = json!({ "providers": self.providers });
         self.files.push(("assets/astral/font/bar.json".into(), serde_json::to_vec(&font)?));
         let meta = json!({"pack": {
-            "description": "Astral SMP", "min_format": PACK_FORMAT, "max_format": PACK_FORMAT,
+            "description": "Astral SMP 1.0.1 • Minecraft 26.3", "min_format": PACK_FORMAT, "max_format": PACK_FORMAT,
         }});
         self.files.push(("pack.mcmeta".into(), serde_json::to_vec(&meta)?));
 
@@ -135,11 +135,51 @@ fn build() -> Result<Pack> {
     let timers: Vec<_> = (0..=symbols::DISABLED).map(symbols::timer).collect();
     pack.add_sheet("timers", &timers, 16, 0xEA00, symbol_ascent)?;
 
+    // Earlier servers emit READY as U+E904 and send the time as individual characters.
+    pack.add_glyphs("ready", &symbols::legacy_ready(), symbols::HEIGHT, symbol_ascent, &["\u{E904}".into()])?;
+    pack.add_glyphs("digits", &symbols::legacy_digits(), symbols::HEIGHT, symbol_ascent,
+                    &[symbols::DIGIT_CHARS.into()])?;
+
     // Shown as a title, which is 4 times bigger: 4096x2048, enough to cover any screen
     let white = RgbaImage::from_pixel(16, 8, image::Rgba([255; 4]));
     pack.add_glyphs("flashbang", &white, 512, 256, &[symbol(FLASHBANG)?.to_string()])?;
 
     Ok(pack)
+}
+
+#[test]
+fn cooldown_font_supports_both_plugin_formats() {
+    let pack = build().unwrap();
+    let mut advances = std::collections::HashMap::new();
+    for provider in &pack.providers {
+        let Some(rows) = provider["chars"].as_array() else { continue };
+        let path = provider["file"].as_str().unwrap().replace("astral:", "assets/astral/textures/");
+        let bytes = &pack.files.iter().find(|(name, _)| name == &path).unwrap().1;
+        let sheet = image::load_from_memory(bytes).unwrap().into_rgba8();
+        let h = sheet.height() / rows.len() as u32;
+        for (row, chars) in rows.iter().enumerate() {
+            let chars = chars.as_str().unwrap();
+            let w = sheet.width() / chars.chars().count() as u32;
+            for (column, ch) in chars.chars().enumerate() {
+                if !(matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{EA00}'..='\u{EC58}')) {
+                    continue;
+                }
+                assert_eq!(provider["ascent"], 28);
+                assert_eq!(provider["height"], h);
+                // Minecraft trims transparent columns, then adds a one-pixel gap.
+                let right = (0..w).rev().find(|x| (0..h).any(|y| {
+                    sheet.get_pixel(column as u32 * w + x, row as u32 * h + y)[3] != 0
+                })).unwrap();
+                assert!(advances.insert(ch, right + 2).is_none());
+            }
+        }
+    }
+    for ch in '0'..='9' { assert_eq!(advances[&ch], 6); }
+    assert_eq!(advances[&':'], 2);
+    assert_eq!(advances[&'-'], 6);
+    assert_eq!(advances[&'\u{E904}'], 25);
+    for ch in '\u{E900}'..='\u{E903}' { assert_eq!(advances[&ch], 9); }
+    for ch in '\u{EA00}'..='\u{EC58}' { assert_eq!(advances[&ch], 29); }
 }
 
 fn main() -> Result<()> {

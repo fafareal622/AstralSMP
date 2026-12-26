@@ -62,6 +62,20 @@ pub fn icons() -> [(&'static str, RgbaImage); 4] {
     ]
 }
 
+pub fn legacy_ready() -> RgbaImage {
+    let mut c = Canvas::new(READY[0].len() as u32, HEIGHT);
+    c.art(&READY, 0, 0, false, |_| WHITE);
+    c.fix_width()
+}
+
+pub fn legacy_digits() -> RgbaImage {
+    let mut c = Canvas::new(5 * DIGITS.len() as u32, HEIGHT);
+    for (i, rows) in DIGITS.iter().enumerate() {
+        c.art(rows, i as i32 * 5, 1, false, |_| WHITE);
+    }
+    c.img
+}
+
 /// A single fixed-width glyph keeps the label centered over any background.
 pub fn timer(seconds: u32) -> RgbaImage {
     let mut c = Canvas::new(28, HEIGHT);
