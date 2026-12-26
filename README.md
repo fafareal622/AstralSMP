@@ -106,7 +106,7 @@ The plugin is saved as `target/AstralSMP.jar`. Copy it into your server's `plugi
 
 ### 3. Build the resource pack
 
-The pack has the bars and the white flash. It also moves the name of the item you're holding from above the hotbar to the right of it, so the bars don't cover it. It only works with **Minecraft 26.3**. To play without it, set `use-resource-pack: false` in the config for a plain text bar.
+The Minecraft 26.3 pack draws the bars, cooldowns and white flash. The bars sit above the held item name and leave Minecraft's text shaders unchanged. To play without it, set `use-resource-pack: false` in the config for a plain text bar.
 
 Building it needs [Rust](https://rust-lang.org/tools/install/) 1.85 or newer.
 
@@ -128,7 +128,7 @@ cargo run --release --manifest-path pack-builder/Cargo.toml
 
 This creates `target/AstralPack.zip` for players to install, plus `preview.png`, `ocean.gif` and `velocity.gif` to look at the bars without opening the game.
 
-The item name is found by its position on the screen, so other text in exactly the same spot, like a line of a tooltip, can move too. If that bothers you, add `-- --keep-item-name` to the end of the command to leave item names alone.
+Update the plugin and pack together. Replace any older Astral pack in the client and reload resources with F3+T.
 
 ### Troubleshooting
 

@@ -1,5 +1,6 @@
 //! Pictures of the bars, to check changes without opening Minecraft.
 
+use crate::symbols;
 use crate::ocean::{self, State};
 use crate::velocity::{self, Look};
 use image::codecs::gif::{GifEncoder, Repeat};
@@ -23,19 +24,37 @@ fn scene(layers: &[(&RgbaImage, i64, i64)]) -> RgbaImage {
     scene
 }
 
+fn cooldowns(mut scene: RgbaImage, first: usize, top: i64) -> RgbaImage {
+    let icons = symbols::icons();
+    for (i, x, seconds) in [(first, 6, 75), (first + 1, 137, 0)] {
+        let mut label = symbols::timer(seconds);
+        if seconds == 0 {
+            let tint = if first == 0 { [142, 240, 255] } else { [255, 246, 200] };
+            for pixel in label.pixels_mut() {
+                for channel in 0..3 {
+                    pixel[channel] = (u16::from(pixel[channel]) * tint[channel] / 255) as u8;
+                }
+            }
+        }
+        imageops::overlay(&mut scene, &icons[i].1, 6 + x, 4 + top - 2);
+        imageops::overlay(&mut scene, &label, 6 + x + 11, 4 + top - 2);
+    }
+    scene
+}
+
 fn ocean_scene(state: State) -> RgbaImage {
-    scene(&[(&ocean::draw(state), 0, 20)])
+    cooldowns(scene(&[(&ocean::draw(state), 0, 20)]), 0, 20)
 }
 
 /// Laid out like the plugin does it.
 fn velocity_scene(step: i32, look: Look, level: i32) -> RgbaImage {
     let meter = velocity::meter(level, look == Look::Flow);
     let left = i64::from(91 - velocity::METER_WIDTH / 2);
-    scene(&[
+    cooldowns(scene(&[
         (&velocity::bar(step, look), 0, 21),
         (&meter, left, 0),
         (&velocity::gauge(level), i64::from(91 - velocity::GAUGE_WIDTH / 2), 44),
-    ])
+    ]), 2, 21)
 }
 
 fn gif(path: &Path, frames: Vec<RgbaImage>) -> Result<(), Box<dyn Error>> {

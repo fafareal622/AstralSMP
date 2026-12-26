@@ -5,7 +5,6 @@
 //!
 //! Options:
 //!     --out <folder>     where to write (default: target)
-//!     --keep-item-name   leave the held item's name where Minecraft puts it
 
 mod canvas;
 mod ocean;
@@ -23,10 +22,10 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
-/// Resource pack format of Minecraft 26.3. The text shader only fits this version.
+/// Resource pack format of Minecraft 26.3.
 const PACK_FORMAT: u32 = 97;
 /// How far everything is lifted above where the action bar normally is.
-const RAISE: i32 = 8;
+const RAISE: i32 = 16;
 
 // First character of each set of images. These must match the plugin.
 const OCEAN: u32 = 0xE000;
@@ -65,6 +64,8 @@ impl Pack {
     /// Adds images as one sheet, numbered from `first`.
     fn add_sheet(&mut self, name: &str, images: &[RgbaImage], columns: u32, first: u32, ascent: i32) -> Result<()> {
         let (width, height) = images[0].dimensions();
+        // Transparent bottom padding lets the HUD clear the vanilla item name.
+        let height = height.max(ascent.max(0) as u32);
         let rows = (images.len() as u32).div_ceil(columns);
         let mut sheet = RgbaImage::new(width * columns, height * rows);
         let mut chars = vec![String::new(); rows as usize];
@@ -113,7 +114,7 @@ fn spaces() -> Result<Value> {
     Ok(json!({ "type": "space", "advances": advances }))
 }
 
-fn build(move_item_name: bool) -> Result<Pack> {
+fn build() -> Result<Pack> {
     let mut pack = Pack::default();
     pack.providers.push(spaces()?);
 
@@ -126,39 +127,34 @@ fn build(move_item_name: bool) -> Result<Pack> {
     pack.add_sheet("velocity_meter", &velocity::meters(), 7, VELOCITY_METER, meter_ascent)?;
     pack.add_sheet("velocity_gauge", &velocity::gauges(), 7, VELOCITY_GAUGE, bar_ascent - 23)?;
 
-    let symbol_ascent = 7 + RAISE;
+    let symbol_ascent = bar_ascent + 2;
     for (i, (name, image)) in symbols::icons().iter().enumerate() {
         let chars = [symbol(ICONS + i as u32)?.to_string()];
         pack.add_glyphs(name, image, symbols::HEIGHT, symbol_ascent, &chars)?;
     }
-    let digits = [symbols::DIGIT_CHARS.to_string()];
-    pack.add_glyphs("digits", &symbols::digits(), symbols::HEIGHT, symbol_ascent, &digits)?;
+    let timers: Vec<_> = (0..=symbols::DISABLED).map(symbols::timer).collect();
+    pack.add_sheet("timers", &timers, 16, 0xEA00, symbol_ascent)?;
 
     // Shown as a title, which is 4 times bigger: 4096x2048, enough to cover any screen
     let white = RgbaImage::from_pixel(16, 8, image::Rgba([255; 4]));
     pack.add_glyphs("flashbang", &white, 512, 256, &[symbol(FLASHBANG)?.to_string()])?;
 
-    if move_item_name {
-        let shader = include_bytes!("../assets/text.vsh").to_vec();
-        pack.files.push(("assets/minecraft/shaders/core/text.vsh".into(), shader));
-    }
     Ok(pack)
 }
 
 fn main() -> Result<()> {
     let mut out = PathBuf::from("target");
-    let mut move_item_name = true;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--out" => out = args.next().ok_or("--out needs a folder")?.into(),
-            "--keep-item-name" => move_item_name = false,
+            "--keep-item-name" => (), // accepted for older build scripts
             other => return Err(format!("unknown option {other}").into()),
         }
     }
     fs::create_dir_all(&out)?;
     let zip = out.join("AstralPack.zip");
-    build(move_item_name)?.write_zip(&zip)?;
+    build()?.write_zip(&zip)?;
     preview::write(&out)?;
     println!("Built {}", zip.display());
     Ok(())

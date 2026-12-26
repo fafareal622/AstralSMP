@@ -103,8 +103,8 @@ public class Stars {
         StarType type = plugin.data().type(id);
         if (type == null || plugin.animation().isRunning(id)) return;
         Star star = stars.get(type);
-        String primary = time(id, type, Ability.PRIMARY), secondary = time(id, type, Ability.SECONDARY);
-        if (plugin.settings().resourcePack()) {
+        int primary = time(id, type, Ability.PRIMARY), secondary = time(id, type, Ability.SECONDARY);
+        if (plugin.settings().resourcePack() && Math.max(primary, secondary) < Glyphs.TIMER_LIMIT) {
             p.sendActionBar(Component.empty().append(star.bar(id, now()))
                     .append(Glyphs.cooldowns(type, primary, secondary)));
         } else {
@@ -113,15 +113,15 @@ public class Stars {
         }
     }
 
-    /** Empty when the ability is ready. */
-    private String time(UUID id, StarType type, Ability ability) {
-        if (plugin.data().dust(id) == 0) return "---";
-        int s = cooldowns.secondsLeft(id, type, ability);
-        return s == 0 ? "" : s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60;
+    /** Zero means ready, negative means the star has no dust. */
+    private int time(UUID id, StarType type, Ability ability) {
+        return plugin.data().dust(id) == 0 ? -1 : cooldowns.secondsLeft(id, type, ability);
     }
 
-    private String plain(String time) {
-        return time.isEmpty() ? Text.smallCaps("ready") : time;
+    static String plain(int seconds) {
+        if (seconds < 0) return "---";
+        if (seconds == 0) return Text.smallCaps("ready");
+        return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
     }
 
     private int now() {

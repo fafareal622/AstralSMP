@@ -165,6 +165,21 @@ class RulesTest {
     }
 
     @Test
+    void cooldownLabelsMatchPackAndPlainText() {
+        assertEquals("---", Stars.plain(-1));
+        assertEquals(Text.smallCaps("ready"), Stars.plain(0));
+        assertEquals("0:09", Stars.plain(9));
+        assertEquals("1:00", Stars.plain(60));
+        assertEquals("2:30", Stars.plain(150));
+        for (int seconds = -1; seconds < Glyphs.TIMER_LIMIT; seconds++) {
+            String overlay = PlainTextComponentSerializer.plainText().serialize(
+                    Glyphs.cooldowns(StarType.VELOCITY, seconds, 0));
+            int[] images = overlay.chars().filter(c -> c < 0xF820).toArray();
+            assertArrayEquals(new int[]{0xE902, seconds < 0 ? 0xEC58 : 0xEA00 + seconds, 0xE903, 0xEA00}, images);
+        }
+    }
+
+    @Test
     void chatStyle() {
         assertEquals("ʟᴏʀᴇᴍ ɪᴘꜱᴜᴍ", Text.smallCaps("Lorem Ipsum"));
         var plain = PlainTextComponentSerializer.plainText();
