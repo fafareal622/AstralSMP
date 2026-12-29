@@ -1,0 +1,68 @@
+# Tests and builds the plugin and the resource pack.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # the "Run workflow" button
+  workflow_call: # used by release.yml
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    name: Plugin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - name: Test and build
+        run: ./mvnw -B -ntp verify
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AstralSMP
+          path: target/AstralSMP.jar
+          if-no-files-found: error
+
+  pack:
+    name: Resource pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            pack-builder/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('pack-builder/Cargo.lock') }}
+      - name: Lint and test
+        working-directory: pack-builder
+        run: |
+          rustup component add clippy
+          cargo clippy --release --locked --all-targets -- -D warnings
+          cargo test --release --locked
+      - name: Build
+        run: cargo run --release --locked --manifest-path pack-builder/Cargo.toml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AstralPack
+          path: target/AstralPack.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bar-previews
+          path: |
+            target/*.png
+            target/*.gif

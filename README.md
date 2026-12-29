@@ -151,6 +151,22 @@ $env:JAVA_HOME = "C:\Program Files\Java\jdk-26.0.2"
 
 **`./mvnw: Permission denied`** on Linux: run `chmod +x mvnw`.
 
+## Automatic builds
+
+GitHub Actions tests and builds the plugin and the pack on every push to `main` and every pull request. To download them, open the run on the [Actions](https://github.com/fafareal622/AstralSMP/actions) page and scroll to **Artifacts**.
+
+### Making a release
+
+1. Set the new version in `pom.xml` and `src/main/resources/plugin.yml`, then commit and push.
+2. Tag that commit with the same version and push the tag:
+
+```sh
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+The jar and the pack then appear on the [Releases](https://github.com/fafareal622/AstralSMP/releases) page. If the versions don't match, nothing is published.
+
 ## Configuration
 
 Settings are in `plugins/AstralSMP/config.yml`. Restart the server after changing them.

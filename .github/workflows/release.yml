@@ -1,0 +1,53 @@
+# Publishes a release when a version tag is pushed, for example v1.0.1.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The tag, pom.xml and plugin.yml have to agree
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pom="$(sed -n 's:^  <version>\(.*\)</version>.*:\1:p' pom.xml)"
+          plugin="$(sed -n "s/^version: *['\"]\{0,1\}\([^'\"]*\).*/\1/p" src/main/resources/plugin.yml)"
+          echo "tag $tag, pom.xml $pom, plugin.yml $plugin"
+          if [ "$tag" != "$pom" ] || [ "$tag" != "$plugin" ]; then
+            echo "::error::The versions don't match. Update pom.xml and plugin.yml, then tag again."
+            exit 1
+          fi
+
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Astral*
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" AstralSMP.jar AstralPack.zip \
+            --verify-tag --title "AstralSMP ${GITHUB_REF_NAME#v}" --generate-notes
