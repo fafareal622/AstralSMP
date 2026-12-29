@@ -12,24 +12,3 @@ Some examples of this are:
 - `chore: Added CONTRIBUTING.md`
 
 To see the current list of supported types, see the [validate-pr-title](./.github/workflows/validate-pr-title.yml) workflow.
-
-
-# Build
-To build and use this extension locally, run the following commands:
- ```
-cd webview-ui
-npm install
-```
-Go to the Run and Debug panel (Ctrl-Shift-D) and select "Run Extension". This will automatically build and run the extension.
-You can now use the extension as normal (in the new VS Code instance) by attaching to Minecraft to debug.
-
-# Tests
-Create tests using vitest.
-Follow the convention `sourcefilename.test.ts` when adding new files.
-
-To run tests use the command:
-```
-npm run test
-```
-
-Optionally install [vitest extension](https://marketplace.visualstudio.com/items?itemName=vitest.explorer).
