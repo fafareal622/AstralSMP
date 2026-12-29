@@ -86,7 +86,7 @@ impl Pack {
         let font = json!({ "providers": self.providers });
         self.files.push(("assets/astral/font/bar.json".into(), serde_json::to_vec(&font)?));
         let meta = json!({"pack": {
-            "description": "Astral SMP 1.0.1 • Minecraft 26.3", "min_format": PACK_FORMAT, "max_format": PACK_FORMAT,
+            "description": "Astral SMP Resource Pack for Minecraft 26.3", "min_format": PACK_FORMAT, "max_format": PACK_FORMAT,
         }});
         self.files.push(("pack.mcmeta".into(), serde_json::to_vec(&meta)?));
 
