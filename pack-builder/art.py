@@ -547,65 +547,49 @@ def glow(frame):
     return img
 
 # ---- Fire star ----
-# A bar of one flat colour, which the plugin tints, with fire at both ends drawn like in an anime:
-# bold curling tongues in flat layers of colour with a dark outline.
+# A bar of one flat colour, which the plugin tints, wrapped in fire drawn like in an anime:
+# spiky tongues in flat layers of colour with a dark outline, swept back along the bar.
 FTOP = 24                  # the flames reach this far above the middle of the bar
-FHALF, FTALL = 71, 5       # half the size of the main bar
+FHALF, FTALL = 75, 5       # half the size of the main bar
 MW, MHALF = 104, 42        # width of the small bar's glyph, and half its length
 FLAMES = 8                 # frames before the flames repeat
 EMBER, FLARE, HOT, DEEPRED = (255,122,24), (255,196,60), (255,246,206), (196,30,14)
-# Each layer of a flame: its colour, and how long and wide it is compared to the outline
-CELS = (((96,10,12), 1, 1), ((232,52,18), .91, .80), ((255,132,24), .74, .60), ((255,214,72), .54, .41), ((255,250,224), .34, .23))
-# The tongues of the right end, mirrored for the left: root, angle (90 is up), length, width, curl, phase
-TONGUES = (
-    (81,7.5, 97,31,8, 13,0), (85,10, 84,20,5.2, -6,.4), (75,8, 86,17,5, 7,.65), (87,11, 62,10,3.4, 5,.8),
-    # licks curling in underneath the bar
-    (77,9.5, 176,35,5.6, 5,.25), (72,11, 190,21,3.8, 6,.6), (82,11, 200,12,4.4, 3,.9))
+# The layers of the flames, from the dark outline inwards: how hot each starts, and its colour
+CELS = ((.10,(96,10,12)), (.19,(232,52,18)), (.38,(255,132,24)), (.60,(255,214,72)), (.84,(255,250,224)))
+# How far the flames reach from the neck along its length, above it and below it
+ABOVE = ((-91,0), (-88,7), (-83,18), (-76,20), (-70,11), (-58,8), (-44,6), (-34,2.5), (-31,0), (62,0), (69,5), (77,11), (83,18), (87,15), (91,3))
+BELOW = ((-91,0), (-87,5), (-79,11), (-70,9), (-58,7), (-47,6), (-38,3), (-28,5), (-10,9), (18,10), (38,9), (48,4), (54,0),
+         (62,0), (69,3), (79,9), (86,11), (91,4))
 
 def heat_colour(t):
     """0 is the coolest part of a flame, 1 the hottest."""
     return mix(DEEPRED, EMBER, t/.35) if t < .35 else mix(EMBER, FLARE, (t-.35)/.3) if t < .65 else mix(FLARE, HOT, (t-.65)/.35)
 
+def along(points, x):
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        if x0 <= x <= x1: return y0 + (y1-y0)*(x-x0)/(x1-x0)
+    return 0
+
 def fire_back(frame):
-    beat = frame/FLAMES
-    wave = lambda phase: math.sin((beat + phase)*2*math.pi)
-    tongues = [(x, y, math.cos(math.radians(a)), -math.sin(math.radians(a)), length*(1 + .13*wave(phase)),
-                width*(1 + .06*wave(phase+.3)), curl + 1.8*wave(phase+.6), phase)
-               for x, y, a, length, width, curl, phase in TONGUES]
-    embers = []                                                 # they break off the tips and shrink as they rise
-    for x, phase, size in ((79,0,2.4), (78.5,.4,1.9), (87,.7,1.7)):
-        t = (beat + phase) % 1
-        embers.append((x + 1.8*math.sin(t*5 + phase*9), -11 - 12*t, size*(1-t)**.7))
-    def layer_at(x, y):
-        """The innermost layer of any flame here, or -1."""
-        best = -1
-        for ox, oy, dx, dy, length, width, curl, phase in tongues:
-            px, py = x-ox, y-oy
-            on = px*dx + py*dy
-            if not -width <= on <= length: continue
-            across = py*dx - px*dy
-            for k in range(best+1, len(CELS)):
-                l, w = length*CELS[k][1], width*CELS[k][2]
-                t = on/l
-                if t >= 1: break
-                if t < 0:
-                    half = w*math.sqrt(max(0, 1 - (on/w)**2))
-                else:                                           # full near the root, then a long thin tip
-                    half = w*(1-t)**.8*(1 + .25*math.sin(t*6 + 1 - (beat+phase)*2*math.pi)*t)
-                middle = curl*((on/length)**2 - .75*on/length)
-                if abs(across - middle) > half: break
-                best = k
-        for ex, ey, size in embers:
-            r = math.hypot(x-ex, (y-ey)*(.62 if y < ey else 1))
-            for k in range(best+1, 4):
-                if r > size*CELS[k][2]: break
-                best = k
-        return best
+    big, small, rise = cloud(21, 4), cloud(5, 8), frame/FLAMES
+    def flame(x, y):
+        """How hot the fire is here, swept back towards the right. Below 0 there is none."""
+        h = max(0, abs(y) - FTALL + 1)
+        root = x - h*.55
+        reach = along(ABOVE if y < 0 else BELOW, root if abs(root) < 91 else x)
+        if reach < .5: return -1
+        n = big(root/3 + 9, y/11 + rise*4)*.65 + small(root/1.5 + 4, y/6 + rise*8)*.35
+        tongue = 1 - abs(math.sin(root*.62 + 1.5*math.sin(rise*2*math.pi + root*.25)))   # sharp tips, side by side
+        heat = .80 - h/reach*(.95 - .45*tongue) + (n-.5)*1.25
+        if -76 < x < 74 and y < 0:                              # keeps clear of the cooldowns above
+            heat = min(heat, .1 + (9.4 + max(0, -71-x)*2.2 + max(0, x-71)*3 + y)/2.5)
+        if y > 0 and -30 < root < 50: heat = min(heat, .5)      # calmer around the small bar
+        return heat*clamp((90.8-abs(x))/2.5)*clamp((VLOW-y)/2)
     def paint(x, y):
         out = []
-        k = layer_at(abs(x), y) if abs(x) < 90.6 else -1
-        if -73 < x < 74 and y < -8.5: k = -1
-        if k >= 0: out.append((CELS[k][0], 1))
+        heat = flame(x, y)
+        for start, colour in CELS:                              # flat colours with hard edges
+            if heat > start: out = [(colour, 1)]
         if abs(x) <= FHALF+1.5 and abs(y) <= FTALL+1.5 and not (abs(x) > FHALF+.5 and abs(y) > FTALL+.5):
             out.append(((255,150,40) if y < 0 else (232,52,18), 1))
             if abs(x) <= FHALF+.5 and abs(y) <= FTALL+.5: out.append(((40,8,10), 1))
