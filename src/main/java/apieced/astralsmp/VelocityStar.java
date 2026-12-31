@@ -8,7 +8,6 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.potion.PotionEffectType;
@@ -16,7 +15,6 @@ import org.bukkit.util.BoundingBox;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 import java.time.Duration;
-import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.*;
 
 /**
@@ -32,6 +30,8 @@ public class VelocityStar implements Star {
     private static final int DASH_TICKS = 4;
     private static final double DASH_BLOCKS = 5, DASH_STEP = DASH_BLOCKS / DASH_TICKS, DASH_REACH = 0.6;
     private static final double RING_RADIUS = 1.5;
+    /** How long a dodge hides the player, and the least time between two, so they can't stay hidden. */
+    private static final int HIDDEN_TICKS = 6, DODGE_GAP = 12;
     private static final Color GOLD = Color.fromRGB(0xFFB81F), YELLOW = Color.fromRGB(0xFFE95C), WHITE = Color.WHITE;
 
     private final AstralPlugin plugin;
@@ -41,19 +41,6 @@ public class VelocityStar implements Star {
     private final Map<UUID, Rider> riders = new HashMap<>();
 
     private final Map<UUID, Integer> hidden = new HashMap<>();
-    private final List<Ghost> ghosts = new ArrayList<>();
-    private final Random random = new Random();
-
-    private static class Ghost {
-        final Mannequin body;
-        final Vector dart;
-        int age;
-
-        Ghost(Mannequin body, Vector dart) {
-            this.body = body;
-            this.dart = dart;
-        }
-    }
 
     /** One player's fight. */
     private static class Rider {
@@ -227,7 +214,10 @@ public class VelocityStar implements Star {
         else rider.trail = null;
         if (rider.dash != null) dash(p, rider);
         if (now < rider.instinctUntil) {
-            instinctRing(p, now);
+            if (!hidden.containsKey(p.getUniqueId())) { // sparks would give away where they are
+                instinctRing(p, now);
+                sparks(p, now);
+            }
             if ((rider.instinctUntil - now) % 20 == 0) {
                 p.getWorld().playSound(p.getLocation(), Sound.BLOCK_BEACON_AMBIENT, 1f, 2f);
             }
@@ -374,6 +364,26 @@ public class VelocityStar implements Star {
         }
     }
 
+    /** Electricity crackling over the player's body. */
+    private void sparks(Player p, int now) {
+        World world = p.getWorld();
+        Location feet = p.getLocation(), body = p.getLocation().add(0, 1, 0);
+        world.spawnParticle(Particle.ELECTRIC_SPARK, body, 8, 0.35, 0.55, 0.35, 0.25);
+        if (now % 2 == 0) world.spawnParticle(Particle.FIREWORK, body, 1, 0.3, 0.5, 0.3, 0.04);
+        if (now % 3 == 0) {
+            // a small jagged arc climbing one side
+            Random random = new Random();
+            double a = random.nextDouble() * Math.PI * 2, low = random.nextDouble() * 0.9;
+            Particle.DustOptions dust = new Particle.DustOptions(random.nextBoolean() ? WHITE : YELLOW, 0.7f);
+            for (int i = 0; i < 9; i++) {
+                a += (random.nextDouble() - 0.5) * 0.7;
+                world.spawnParticle(Particle.DUST, feet.clone().add(Math.cos(a) * 0.5, low + i * 0.11, Math.sin(a) * 0.5),
+                        1, dust);
+            }
+        }
+        if (now % 12 == 0) world.playSound(body, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.25f, 2f);
+    }
+
     private static Location ring(Location feet, double angle) {
         return feet.clone().add(Math.cos(angle) * RING_RADIUS, 0, Math.sin(angle) * RING_RADIUS);
     }
@@ -383,55 +393,35 @@ public class VelocityStar implements Star {
         return rider != null && plugin.getServer().getCurrentTick() < rider.instinctUntil;
     }
 
-    /** Returns true if Supersonic Instinct is active, and shows the player avoiding a hit. */
+    /** Returns true if Supersonic Instinct is active, and makes the player blink out of sight. */
     public boolean dodge(Player p, int now) {
         if (!isDodging(p)) return false;
         Rider rider = rider(p.getUniqueId());
-        if (now - rider.lastDodge < 3) return true; // one effect is enough for hits this close together
+        if (now - rider.lastDodge < DODGE_GAP) return true;
         rider.lastDodge = now;
-        World world = p.getWorld();
-        // afterimages to both sides
-        Vector side = p.getLocation().getDirection().setY(0).rotateAroundY(Math.PI / 2);
-        if (side.lengthSquared() > 0.01) side.normalize();
-        for (int i = -3; i <= 3; i++) {
-            if (i == 0) continue;
-            Location image = p.getLocation().add(side.clone().multiply(i * 0.3)).add(0, 1, 0);
-            world.spawnParticle(Particle.DUST, image, 6, 0.06, 0.45, 0.06,
-                    new Particle.DustOptions(Math.abs(i) == 3 ? GOLD : YELLOW, 1.3f - Math.abs(i) * 0.2f));
-        }
-        world.spawnParticle(Particle.ELECTRIC_SPARK, p.getLocation().add(0, 1, 0), 18, 0.4, 0.6, 0.4, 0.5);
-        world.playSound(p.getLocation(), Sound.ENTITY_BREEZE_DEFLECT, 0.9f, 1.5f);
-        world.playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.6f, 1.9f);
-        vanish(p, side, now);
+        vanish(p, now);
         return true;
     }
 
     // State and the bar
 
-    private void vanish(Player p, Vector side, int now) {
-        if (this.hidden.put(p.getUniqueId(), now + 8) == null) {
-            for (Player viewer : this.plugin.getServer().getOnlinePlayers()) {
-                if (!viewer.equals(p)) {
-                    viewer.hidePlayer(this.plugin, p);
-                }
+    /** Gone in a burst of light for a moment. The player doesn't move. */
+    private void vanish(Player p, int now) {
+        if (hidden.put(p.getUniqueId(), now + HIDDEN_TICKS) == null) {
+            for (Player viewer : plugin.getServer().getOnlinePlayers()) {
+                if (!viewer.equals(p)) viewer.hidePlayer(plugin, p);
             }
         }
-
-        Combat.effect(p, PotionEffectType.INVISIBILITY, 8, 0);
-        Vector dart = side.clone().multiply(this.random.nextBoolean() ? 0.7 : -0.7);
-        Mannequin ghost = p.getWorld().spawn(p.getLocation(), Mannequin.class, m -> {
-            m.setProfile(ResolvableProfile.resolvableProfile(p.getPlayerProfile()));
-            m.setDescription(null);
-            m.setImmovable(true);
-            m.setInvulnerable(true);
-            m.setPersistent(false);
-            m.setGravity(false);
-            m.setSilent(true);
-            m.setCollidable(false);
-            m.addScoreboardTag(Combat.GHOST);
-        });
-        p.hideEntity(this.plugin, ghost);
-        this.ghosts.add(new VelocityStar.Ghost(ghost, dart));
+        Combat.effect(p, PotionEffectType.INVISIBILITY, HIDDEN_TICKS, 0);
+        World world = p.getWorld();
+        Location body = p.getLocation().add(0, 1, 0);
+        world.spawnParticle(Particle.ELECTRIC_SPARK, body, 45, 0.3, 0.6, 0.3, 0.8);
+        world.spawnParticle(Particle.FIREWORK, body, 18, 0.15, 0.4, 0.15, 0.15);
+        world.spawnParticle(Particle.CLOUD, body, 12, 0.25, 0.5, 0.25, 0.04);
+        world.spawnParticle(Particle.DUST, body, 25, 0.25, 0.5, 0.25, new Particle.DustOptions(YELLOW, 1.3f));
+        world.spawnParticle(Particle.DUST, body, 15, 0.25, 0.5, 0.25, new Particle.DustOptions(WHITE, 1.1f));
+        world.playSound(body, Sound.ENTITY_BREEZE_DEFLECT, 0.9f, 1.5f);
+        world.playSound(body, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.9f, 1.7f);
     }
 
     private void reappear(Player p) {
@@ -458,17 +448,6 @@ public class VelocityStar implements Star {
                 return true;
             }
         });
-        this.ghosts.removeIf(ghost -> {
-            Mannequin body = ghost.body;
-            if (body.isValid() && ++ghost.age < 6) {
-                body.teleport(body.getLocation().add(ghost.dart));
-                body.getWorld().spawnParticle(Particle.DUST, body.getLocation().add(0.0, 1.0, 0.0), 8, 0.2, 0.6, 0.2, new Particle.DustOptions(WHITE, 1.0F));
-                return false;
-            } else {
-                body.remove();
-                return true;
-            }
-        });
     }
 
     @Override
@@ -480,8 +459,6 @@ public class VelocityStar implements Star {
             }
         });
         this.hidden.clear();
-        this.ghosts.forEach(ghost -> ghost.body.remove());
-        this.ghosts.clear();
     }
 
     @Override
