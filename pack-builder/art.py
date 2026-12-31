@@ -547,71 +547,146 @@ def glow(frame):
     return img
 
 # ---- Fire star ----
-# Drawn like the Void bar. The plugin tints the fill, so that it can fade between any colours.
-FTOP = 20                  # the flames reach this far above the middle of the bar
-FHALF, FTALL = 71, 5       # half the size of the main bar
-MW, MHALF = 104, 50        # width of the small bar's glyph, and half its length
+# A dark neck with a slab of hot metal in the middle, wrapped in flames. The plugin tints the slab and
+# the dots along the neck, so that they can fade between any colours.
+FTOP = 31                  # the crest reaches this far above the middle of the bar
+NECK, FTALL = 75, 5        # half the size of the neck
+SLAB = 30                  # half the length of the slab
+MW, MHALF = 104, 42        # width of the small bar's glyph, and half its length
 FLAMES = 8                 # frames before the flames repeat
 EMBER, FLARE, HOT, DEEPRED = (255,122,24), (255,196,60), (255,246,206), (196,30,14)
+FRETS, DOTS = (-61.5, -49, -33.5, 55), (-68.5, -55, -41.5, 42, 65)
+# How far the flames reach from the neck along its length, above it and below it
+ABOVE = ((-91,0), (-88,7), (-83,18), (-76,20), (-70,11), (-58,8), (-44,6), (-34,2.5), (-31,0), (62,0), (69,5), (77,11), (83,18), (87,15), (91,3))
+BELOW = ((-91,0), (-87,5), (-79,11), (-70,9), (-58,7), (-47,6), (-38,3), (-28,5), (-10,9), (18,10), (38,9), (48,4), (54,0),
+         (62,0), (69,3), (79,9), (86,11), (91,4))
+# Half of the wolf's head: distance from its middle, and down from the tips of its ears
+WOLF = ((0,3.6), (2,3), (4.3,0), (5.2,4.2), (7,7.4), (5.2,7.6), (5.6,9.4), (3,10), (0,12))
 
 def heat_colour(t):
     """0 is the coolest part of a flame, 1 the hottest."""
     return mix(DEEPRED, EMBER, t/.35) if t < .35 else mix(EMBER, FLARE, (t-.35)/.3) if t < .65 else mix(FLARE, HOT, (t-.65)/.35)
 
+def along(points, x):
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        if x0 <= x <= x1: return y0 + (y1-y0)*(x-x0)/(x1-x0)
+    return 0
+
+def pointer(y):
+    """Half the width of the blade that marks the middle of the bar."""
+    return along(((-8.7,0), (-7,2.1), (-3,1.25), (4,.8), (6.2,1.6), (8.4,0)), y)
+
+def in_wolf(u, v):
+    inside = False
+    for (x0, y0), (x1, y1) in zip(WOLF, WOLF[1:] + ((0,3.6),)):
+        if (y0 > v) != (y1 > v) and u < x0 + (v-y0)*(x1-x0)/(y1-y0): inside = not inside
+    return inside
+
 def fire_back(frame):
     big, small, rise = cloud(21, 4), cloud(5, 8), frame/FLAMES
+    def flame(x, y):
+        """How hot the fire is here, swept back towards the right. Below 0 there is none."""
+        h = max(0, abs(y) - FTALL + 1)
+        root = x - h*.55
+        reach = along(ABOVE if y < 0 else BELOW, root if abs(root) < 91 else x)
+        if reach < .5: return -1
+        n = big(root/3 + 9, y/11 + rise*4)*.65 + small(root/1.5 + 4, y/6 + rise*8)*.35
+        tongue = 1 - abs(math.sin(root*.62 + 1.5*math.sin(rise*2*math.pi + root*.25)))   # sharp tips, side by side
+        heat = .80 - h/reach*(.95 - .45*tongue) + (n-.5)*1.25
+        if -76 < x < 74 and y < 0:                              # keeps clear of the cooldowns above
+            heat = min(heat, .1 + (9.4 + max(0, -71-x)*2.2 + max(0, x-71)*3 + y)/2.5)
+        if y > 0 and -30 < root < 50: heat = min(heat, .5)      # calmer around the small bar
+        return heat*clamp((90.8-abs(x))/2.5)*clamp((VLOW-y)/2)
     def paint(x, y):
         out = []
-        side = 1 if x > 0 else -1
-        up = (7 - y)/(FTOP + 7)                                 # 0 at the foot of the flames, 1 at the tips
-        if 0 < up < 1:
-            wide_ = 10.5*(1-up)**.75 + 1
-            sway = math.sin(up*5 - rise*2*math.pi + side)*2.2*up
-            n = big(x/6 + 9*side, y/7 + rise*4)*.6 + small(x/3 + 4*side, y/3.5 + rise*8)*.4
-            heat = clamp(1.25 - abs(abs(x) - 80 - sway)/wide_ - up*.75 + (n-.5)*1.5)*clamp(up*8)*clamp((90.5-abs(x))/2)
-            if heat > .12: out.append((heat_colour(clamp((heat-.12)*1.25)), clamp((heat-.12)*5)))
-        if abs(x) <= FHALF+2 and abs(y) <= FTALL+1.5:           # the frame, dark with hot edges
-            edge = abs(x) > FHALF+1 or abs(y) > FTALL+.5
-            col = mix(EMBER, DEEPRED, clamp((y+6)/12)) if edge else (38,14,10)
-            if not (abs(x) > FHALF+1 and abs(y) > FTALL+.5): out.append((col, .95))
+        heat = flame(x, y)
+        if heat > .1:
+            t = clamp((heat-.1)*1.12)
+            out.append((mix((110,12,8), heat_colour(t), clamp(t*7)), clamp((heat-.1)*9)))
+        for base, length in ((36,7), (45,9), (55,6)):           # slashes of flame above the neck
+            up = -y - FTALL
+            if 0 <= up <= 4.4:
+                width_ = 1.5*(1-up/4.6) + .3
+                near_ = clamp(1 - abs(x - base - up/4.4*length)/width_)
+                if near_ > 0: out.append((heat_colour(.25 + near_*.6), clamp(near_*2.5)))
+        v = y + FTOP - .6 + .8*math.sin(rise*2*math.pi)*.5      # the crest: a wolf's head of fire
+        if v < 13 and abs(x) < 9:
+            lick = small(x/1.6 + 7, y/3 + rise*8)
+            if in_wolf(abs(x), v) or in_wolf(abs(x), v + 1.6*lick*(v < 6)):
+                eye = near(abs(x)*.5 + v - 7.9, 1) if 1.1 < abs(x) < 4.2 else 0
+                rim = not in_wolf(abs(x)+.8, v) or not in_wolf(abs(x), v+.8)
+                t = .2 + .5*big(x/4, y/4 + rise*4) + (v-3)/22
+                out.append((heat_colour(clamp(t + (.35 if rim else 0))), 1))
+                if eye: out.append(((40,6,4), eye))
+        # the neck, dark and fading into the flames at its right end
+        shut = clamp((NECK - x)/20) if x > 0 else 1
+        if abs(x) <= NECK and abs(y) <= FTALL:
+            out.append((mix((44,12,8), (14,5,6), clamp((y+FTALL)/7)), clamp(shut*1.6)))
+            rail = near(y + FTALL - .5, 1)
+            if rail: out.append((mix(FLARE, HOT, .3), rail*shut))
+            foot = near(y - FTALL + .25, .5)
+            if foot: out.append((EMBER, foot*shut))
+        for fret in FRETS:
+            if abs(x - fret) <= 1 and abs(y) <= FTALL+.5:
+                out.append((mix(HOT, FLARE, .35) if x - fret < 0 else mix(EMBER, FLARE, .4), clamp(shut*1.5)))
+        nut = -NECK - .5 - max(0, y + 1)*.25                    # the bright end piece on the left
+        if nut - 1.5 <= x <= -NECK+.5 and -FTALL-1 <= y <= FTALL: out.append((mix(WHITE, FLARE, clamp((y+6)/11)), 1))
+        elif nut - 2.4 <= x < nut and -FTALL-1.5 <= y <= FTALL+.5: out.append(((70,14,8), .9))
+        if abs(x) <= SLAB+1 and abs(y) <= FTALL+.5: out.append(((26,7,6), 1))
+        if abs(x) <= pointer(y) + .9 and -9 <= y <= 8.6: out.append(((44,8,6), .9))
+        if abs(x) <= pointer(y) + .15 and -8.7 <= y <= 8.4:     # the blade, lit from the left
+            out.append((mix(WHITE, HOT, clamp((y+8)/8)) if x < 0 else mix(HOT, FLARE, clamp((y+9)/14)), 1))
         my = y - 11                                             # the small bar underneath
-        if abs(x) <= MHALF+1.5 and abs(my) <= 2.5:
-            edge = abs(x) > MHALF+.5 or abs(my) > 1.5
-            if not (abs(x) > MHALF+.5 and abs(my) > 1.5): out.append(((120,44,20) if edge else (30,12,10), .95))
+        if abs(x) <= MHALF+1 and abs(my) <= 2:
+            edge = abs(x) > MHALF or abs(my) > 1.5
+            out.append(((255,170,70) if edge else (26,8,7), 1))
         return out
     return layer(182, FTOP, VLOW, paint)
 
 def fire_fill(frame):
-    """Shades of white, with hot streaks licking upwards."""
-    n, m = cloud(31, 4), cloud(32, 4)
+    """Shades of white: the slab, like rounded metal with heat moving through it, and the dots of the neck."""
+    n = cloud(31, 4)
     def paint(x, y):
-        if abs(x) > FHALF or abs(y) > FTALL-.5: return []
-        v = n(x/9, y/5 + frame)*.6 + m(x/4, y/3 + frame)*.4
-        shade = clamp(.88 + (v-.5)*.42 + (.12 if y < -3 else 0) - max(0, y)*.03)
-        return [((round(255*shade),)*3, 1)]
+        if abs(x) <= pointer(y) + .9 or abs(y) > FTALL: return []
+        if abs(x) <= SLAB:
+            shade = along(((-5,.66), (-4,.80), (-1,1), (1,.97), (5,.50)), y)
+            shade += (n(x/7 + frame, y/6 + frame) - .5)*.16
+            if abs(x) > SLAB-.5: shade = 1
+            return [((round(255*clamp(shade)),)*3, 1)]
+        if x < -NECK or x > NECK or any(abs(x-f) <= 1 for f in FRETS): return []
+        shut = clamp((NECK-4 - x)/18) if x > 0 else 1
+        for dot in DOTS:
+            if math.hypot(x-dot, y) < 1.05: return [(WHITE, shut)]
+        down = (y + 1)/(FTALL + 1)                              # rows of dots that grow towards the bottom
+        if not 0 < down < .97: return []
+        i, j = math.floor((x+NECK)*VD), math.floor((y+FTALL)*VD)
+        hole = (i + 2*(j//2 % 2)) % 4 < 2 and j % 2 == 0
+        return [((round(255*(.45 + .5*down)),)*3, shut*clamp(down*1.5)*(.15 if hole else .85))]
     return layer(182, FTOP, VLOW, paint)
 
 def fire_flash(frame):
     strength = (.95, .6, .3)[frame]
     def paint(x, y):
-        gap = math.hypot(max(0, abs(x)-FHALF), max(0, abs(y)-FTALL))
-        return [((255,255,255), strength if gap == 0 else strength*.75*clamp(1 - gap/5)**1.5)] if gap < 5 else []
+        if abs(x) <= pointer(y) + .15: return []                # the blade stays in front
+        on = math.hypot(max(0, abs(x)-SLAB), max(0, abs(y)-FTALL))
+        neck = math.hypot(max(0, abs(x)-NECK+4), max(0, abs(y)-FTALL))
+        glow = max(clamp(1 - on/5)**1.5*.8, clamp(1 - neck/4)**1.5*.45)
+        return [((255,255,255), strength*(1 if on == 0 else glow))]
     return layer(182, FTOP, VLOW, paint)
 
 def fire_meter(level, blaze=None):
-    """The small bar, 0 to 50, then four frames of it blazing when it is full."""
+    """The small bar, fading from white to red along its length. 0 to 50, then four frames of it shining when full."""
     end = -MHALF + 2*MHALF*level/50
     def paint(x, y):
         out = []
         if blaze is not None:
-            gap = math.hypot(max(0, abs(x)-MHALF), max(0, abs(y)-1.5))
-            if 0 < gap < 3: out.append((FLARE, (.45 + .12*math.sin(blaze*math.pi/2 + x/7))*clamp(1 - gap/3)))
+            gap = math.hypot(max(0, abs(x)-MHALF-1), max(0, abs(y)-2))
+            if 0 < gap < 2.5: out.append((FLARE, (.5 + .15*math.sin(blaze*math.pi/2 + x/7))*clamp(1 - gap/2.5)))
         if level and -MHALF <= x <= end and abs(y) <= 1.5:
-            along = (x + MHALF)/(2*MHALF)
-            col = mix(DEEPRED, FLARE, along)
-            if blaze is not None: col = mix(col, HOT, .35 + .45*clamp(math.sin(x/9 - blaze*math.pi/2)))
-            elif end - x < 1.5: col = HOT
-            out.append((mix(col, WHITE, .3) if y < -.5 else col, 1))
+            t = (x + MHALF)/(2*MHALF)
+            col = mix(WHITE, (255,150,40), t/.5) if t < .5 else mix((255,150,40), (232,20,12), (t-.5)/.5)
+            if blaze is not None: col = mix(col, FLARE, .4*clamp(math.sin(x/9 - blaze*math.pi/2)))
+            out.append((mix(col, (90,10,6), .28) if y > .5 else col, 1))
         return out
     return wide(layer(MW, 4, 5, paint))
 
