@@ -54,7 +54,7 @@ public class OceanStar implements Star {
 
     private static class Bath {
         final UUID owner;
-        final Location center;
+        Location center; // wherever the owner is
         int age;
 
         Bath(UUID owner, Location center) {
@@ -389,8 +389,9 @@ public class OceanStar implements Star {
 
     private boolean tickBath(Bath b) {
         Player owner = Bukkit.getPlayer(b.owner);
+        if (owner != null && !owner.isDead()) b.center = owner.getLocation();
         World pool = b.center.getWorld();
-        if (owner == null || b.age >= plugin.settings().bathTicks()) {
+        if (owner == null || owner.isDead() || b.age >= plugin.settings().bathTicks()) {
             pool.playSound(b.center, Sound.ITEM_BUCKET_FILL, 1f, 0.7f);
             pool.playSound(b.center, Sound.BLOCK_FIRE_EXTINGUISH, 0.4f, 1.3f);
             return true;

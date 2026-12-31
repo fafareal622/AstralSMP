@@ -20,6 +20,7 @@ public class AstralPlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         settings = Settings.read(getConfig());
+        DomainCleanup.run(this);
         data = new StarData(this);
         stardust = new StardustItem(this);
         starItem = new StarItem(this);

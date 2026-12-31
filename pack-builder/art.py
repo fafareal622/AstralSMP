@@ -368,7 +368,8 @@ LILAC, VIOLET, GOLD, INK = (199,155,255), (106,43,217), (232,196,104), (8,5,15)
 # The Void bar is drawn in layers, with twice the detail of Minecraft's interface. A glyph can't be
 # more than 256 pixels wide, so anything as wide as the bar is cut into a left and a right half.
 VD = 2                     # pixels of the image for each pixel of the interface
-VTOP, VLOW = 35, 26        # how far the drawing reaches above and below the middle of the bar
+VTOP, VLOW = 35, 16        # how far the drawing reaches above and below the middle of the bar. Any lower
+                           # would cover the held item's name, which Minecraft draws underneath the bar
 VMID = 11                  # the middle of the bar, above the line text stands on
 SEG = 8                    # the same reach for the glowing segment
 CORE_W, CORE_UP, CORE_LOW = 34, 11, 11  # the small black hole in the middle
@@ -406,11 +407,12 @@ def wide(img):
     if img.getpixel((img.width-1, 0))[3] == 0: img.putpixel((img.width-1, 0), (0,0,0,1))
     return img
 
-HOLE = 23                  # radius of the great black hole behind the bar
-DISC, DISC_FLAT, TILT = 56, 10.5, math.radians(15)   # its ring: half its length and thickness, and the lean
+HOLE, RISE = 18, 5         # radius of the great black hole behind the bar, and how far above the middle it sits
+DISC, DISC_FLAT, TILT = 48, 9, math.radians(15)   # its ring: half its length and thickness, and the lean
 
 def void_hole(x, y):
     """What doesn't move at the back: the black hole with its tilted ring, the haze and the empty track."""
+    line, y = y, y + RISE                                       # the track stays put; the black hole moves up
     r, high = math.hypot(x, y), clamp((HOLE - y)/(2*HOLE))      # high: 1 at the top of the sphere, 0 at the bottom
     u, v = x*math.cos(TILT) + y*math.sin(TILT), y*math.cos(TILT) - x*math.sin(TILT)
     flat, turn = math.hypot(u/DISC, v/DISC_FLAT), math.atan2(v/DISC_FLAT, u/DISC)
@@ -426,6 +428,7 @@ def void_hole(x, y):
     out.append((INK, .96*clamp((HOLE + .3 - r)/.6)))
     out.append((mix((150,96,250), (255,232,150), high), near(r - HOLE + .4, 1.1)))   # light bent around the edge
     if v > 0: out += ring                                       # and the near half passes in front
+    y = line
     ends = clamp((TRACK + 4 - abs(x))/22)
     out.append((mix((70,40,96), (120,98,60), clamp(-y/9)), .34*ends*clamp(1 - (abs(y)-3)/6)))   # haze
     if abs(x) <= TRACK and abs(y) <= 3.5:
@@ -584,26 +587,6 @@ def black_hole():
               open(f"{ITEMS}/models/item/black_hole.json","w"))
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
 
-def ritual_spiral():
-    """One turn of nine coloured strands, for the summoning ritual. The plugin stacks copies of it into
-    the sky and turns them. Colours are in the order of BEAM in Ritual.java."""
-    colours = (0xFFD83D, 0xF2F2F2, 0x5CF4F0, 0xFF2A1F, 0x2F5BFF, 0x3A3A40, 0xF07A3C, 0x2CE86B, 0x7A4A8C)
-    tex = Image.new("RGBA", (16,16)); d = ImageDraw.Draw(tex)
-    for i, c in enumerate(colours): d.rectangle((i,0,i,15), fill=(c >> 16, c >> 8 & 255, c & 255, 255))
-    steps, elements = 48, []
-    for i in range(len(colours)):
-        for k in range(steps):
-            a = 2*math.pi*(i/len(colours) + (k+.5)/steps)
-            x, z = 8 + math.cos(a)*13.6, 8 + math.sin(a)*13.6
-            face = {"uv":[i,0,i+1,1],"texture":"#s"}
-            elements.append({"from":[round(x-1,2), k-16, round(z-1,2)], "to":[round(x+1,2), k-15, round(z+1,2)],
-                             "shade":False, "light_emission":15,
-                             "faces":{side:face for side in ("north","south","east","west")}})
-    tex.save(f"{ITEMS}/textures/item/ritual_spiral.png")
-    json.dump({"textures":{"s":"astral:item/ritual_spiral","particle":"astral:item/ritual_spiral"},"elements":elements},
-              open(f"{ITEMS}/models/item/ritual_spiral.json","w"))
-    json.dump({"model":{"type":"minecraft:model","model":"astral:item/ritual_spiral"}}, open(f"{ITEMS}/items/ritual_spiral.json","w"))
-
 # ---- write everything ----
 providers = []
 def add(name, images, per, ascent, base, detail=1):
@@ -638,8 +621,7 @@ add("void_core", [void_core(p, full) for full in (False, True) for p in range(4)
 add("void_segment", [h for d in (False, True) for l in range(51) for h in halves(void_segment(l, d))], 4, VMID+SEG, 0xE480, VD)
 for i, rows in enumerate((
         ["..#.#...",".#...#..","#.###.#.","..#o#...","..#oo#..",".#.##.#.","#......#","........"],
-        ["...##...",".#.##.#.","..#oo#..","##o..o##","##o..o##","..#oo#..",".#.##.#.","...##..."],
-        ["########","#o....o#",".#.##.#.","..#oo#..","..#oo#..",".#.##.#.","#o....o#","########"])):
+        ["...##...",".#.##.#.","..#oo#..","##o..o##","##o..o##","..#oo#..",".#.##.#.","...##..."])):
     colours = {"#": LILAC, "o": VIOLET}
     img = Image.new("RGBA", (8,8))
     for y, row in enumerate(rows):
@@ -648,12 +630,11 @@ for i, rows in enumerate((
     if img.getpixel((7,0))[3] == 0: img.putpixel((7,0), (0,0,0,1))
     # Minecraft needs height >= ascent, so pad below, as the other cooldown symbols are
     resized(padded(img, 28), 28, 28, f"void_icon{i}", 0xE940+i)
-    if i == 1: resized(padded(img, 50), 50, 50, "void_icon_raised", 0xE943)   # above the black hole
 for i in range(6): resized(vignette(i), 144, 69, f"vignette{i}", 0xE920+i)       # drawn as a title
 
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)
 item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()])
 item("stardust", [stardust(f) for f in range(4)], 5); item("stardust_summoner", [summoner(f) for f in range(4)], 5)
-item("wisp", [wisp(f) for f in range(4)], 4); black_hole(); ritual_spiral()
+item("wisp", [wisp(f) for f in range(4)], 4); black_hole()
 json.dump(providers, open(os.path.join(OUT, "providers.json"), "w"))
 print("wrote", len(providers), "font providers")

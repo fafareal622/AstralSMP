@@ -17,7 +17,6 @@ public class VoidStar implements Star {
     private final Combat combat;
     private final VoidFx fx;
     private final Shadows shadows;
-    private final Domain domain;
     private final Map<UUID, Rider> riders = new HashMap<>();
 
     private static class Rider {
@@ -30,9 +29,7 @@ public class VoidStar implements Star {
         this.combat = combat;
         this.fx = fx;
         this.shadows = new Shadows(plugin, combat, fx, this::reward);
-        this.domain = new Domain(plugin, shadows);
         plugin.getServer().getPluginManager().registerEvents(shadows, plugin);
-        plugin.getServer().getPluginManager().registerEvents(domain, plugin);
     }
 
     public Shadows shadows() {
@@ -48,7 +45,6 @@ public class VoidStar implements Star {
         return switch (ability) {
             case PRIMARY -> shadows.swarming(id);
             case SECONDARY -> shadows.bursting(id);
-            case TERTIARY -> domain.isOpen(id);
         };
     }
 
@@ -103,7 +99,6 @@ public class VoidStar implements Star {
     @Override
     public void tick(int now) {
         shadows.tick(now);
-        domain.tick(now);
         fx.tick(now);
     }
 
@@ -131,8 +126,6 @@ public class VoidStar implements Star {
         return switch (ability) {
             case PRIMARY -> target(p) == null ? "No player within 10 blocks" : null;
             case SECONDARY -> tier == 0 ? "Your bar needs to be at least 30%" : null;
-            case TERTIARY -> tier < 3 ? "Your bar needs to be full"
-                    : domain.tooClose(p.getLocation()) ? "Another domain is too close" : null;
         };
     }
 
@@ -161,14 +154,10 @@ public class VoidStar implements Star {
                         meter.spend(0.65);
                     }
                     default -> {
-                        shadows.field(p, 80, true);
+                        shadows.field(p, 80);
                         meter.spend(0.30);
                     }
                 }
-            }
-            case TERTIARY -> {
-                domain.open(p);
-                meter.spend(1);
             }
         }
     }
@@ -177,7 +166,6 @@ public class VoidStar implements Star {
     public void reset(Player p) {
         riders.remove(p.getUniqueId());
         shadows.forget(p);
-        domain.closeOwnedBy(p.getUniqueId());
         fx.clear(p);
     }
 
@@ -211,7 +199,6 @@ public class VoidStar implements Star {
 
     @Override
     public void shutdown() {
-        domain.shutdown();
         shadows.shutdown();
         fx.shutdown();
     }

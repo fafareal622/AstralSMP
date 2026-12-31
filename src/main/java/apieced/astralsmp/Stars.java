@@ -53,10 +53,6 @@ public class Stars {
             p.sendMessage(Text.error("You can't use that right now"));
             return;
         }
-        if (!type.has(ability)) {
-            p.sendMessage(Text.error("Your star has no " + ability.name().toLowerCase() + " ability"));
-            return;
-        }
         if (voidStar.shadows().isFrozen(p)) return;
         if (cooldowns.secondsLeft(id, type, ability) > 0) {
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.7f);
@@ -137,19 +133,14 @@ public class Stars {
         if (type == null || plugin.animation().isRunning(id)) return;
         Star star = stars.get(type);
         int primary = time(id, type, Ability.PRIMARY), secondary = time(id, type, Ability.SECONDARY);
-        boolean third = type.has(Ability.TERTIARY);
-        int tertiary = third ? time(id, type, Ability.TERTIARY) : 0;
-        if (plugin.settings().resourcePack()
-                && Math.max(tertiary, Math.max(primary, secondary)) <= Glyphs.TIMER_LIMIT) {
-            p.sendActionBar(Component.empty().append(star.bar(id, now())).append(third
-                    ? Glyphs.cooldowns(type, primary, secondary, tertiary)
-                    : Glyphs.cooldowns(type, primary, secondary)));
+        if (plugin.settings().resourcePack() && Math.max(primary, secondary) <= Glyphs.TIMER_LIMIT) {
+            p.sendActionBar(Component.empty().append(star.bar(id, now()))
+                    .append(Glyphs.cooldowns(type, primary, secondary)));
         } else {
             // timer images stop at 600 seconds, so anything longer is shown as text
             TextComponent.Builder text = Component.text().append(label(primary))
                     .append(Component.text("  " + star.plainBar(id, now()) + "  ", TextColor.color(type.main)))
                     .append(label(secondary));
-            if (third) text.append(Component.text("  ")).append(label(tertiary));
             p.sendActionBar(text.build());
         }
     }

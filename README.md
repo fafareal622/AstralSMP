@@ -9,10 +9,10 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 ### Ocean
 
 - **Passives:** water breathing and faster underwater mining.
-- **Bar:** fill 5 stages by hitting the same target. Only hits made with your attack cooldown recovered count. A mob is worth 1 stage and a player 1½. Being hit by your target resets it.
+- **Bar:** fill 5 stages by hitting the same target. Only hits made with your attack cooldown recovered count. A mob is worth 1 stage and a player 1½. Wind charges never count as hits, for any star. Being hit by your target resets it.
 - **Flow state:** a full bar gives you 15 seconds of Speed I, Dolphin's Grace, Weaving and Conduit Power. Your hits drown the target for 3 seconds and cooldowns run 25% faster.
 - **Primary, Water Vortex:** a 7 block tall water tornado in front of you that pulls in, damages and slows anything inside for 3 seconds.
-- **Secondary, Hot Bath:** a pool around you for 10 seconds. It heals you and players you trust and makes you all fire immune, and damages other players through armour.
+- **Secondary, Hot Bath:** a pool that follows you for 10 seconds. It heals you and players you trust and makes you all fire immune, and damages other players through armour.
 
 ### Velocity
 
@@ -39,8 +39,6 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 | 30-64% | A 3x3 force field and shadow afterimages for 4 seconds | 30% | 70s / 90s / 120s |
 | 65-99% | A 6 block sphere: everything in it takes 2.5 hearts and is frozen as a black figure for 5 seconds, with dark screen edges | 65% | 110s / 140s / 170s |
 | 100% | A black hole above you for 6 seconds that drags in players within 8 blocks | 100% | 150s / 190s / 230s |
-
-- **Tertiary, Domain** (`/astral ability tertiary`, full bar): a sealed black sphere with an End sky for a floor for 20 seconds. Nothing gets in or out, and you have Speed III. Cooldown 5m / 6m 30s / 10m. The blocks it replaces are saved in `domains.yml` until they are put back.
 
 ## Crafting and the ritual
 
@@ -73,7 +71,7 @@ Abilities recharge faster with more stardust:
 | `/astral info` | Show your star and stardust |
 | `/astral withdraw [amount]` | Turn stored stardust into items |
 | `/astral trust <add\|remove\|list> [player]` | Choose who your Hot Bath heals |
-| `/astral ability <primary\|secondary\|tertiary>` | Use an ability without the keybind |
+| `/astral ability <primary\|secondary>` | Use an ability without the keybind |
 | `/astral recipe` | Look at the crafting recipes |
 | `/astral start` | Admin: give a star to everyone online without one. Later joiners get theirs automatically |
 | `/astral set <player> <star>` | Admin: set an online player's star to `ocean`, `velocity` or `void` |

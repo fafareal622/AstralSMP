@@ -1,8 +1,8 @@
 package apieced.astralsmp;
 
-/** Primary is the swap hands key, secondary is sneak + swap hands. Only the Void star has a tertiary. */
+/** Primary is the swap hands key, secondary is sneak + swap hands. */
 public enum Ability {
-    PRIMARY, SECONDARY, TERTIARY;
+    PRIMARY, SECONDARY;
 
     /** Null if the name isn't an ability. */
     public static Ability parse(String name) {

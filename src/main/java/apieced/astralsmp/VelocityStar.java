@@ -323,23 +323,23 @@ public class VelocityStar implements Star {
         }
     }
 
-    /** Three jagged bolts along the dash, in white, yellow and gold. */
+    /** Six jagged bolts along the dash, in white, yellow and gold. */
     private void lightning(Location a, Location b) {
         World world = a.getWorld();
         Random random = new Random();
         Vector step = b.toVector().subtract(a.toVector());
-        for (Color color : new Color[]{WHITE, YELLOW, GOLD}) {
+        for (Color color : new Color[]{WHITE, YELLOW, GOLD, WHITE, YELLOW, GOLD}) {
             Particle.DustOptions dust = new Particle.DustOptions(color, color == WHITE ? 0.9f : 1.3f);
             Vector from = jag(random), to = jag(random);
-            for (double t = 0; t < 1; t += 0.1) {
+            for (double t = 0; t < 1; t += 0.07) {
                 // a corner halfway makes it look like lightning rather than a line
                 Vector bend = t < 0.5 ? from.clone().multiply(1 - t * 2).add(to.clone().multiply(t * 2))
                         : to.clone().multiply(2 - t * 2);
                 world.spawnParticle(Particle.DUST, a.clone().add(step.clone().multiply(t)).add(bend), 1, dust);
             }
         }
-        world.spawnParticle(Particle.ELECTRIC_SPARK, a, 12, 0.3, 0.5, 0.3, 0.3);
-        world.spawnParticle(Particle.END_ROD, a, 2, 0.2, 0.4, 0.2, 0.05);
+        world.spawnParticle(Particle.ELECTRIC_SPARK, a, 30, 0.35, 0.6, 0.35, 0.4);
+        world.spawnParticle(Particle.END_ROD, a, 6, 0.25, 0.45, 0.25, 0.06);
     }
 
     private static Vector jag(Random random) {

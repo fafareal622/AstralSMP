@@ -2,6 +2,7 @@ package apieced.astralsmp;
 
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.Sound;
+import org.bukkit.entity.AbstractWindCharge;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
@@ -67,7 +68,7 @@ public class StarListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent event) {
-        if (!isRealHit(event.getCause())) return;
+        if (!isRealHit(event.getCause()) || event.getDamager() instanceof AbstractWindCharge) return;
         if (!(event.getDamageSource().getCausingEntity() instanceof Player p)) return;
         if (!(event.getEntity() instanceof LivingEntity victim) || victim instanceof ArmorStand || victim == p
                 || victim.getScoreboardTags().contains(Combat.GHOST)) return;
@@ -76,7 +77,7 @@ public class StarListener implements Listener {
         plugin.stars().hit(p, victim);
     }
 
-    /** Abilities, sweeping edge and thorns don't count towards the bars. */
+    /** Abilities, sweeping edge and thorns don't count towards the bars. Neither do wind charges, see onHit. */
     private boolean isRealHit(DamageCause cause) {
         return !plugin.combat().isAbilityDamage()
                 && cause != DamageCause.ENTITY_SWEEP_ATTACK && cause != DamageCause.THORNS;

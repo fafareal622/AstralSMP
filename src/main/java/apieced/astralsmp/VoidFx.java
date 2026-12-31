@@ -17,17 +17,20 @@ import org.joml.Vector3f;
 import java.time.Duration;
 import java.util.*;
 
-/** Dark screen edges, the heartbeat, shadows on the body and block-display silhouettes. */
+/** Dark screen edges, the heartbeat, shadows on the body, afterimages and block-display silhouettes. */
 public class VoidFx {
     static final Color BLACK = Color.fromRGB(0x08050F), VIOLET = Color.fromRGB(0x6A2BD9),
             LILAC = Color.fromRGB(0xC79BFF);
     /** Six images, each darker at the edges than the last. The middle of the screen always stays clear. */
     private static final int VIGNETTE = 0xE920, DARKEST = 5, CURSED = 3, WATCHED = 1;
+    /** Head, body, arms and legs of an afterimage: sideways, up, spread sideways, spread up, particles. */
+    private static final double[][] FIGURE = {{0, 1.64, 0.12, 0.12, 12}, {0, 1.06, 0.13, 0.19, 16},
+            {-0.38, 1.06, 0.06, 0.19, 8}, {0.38, 1.06, 0.06, 0.19, 8},
+            {-0.14, 0.36, 0.06, 0.19, 9}, {0.14, 0.36, 0.06, 0.19, 9}};
 
     private final AstralPlugin plugin;
     private final Map<UUID, Screen> screens = new HashMap<>();
     private final Map<UUID, Integer> shrouded = new HashMap<>();
-    private final Map<BlockDisplay, Integer> fading = new HashMap<>();
 
     private static class Screen {
         int veilStart, veilEnd, frozenEnd, watchedStart, watchedEnd, sent;
@@ -95,11 +98,6 @@ public class VoidFx {
                 return false;
             });
         }
-        fading.entrySet().removeIf(e -> {
-            if (now < e.getValue()) return false;
-            e.getKey().remove();
-            return true;
-        });
     }
 
     /** The whole view throbs in time with a heartbeat only this player hears. */
@@ -166,40 +164,44 @@ public class VoidFx {
      * arms and legs; anything else gets a box its own size.
      */
     public List<BlockDisplay> silhouette(LivingEntity of, Material material) {
-        return silhouette(of, of.getLocation(), material, 0);
-    }
-
-    private List<BlockDisplay> silhouette(LivingEntity of, Location where, Material material, int light) {
-        Location at = where.clone();
+        Location at = of.getLocation();
         at.setPitch(0);
         if (of instanceof Player p) {
             at.setYaw(p.getBodyYaw());
             return List.of(
-                    part(at, material, light, -0.27f, 1.38f, -0.27f, 0.54f, 0.54f, 0.54f),
-                    part(at, material, light, -0.27f, 0.68f, -0.15f, 0.54f, 0.74f, 0.30f),
-                    part(at, material, light, -0.53f, 0.66f, -0.14f, 0.27f, 0.76f, 0.28f),
-                    part(at, material, light, 0.26f, 0.66f, -0.14f, 0.27f, 0.76f, 0.28f),
-                    part(at, material, light, -0.27f, 0.0f, -0.14f, 0.265f, 0.70f, 0.28f),
-                    part(at, material, light, 0.005f, 0.0f, -0.14f, 0.265f, 0.70f, 0.28f));
+                    part(at, material, -0.27f, 1.38f, -0.27f, 0.54f, 0.54f, 0.54f),
+                    part(at, material, -0.27f, 0.68f, -0.15f, 0.54f, 0.74f, 0.30f),
+                    part(at, material, -0.53f, 0.66f, -0.14f, 0.27f, 0.76f, 0.28f),
+                    part(at, material, 0.26f, 0.66f, -0.14f, 0.27f, 0.76f, 0.28f),
+                    part(at, material, -0.27f, 0.0f, -0.14f, 0.265f, 0.70f, 0.28f),
+                    part(at, material, 0.005f, 0.0f, -0.14f, 0.265f, 0.70f, 0.28f));
         }
         float w = (float) of.getWidth() + 0.05f, h = (float) of.getHeight() + 0.05f;
-        return List.of(part(at, material, light, -w / 2, 0, -w / 2, w, h, w));
+        return List.of(part(at, material, -w / 2, 0, -w / 2, w, h, w));
     }
 
-    private BlockDisplay part(Location at, Material material, int light, float x, float y, float z, float w, float h, float d) {
+    private BlockDisplay part(Location at, Material material, float x, float y, float z, float w, float h, float d) {
         return at.getWorld().spawn(at, BlockDisplay.class, b -> {
             b.setBlock(material.createBlockData());
             b.setPersistent(false);
-            b.setBrightness(new Display.Brightness(light, light));
+            b.setBrightness(new Display.Brightness(0, 0));
             b.addScoreboardTag(Combat.GHOST);
             b.setTransformation(new Transformation(new Vector3f(x, y, z), new AxisAngle4f(),
                     new Vector3f(w, h, d), new AxisAngle4f()));
         });
     }
 
-    /** A copy of the player left behind for a few ticks. Light 0 is a shadow, 15 glows. */
-    public void afterimage(LivingEntity of, Location at, Material material, int light, int life) {
-        for (BlockDisplay display : silhouette(of, at, material, light)) fading.put(display, now() + life);
+    /** A figure of coloured dust in the shape of the player, which fades within a second or two. */
+    public void afterimage(Player of, Location at, Color color) {
+        Particle.DustOptions dust = new Particle.DustOptions(color, 1f);
+        double yaw = Math.toRadians(of.getBodyYaw()), cos = Math.cos(yaw), sin = Math.sin(yaw);
+        for (double[] part : FIGURE) {
+            // the arms and legs are to the sides of wherever the body faces
+            Location middle = at.clone().add(cos * part[0], part[1], sin * part[0]);
+            double wide = part[2], deep = 0.06;
+            at.getWorld().spawnParticle(Particle.DUST, middle, (int) part[4],
+                    Math.hypot(cos * wide, sin * deep), part[3], Math.hypot(sin * wide, cos * deep), dust);
+        }
     }
 
     public void clear(Player p) {
@@ -211,8 +213,6 @@ public class VoidFx {
     }
 
     public void shutdown() {
-        fading.keySet().forEach(BlockDisplay::remove);
-        fading.clear();
         screens.forEach((id, s) -> {
             Player p = plugin.getServer().getPlayer(id);
             if (p != null) calm(p, s);

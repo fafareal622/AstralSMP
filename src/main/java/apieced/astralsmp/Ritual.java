@@ -18,7 +18,6 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
-import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
@@ -30,7 +29,6 @@ import org.bukkit.event.entity.ItemMergeEvent;
 import org.bukkit.event.inventory.InventoryPickupItemEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
@@ -42,12 +40,7 @@ import org.joml.Vector3f;
  */
 public class Ritual implements Listener {
    private static final int SUMMON_TICKS = 300;
-   private static final Material[] GLASS = {
-      Material.YELLOW_STAINED_GLASS, Material.WHITE_STAINED_GLASS, Material.LIGHT_BLUE_STAINED_GLASS,
-      Material.RED_STAINED_GLASS, Material.BLUE_STAINED_GLASS, Material.BLACK_STAINED_GLASS,
-      Material.ORANGE_STAINED_GLASS, Material.LIME_STAINED_GLASS, Material.PURPLE_STAINED_GLASS
-   };
-   // Same order as the glass: gold, iron, diamond, redstone, lapis, coal, copper, emerald, netherite
+   // Gold, iron, diamond, redstone, lapis, coal, copper, emerald, netherite
    private static final int[] BEAM = {0xFFD83D, 0xF2F2F2, 0x5CF4F0, 0xFF2A1F, 0x2F5BFF, 0x3A3A40, 0xF07A3C, 0x2CE86B, 0x7A4A8C};
    private static final Set<Material> COPPER = EnumSet.of(
       Material.COPPER_BLOCK, Material.EXPOSED_COPPER, Material.WEATHERED_COPPER, Material.OXIDIZED_COPPER,
@@ -55,12 +48,9 @@ public class Ritual implements Listener {
    private static final DustOptions WISP = new DustOptions(Color.fromRGB(0xD9A8FF), 1.2F);
    private static final DustOptions GLINT = new DustOptions(Color.fromRGB(0xFFFFFF), 0.8F);
 
-   /** As far as a real beacon's beam goes. */
-   private static final float SKY = 2048.0F;
-   /** Draws from 64 times the normal distance, so flying up doesn't make the light disappear. */
-   private static final float ENDLESS = 64.0F;
-   /** The spiral is stacked from copies of one turn: blocks for each turn near the ground, and how many. */
-   private static final int TURN = 24, TURNS = 16, FAR_TURNS = 4;
+   private static final SkyLine LIGHT = new SkyLine(0.5, 256), STRAND = new SkyLine(0.6, 64);
+   /** Ticks each particle of the light lasts, and how many points of a strand make one turn. */
+   private static final int GLOW = 60, TURN = 28;
 
    private final AstralPlugin plugin;
    private final NamespacedKey reward;
@@ -81,8 +71,6 @@ public class Ritual implements Listener {
       Block beacon;
       int left;
       int age;
-      final List<BlockDisplay> beam = new ArrayList<>();
-      final List<ItemDisplay> spiral = new ArrayList<>();
       Summon summon;
    }
 
@@ -249,7 +237,6 @@ public class Ritual implements Listener {
       s.left = minutes * 1200;
       World world = beacon.getWorld();
       world.addPluginChunkTicket(beacon.getX() >> 4, beacon.getZ() >> 4, this.plugin);
-      this.buildBeam(s);
       this.sessions.put(beacon, s);
       Location top = beacon.getLocation().add(0.5, 1.2, 0.5);
       world.strikeLightningEffect(top);
@@ -308,92 +295,45 @@ public class Ritual implements Listener {
       top.getWorld().playSound(top, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 2.0F, 0.7F);
    }
 
-   private Location beamSpot(Session s, int i) {
-      double a = s.age * 0.04 + i * Math.PI * 2.0 / GLASS.length;
-      return s.beacon.getLocation().add(0.5 + Math.cos(a) * 0.3, 1.0, 0.5 + Math.sin(a) * 0.3);
-   }
-
-   private void buildBeam(Session s) {
-      for (int i = 0; i < GLASS.length; i++) {
-         Material glass = GLASS[i];
-         s.beam.add(s.beacon.getWorld().spawn(this.beamSpot(s, i), BlockDisplay.class, d -> {
-            d.setBlock(glass.createBlockData());
-            d.setPersistent(false);
-            d.setTeleportDuration(4);
-            d.setViewRange(ENDLESS);
-            d.setBrightness(new Display.Brightness(15, 15));
-            d.setTransformation(new Transformation(new Vector3f(-0.08F, 0.0F, -0.08F), new AxisAngle4f(),
-                  new Vector3f(0.16F, SKY, 0.16F), new AxisAngle4f()));
-         }));
-      }
-
-      this.buildSpiral(s);
-   }
-
    /**
-    * Nine coloured strands winding up around the beam. Every piece is one full turn, so they join up
-    * whatever their height: the few above the clouds are stretched to reach as far as the beam.
+    * A column of light with nine coloured strands winding up around it. Every tick sends one point in
+    * each GLOW of them, and each particle climbs until it goes out, just as its point's turn comes again.
     */
-   private void buildSpiral(Session s) {
-      if (!this.plugin.settings().resourcePack()) {
-         return; // the shape is a model in the pack; without it there are only the sparks
-      }
-
-      ItemStack strands = new ItemStack(Material.PURPLE_STAINED_GLASS);
-      ItemMeta meta = strands.getItemMeta();
-      Models.apply(this.plugin, meta, "ritual_spiral");
-      strands.setItemMeta(meta);
-      float far = (SKY - TURN * TURNS) / FAR_TURNS;
-      float bottom = 0.0F;
-
-      for (int i = 0; i < TURNS + FAR_TURNS; i++) {
-         float height = i < TURNS ? TURN : far;
-         float middle = bottom + height / 2.0F;
-         bottom += height;
-         s.spiral.add(s.beacon.getWorld().spawn(this.spiralSpot(s), ItemDisplay.class, d -> {
-            d.setItemStack(strands);
-            d.setPersistent(false);
-            d.setTeleportDuration(4);
-            d.setViewRange(ENDLESS);
-            d.setBrightness(new Display.Brightness(15, 15));
-            // the model is 3 blocks tall
-            d.setTransformation(new Transformation(new Vector3f(0.0F, middle, 0.0F), new AxisAngle4f(),
-                  new Vector3f(1.0F, height / 3.0F, 1.0F), new AxisAngle4f()));
-         }));
-      }
-   }
-
-   /** Every piece stands on the beacon and turns together, which makes the strands climb. */
-   private Location spiralSpot(Session s) {
-      Location at = s.beacon.getLocation().add(0.5, 1.0, 0.5);
-      at.setYaw(-(s.age * 5.0F % 360.0F));
-      return at;
-   }
-
    private void beam(Session s) {
-      if (s.age % 4 == 0) {
-         for (int i = 0; i < s.beam.size(); i++) {
-            s.beam.get(i).teleport(this.beamSpot(s, i));
-         }
+      Location base = s.beacon.getLocation().add(0.5, 1.0, 0.5);
+      int due = s.age % GLOW;
 
-         Location turned = this.spiralSpot(s);
-         s.spiral.forEach(d -> d.teleport(turned));
+      for (int k = due; k < LIGHT.points(); k += GLOW) {
+         int color = k % BEAM.length;
+         double a = color * Math.PI * 2.0 / BEAM.length + s.age * 0.04;
+         glow(around(base, a, 0.25, LIGHT.height(k)), around(base, a + 1.2, 0.25, LIGHT.height(k + 4)), BEAM[color]);
       }
 
-      if (s.age % 2 == 0) {
-         World world = s.beacon.getWorld();
-
+      for (int k = due; k < STRAND.points(); k += GLOW) {
          for (int i = 0; i < BEAM.length; i++) {
-            double rise = (s.age * 0.15 + i * 12.0 / BEAM.length) % 12.0;
-            double a = s.age * 0.12 + i * Math.PI * 2.0 / BEAM.length;
-            Location at = s.beacon.getLocation().add(0.5 + Math.cos(a) * 0.85, 1.0 + rise, 0.5 + Math.sin(a) * 0.85);
-            world.spawnParticle(Particle.DUST, at, 1, new DustOptions(Color.fromRGB(BEAM[i]), 1.2F));
+            glow(this.strandSpot(base, s, i, k), this.strandSpot(base, s, i, k + 2), BEAM[i]);
          }
       }
 
       if (s.age % 80 == 0) {
          s.beacon.getWorld().playSound(s.beacon.getLocation(), Sound.BLOCK_BEACON_AMBIENT, 2.0F, 1.0F);
       }
+   }
+
+   private Location strandSpot(Location base, Session s, int strand, int point) {
+      double up = STRAND.height(point);
+      double a = strand * Math.PI * 2.0 / BEAM.length + point * Math.PI * 2.0 / TURN + s.age * 0.004;
+      return around(base, a, 1.5 + up * 0.01, up); // wider higher up, so it can still be made out
+   }
+
+   private static Location around(Location base, double angle, double radius, double up) {
+      return base.clone().add(Math.cos(angle) * radius, up, Math.sin(angle) * radius);
+   }
+
+   /** Trail particles shine in the dark and drift to a target. Forced, so they are seen from far away. */
+   private static void glow(Location from, Location to, int rgb) {
+      from.getWorld().spawnParticle(Particle.TRAIL, from, 1, 0.0, 0.0, 0.0, 0.0,
+            new Particle.Trail(to, Color.fromRGB(rgb), GLOW), true);
    }
 
    private static void dust(World world, Location at, int rgb, float size) {
@@ -613,8 +553,6 @@ public class Ritual implements Listener {
 
    private void end(Session s, String message) {
       this.cancelSummon(s);
-      s.beam.forEach(Entity::remove);
-      s.spiral.forEach(Entity::remove);
       this.sessions.remove(s.beacon);
       World world = s.beacon.getWorld();
       int x = s.beacon.getX() >> 4;

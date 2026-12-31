@@ -52,7 +52,7 @@ public class AstralCommand implements TabExecutor {
             case "recipe" -> plugin.recipes().open(p);
             case "ability" -> {
                 Ability ability = args.length > 1 ? Ability.parse(args[1]) : null;
-                if (ability == null) return usage("ability <primary|secondary|tertiary>");
+                if (ability == null) return usage("ability <primary|secondary>");
                 plugin.stars().use(p, ability);
             }
             case "info" -> {

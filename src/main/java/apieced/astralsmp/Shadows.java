@@ -25,6 +25,7 @@ import java.util.function.Consumer;
 public class Shadows implements Listener {
     private static final int SWARM_TICKS = 300, FREEZE_TICKS = 100, HOLE_TICKS = 120;
     private static final double WISP_DISTANCE = 1.7, COSMIC_RADIUS = 6, HOLE_RADIUS = 8;
+    private static final Color GREY = Color.fromRGB(0x6E6E78);
 
     private final AstralPlugin plugin;
     private final Combat combat;
@@ -46,7 +47,6 @@ public class Shadows implements Listener {
 
     private static class Field {
         int until, nextPush;
-        boolean repel;
         Location last;
     }
 
@@ -109,10 +109,9 @@ public class Shadows implements Listener {
         return wisps.stream().anyMatch(w -> w.owner.equals(caster));
     }
 
-    /** Whether this player's force field or black hole is still going. A domain's field doesn't count. */
+    /** Whether this player's force field or black hole is still going. */
     public boolean bursting(UUID caster) {
-        Field field = fields.get(caster);
-        return field != null && field.repel || holes.stream().anyMatch(h -> h.owner.equals(caster));
+        return fields.containsKey(caster) || holes.stream().anyMatch(h -> h.owner.equals(caster));
     }
 
     // Shadow Swarm
@@ -222,20 +221,15 @@ public class Shadows implements Listener {
         }
     }
 
-    // Stage one: the force field, also worn inside a domain
+    // Stage one: the force field
 
-    public void field(Player p, int ticks, boolean repel) {
+    public void field(Player p, int ticks) {
         Field field = new Field();
         field.until = now() + ticks;
-        field.repel = repel;
         fields.put(p.getUniqueId(), field);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_END_PORTAL_FRAME_FILL, 1f, 0.5f);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 0.8f, 0.6f);
         p.getWorld().spawnParticle(Particle.REVERSE_PORTAL, p.getLocation().add(0, 1, 0), 60, 0.6, 0.8, 0.6, 0.2);
-    }
-
-    public void endField(UUID id) {
-        fields.remove(id);
     }
 
     private void shield(Player p, Field field, int now) {
@@ -244,17 +238,15 @@ public class Shadows implements Listener {
         if (now % 3 == 0) {
             if (field.last != null && field.last.getWorld().equals(at.getWorld())
                     && field.last.distanceSquared(at) > 0.09 && !p.isInvisible()) {
-                fx.afterimage(p, field.last,
-                        now % 6 == 0 ? Material.BLACK_STAINED_GLASS : Material.GRAY_STAINED_GLASS, 0, 9);
+                fx.afterimage(p, field.last, now % 6 == 0 ? VoidFx.BLACK : GREY);
             }
             field.last = at;
         }
         World world = p.getWorld();
         if (now % 2 == 0) {
             world.spawnParticle(Particle.DUST, at.clone().add(0, 1, 0), 5, 0.3, 0.6, 0.3,
-                    new Particle.DustOptions(Color.fromRGB(0x6E6E78), 1.1f));
+                    new Particle.DustOptions(GREY, 1.1f));
         }
-        if (!field.repel) return;
         if (now % 20 == 0) world.playSound(at, Sound.BLOCK_RESPAWN_ANCHOR_AMBIENT, 1f, 0.6f);
         if (now % 2 == 0) {
             for (int i = 0; i < 18; i++) {

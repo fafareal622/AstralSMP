@@ -6,8 +6,6 @@ pub const HEIGHT: u32 = 28;
 /// Labels 0 to 600 are seconds. These two follow them.
 pub const DISABLED: u32 = 601;
 pub const ACTIVE: u32 = 602;
-/// Height of the labels that sit above the Void bar's black hole instead of beside it.
-pub const RAISED: u32 = 50;
 /// Labels are drawn with twice the detail, so their corners can be rounded.
 pub const DETAIL: u32 = 2;
 
@@ -153,14 +151,14 @@ fn text(label: &str, width: usize, height: u32, centred: bool) -> RgbaImage {
 }
 
 /// "Ready", "45s", "Active" or "---". Every label has the same width.
-pub fn timer(state: u32, height: u32) -> RgbaImage {
+pub fn timer(state: u32) -> RgbaImage {
     let label = match state {
         0 => "Ready".to_string(),
         DISABLED => "---".to_string(),
         ACTIVE => "Active".to_string(),
         seconds => format!("{seconds}s"),
     };
-    text(&label, 31, height, false)
+    text(&label, 31, HEIGHT, false)
 }
 
 /// How full the Void bar is, written under it.

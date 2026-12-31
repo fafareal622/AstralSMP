@@ -182,10 +182,22 @@ class RulesTest {
     @Test
     void cooldownLabelsAddNoWidth() {
         for (var overlay : List.of(Glyphs.cooldowns(StarType.VELOCITY, 0, 600),
-                Glyphs.cooldowns(StarType.VOID, 0, Glyphs.ACTIVE, 300))) {
+                Glyphs.cooldowns(StarType.VOID, Glyphs.ACTIVE, 300))) {
             int width = PlainTextComponentSerializer.plainText().serialize(overlay).chars()
                     .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xEA00 ? 32 : 9).sum();
             assertEquals(0, width);
+        }
+    }
+
+    @Test
+    void ritualLightReachesTheTopWithoutGaps() {
+        for (SkyLine line : List.of(new SkyLine(0.5, 256), new SkyLine(0.6, 64))) {
+            assertEquals(0, line.height(0));
+            assertEquals(SkyLine.TOP, line.height(line.points()), 9);
+            for (int k = 1; k <= line.points(); k++) {
+                double gap = line.height(k) - line.height(k - 1);
+                assertTrue(gap >= line.step() - 1e-9 && gap <= Math.max(line.step(), line.height(k) / line.even()) + 1e-9);
+            }
         }
     }
 

@@ -25,7 +25,7 @@ public class StarItem {
         meta.lore(List.of(
                 Text.grey("Primary: " + type.abilityName(Ability.PRIMARY)),
                 Text.grey("Secondary: " + type.abilityName(Ability.SECONDARY)),
-                Text.grey(type.has(Ability.TERTIARY) ? "Tertiary: " + type.abilityName(Ability.TERTIARY) : " "),
+                Text.grey(" "),
                 Text.grey("Equip it in your star slot")));
         meta.setMaxStackSize(1);
         Models.apply(plugin, meta, type.name().toLowerCase(java.util.Locale.ROOT) + "_star");
