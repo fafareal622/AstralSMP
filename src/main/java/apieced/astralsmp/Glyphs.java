@@ -115,7 +115,7 @@ public final class Glyphs {
         } else {
             slideIn(bar, slide, heat.next());
         }
-        bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_INSIDE + 2 * (now / 2 % 16)));
+        bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_INSIDE));
         if (flash >= 0) {
             // brighter than the colour, but still telling which one it is
             bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_FLASH + 2 * flash, TextColor.lerp(0.35f, color, NamedTextColor.WHITE)));

@@ -175,7 +175,7 @@ fn cooldown_font_supports_both_plugin_formats() {
             for (column, ch) in chars.chars().enumerate() {
                 let label = matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{E940}'..='\u{E946}' | '\u{EA00}'..='\u{EC5A}');
                 let bar = matches!(ch, '\u{E402}'..='\u{E409}' | '\u{E410}'..='\u{E474}'
-                    | '\u{E480}'..='\u{E54B}' | '\u{E550}'..='\u{E56F}' | '\u{E590}'..='\u{E591}' | '\u{E5E0}'..='\u{E605}' | '\u{E610}'..='\u{E611}' | '\u{E620}'..='\u{E63F}' | '\u{E598}'..='\u{E59D}' | '\u{E5A0}'..='\u{E5D6}');
+                    | '\u{E480}'..='\u{E54B}' | '\u{E550}'..='\u{E56F}' | '\u{E590}'..='\u{E591}' | '\u{E5E0}'..='\u{E605}' | '\u{E610}'..='\u{E611}' | '\u{E620}'..='\u{E621}' | '\u{E598}'..='\u{E59D}' | '\u{E5A0}'..='\u{E5D6}');
                 if !label && !bar {
                     continue;
                 }
@@ -204,7 +204,7 @@ fn cooldown_font_supports_both_plugin_formats() {
     for ch in '\u{E402}'..='\u{E409}' { assert_eq!(advances[&ch], 35); }
     for ch in '\u{E410}'..='\u{E474}' { assert_eq!(advances[&ch], 29); }
     // And Glyphs.fireBar
-    for ch in ('\u{E590}'..='\u{E591}').chain('\u{E598}'..='\u{E59D}').chain('\u{E5E0}'..='\u{E605}').chain('\u{E610}'..='\u{E611}').chain('\u{E620}'..='\u{E63F}') { assert_eq!(advances[&ch], 92); }
+    for ch in ('\u{E590}'..='\u{E591}').chain('\u{E598}'..='\u{E59D}').chain('\u{E5E0}'..='\u{E605}').chain('\u{E610}'..='\u{E611}').chain('\u{E620}'..='\u{E621}') { assert_eq!(advances[&ch], 92); }
     for ch in '\u{E5A0}'..='\u{E5D6}' { assert_eq!(advances[&ch], 105); }
 }
 
