@@ -7,7 +7,7 @@ import net.kyori.adventure.text.format.TextColor;
  * to red and round again, each sliding in from the left, and flashes each time it arrives at one. Everyone's is in step with the server.
  */
 public enum Heat {
-    WHITE(0xFFFFFF), ORANGE(0xFF8A1E), RED(0xFF2A1A);
+    WHITE(0xFFFFFF), ORANGE(0xFF8A1E), RED(0xA50E12);
 
     /** Ticks from one flash to the next, and how many of them the colour stays before the next slides in. */
     static final int STAGE = 30, HOLD = 10;
