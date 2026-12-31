@@ -31,7 +31,7 @@ layout(location = 4) out vec3 flowGlow; // -1 to 1 across the screen, then wheth
 // AstralSMP: the flow state glow is a title in one of these colours, which no other text uses (see StarType.java)
 bool isFlowGlow() {
     ivec3 c = ivec3(round(Color.rgb * 255.0));
-    return c == ivec3(46, 155, 253) || c == ivec3(255, 224, 57) || c == ivec3(138, 60, 253) || c == ivec3(255, 90, 29);
+    return c == ivec3(115, 217, 253) || c == ivec3(255, 179, 11) || c == ivec3(69, 16, 155) || c == ivec3(255, 90, 29);
 }
 #endif
 
