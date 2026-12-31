@@ -7,10 +7,11 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import java.util.*;
 
 public class AstralCommand implements TabExecutor {
-    private static final List<String> PLAYER_COMMANDS = List.of("star", "info", "trust", "withdraw", "ability", "recipe");
+    private static final List<String> PLAYER_COMMANDS = List.of("star", "info", "trust", "withdraw", "ability", "recipe", "own");
     private static final List<String> ADMIN_COMMANDS = List.of("start", "set", "give", "rcd", "flowstate");
     private final AstralPlugin plugin;
 
@@ -29,7 +30,7 @@ public class AstralCommand implements TabExecutor {
         } else if (PLAYER_COMMANDS.contains(sub)) {
             reply = sender instanceof Player p ? player(p, sub, args) : Text.error("Only players can do that");
         } else {
-            reply = usage("<star|info|trust|withdraw|ability|recipe|start|set|give|rcd|flowstate>");
+            reply = usage("<star|info|trust|withdraw|ability|recipe|own|start|set|give|rcd|flowstate>");
         }
         if (reply != null) sender.sendMessage(reply);
         return true;
@@ -52,8 +53,11 @@ public class AstralCommand implements TabExecutor {
             case "recipe" -> plugin.recipes().open(p);
             case "ability" -> {
                 Ability ability = args.length > 1 ? Ability.parse(args[1]) : null;
-                if (ability == null) return usage("ability <primary|secondary>");
+                if (ability == null) return usage("ability <primary|secondary|tertiary>");
                 plugin.stars().use(p, ability);
+            }
+            case "own" -> {
+                return own(p, args);
             }
             case "info" -> {
                 return info(p);
@@ -82,8 +86,7 @@ public class AstralCommand implements TabExecutor {
         if (p == null) return Text.error("That player isn't online");
         String problem = plugin.stars().enterFlow(p);
         if (problem != null) return Text.error(problem);
-        return Text.info(plugin.data().type(p.getUniqueId()) == StarType.VOID
-                ? "Filled `" + p.getName() + "`'s Void bar" : "Put `" + p.getName() + "` in flow state");
+        return Text.info("Put `" + p.getName() + "` in flow state");
     }
 
     private Component start() {
@@ -129,6 +132,28 @@ public class AstralCommand implements TabExecutor {
         if (amount < 1 || amount > 64) return Text.error("The amount has to be 1 to 64");
         hand(p, amount);
         return Text.info("Gave `" + p.getName() + "` " + amount + " stardust");
+    }
+
+    /** Claims the held item, or gives up the claim. Admins can take any claim away. */
+    private Component own(Player p, String[] args) {
+        boolean remove = args.length == 2 && args[1].equalsIgnoreCase("remove");
+        if (args.length > 1 && !remove) return usage("own [remove]");
+        ItemStack item = p.getInventory().getItemInMainHand();
+        if (item.isEmpty()) return Text.error("Hold the item first");
+        if (plugin.isStarItem(item)) return Text.error("That can't be owned");
+        UUID owner = plugin.ownership().owner(item);
+        boolean mine = p.getUniqueId().equals(owner);
+        if (owner != null && !mine && !(remove && p.hasPermission("astral.admin"))) {
+            return Text.error("That belongs to `" + Bukkit.getOfflinePlayer(owner).getName() + "`");
+        }
+        if (remove) {
+            if (owner == null) return Text.error("Nobody owns that");
+            plugin.ownership().clear(item);
+            return Text.info("Nobody owns that item any more");
+        }
+        if (mine) return Text.error("You already own that");
+        plugin.ownership().set(item, p);
+        return Text.info("You now own that item");
     }
 
     private Component info(Player p) {
@@ -206,6 +231,7 @@ public class AstralCommand implements TabExecutor {
                 case "set", "give", "rcd", "flowstate" -> admin ? onlineNames() : List.of();
                 case "trust" -> List.of("add", "remove", "list");
                 case "ability" -> names(Ability.values());
+                case "own" -> List.of("remove");
                 default -> List.of();
             };
         }

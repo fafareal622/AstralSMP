@@ -5,10 +5,14 @@ import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Lightable;
 import org.bukkit.damage.DamageType;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
@@ -29,6 +33,7 @@ public class OceanStar implements Star {
 
     private final AstralPlugin plugin;
     private final Combat combat;
+    private final Scorch scorch;
     private final Predicate<LivingEntity> dodging;
     private final AttributeModifier aqua;
     private final Map<UUID, Combo> combos = new HashMap<>();
@@ -63,9 +68,10 @@ public class OceanStar implements Star {
         }
     }
 
-    public OceanStar(AstralPlugin plugin, Combat combat, Predicate<LivingEntity> dodging) {
+    public OceanStar(AstralPlugin plugin, Combat combat, Scorch scorch, Predicate<LivingEntity> dodging) {
         this.plugin = plugin;
         this.combat = combat;
+        this.scorch = scorch;
         this.dodging = dodging;
         aqua = new AttributeModifier(new NamespacedKey(plugin, "ocean_aqua_affinity"), 4.0,
                 AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY);
@@ -399,6 +405,7 @@ public class OceanStar implements Star {
         if (b.age % 40 == 20) pool.playSound(b.center, Sound.BLOCK_LAVA_POP, 0.8f, 0.8f);
         if (b.age % 60 == 30) pool.playSound(b.center, Sound.BLOCK_FIRE_EXTINGUISH, 0.2f, 0.6f);
         if (b.age % 2 == 0) drawBath(b);
+        if (b.age % 5 == 0) douse(b, owner);
         // Fire immunity for the owner and trusted players while they stand in the water
         if (b.age % 4 == 0) {
             Set<UUID> friends = plugin.data().trusted(b.owner);
@@ -431,6 +438,47 @@ public class OceanStar implements Star {
         }
         b.age++;
         return false;
+    }
+
+    /** Puts out every fire the bath touches, on blocks or on anyone, and turns lava into obsidian. */
+    private void douse(Bath b, Player owner) {
+        World world = b.center.getWorld();
+        for (var entity : world.getNearbyEntities(b.center, BATH_RADIUS, 2.5, BATH_RADIUS)) {
+            if (!(entity instanceof LivingEntity e) || !inBath(b, e.getLocation())) continue;
+            if (e.getFireTicks() > 0) e.setFireTicks(0);
+            scorch.putOut(e);
+        }
+        Block middle = b.center.getBlock();
+        int reach = (int) Math.ceil(BATH_RADIUS);
+        boolean hissed = false;
+        for (int x = -reach; x <= reach; x++) {
+            for (int z = -reach; z <= reach; z++) {
+                for (int y = -2; y <= 2; y++) {
+                    Block block = middle.getRelative(x, y, z);
+                    BlockData after = doused(block);
+                    if (after == null || Math.hypot(block.getX() + 0.5 - b.center.getX(),
+                            block.getZ() + 0.5 - b.center.getZ()) > BATH_RADIUS + 0.5) continue;
+                    // lets protected areas refuse
+                    if (!new EntityChangeBlockEvent(owner, block, after).callEvent()) continue;
+                    block.setBlockData(after);
+                    world.spawnParticle(Particle.CLOUD, block.getLocation().add(0.5, 0.8, 0.5), 4, 0.3, 0.2, 0.3, 0.03);
+                    hissed = true;
+                }
+            }
+        }
+        if (hissed) world.playSound(b.center, Sound.BLOCK_FIRE_EXTINGUISH, 0.8f, 1f);
+    }
+
+    /** What water leaves behind here, or null if there is nothing burning. */
+    private static BlockData doused(Block block) {
+        Material type = block.getType();
+        if (type == Material.LAVA) return Material.OBSIDIAN.createBlockData();
+        if (type == Material.FIRE || type == Material.SOUL_FIRE) return Material.AIR.createBlockData();
+        if (Tag.CAMPFIRES.isTagged(type) && block.getBlockData() instanceof Lightable fire && fire.isLit()) {
+            fire.setLit(false);
+            return fire;
+        }
+        return null;
     }
 
     private static boolean inBath(Bath b, Location at) {

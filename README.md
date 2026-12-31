@@ -4,15 +4,15 @@ A Paper plugin for an SMP where every player is given a star. Stars are powered 
 
 ## Stars
 
-Every star has a **primary** ability (swap hands key, `F` by default) and a **secondary** ability (sneak + swap hands key). Only you see the chat messages about your abilities, cooldowns and flow state.
+Every star has a **primary** ability (swap hands key, `F` by default) and a **secondary** ability (sneak + swap hands key). The Fire star also has a **tertiary** ability, used with `/astral ability tertiary`. Only you see the chat messages about your abilities, cooldowns and flow state. In flow state the edges of your screen glow in your star's colour.
 
 ### Ocean
 
-- **Passives:** water breathing and faster underwater mining.
+- **Passives:** water breathing, faster underwater mining, and double damage with weapons of the water: tridents, thrown or in hand, and any weapon with Impaling or Riptide.
 - **Bar:** fill 5 stages by hitting the same target. Only hits made with your attack cooldown recovered count. A mob is worth 1 stage and a player 1½. Wind charges never count as hits, for any star. Being hit by your target resets it.
 - **Flow state:** a full bar gives you 15 seconds of Speed I, Dolphin's Grace, Weaving and Conduit Power. Your hits drown the target for 3 seconds and cooldowns run 25% faster.
 - **Primary, Water Vortex:** a 7 block tall water tornado in front of you that pulls in, damages and slows anything inside for 3 seconds.
-- **Secondary, Hot Bath:** a pool that follows you for 10 seconds. It heals you and players you trust and makes you all fire immune, and damages other players through armour.
+- **Secondary, Hot Bath:** a pool that follows you for 10 seconds. It heals you and players you trust and makes you all fire immune, and damages other players through armour. It puts out every fire it touches and turns lava into obsidian.
 
 ### Velocity
 
@@ -23,14 +23,14 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 | --- | --- |
 | 1/3 | Haste II, Weaving and a white and yellow trail |
 | 2/3 | Also sparks on the trail, and every hit takes 3 seconds off your cooldowns. Hit the same target 3 times without taking damage to flashbang it: 2 hearts, and players see only white for a moment |
-| Full | Flow state: the meter can't go up, drains much more slowly, and you keep everything above until it is empty. Every hit also strikes the target with lightning and resets Sonic Dash |
+| Full | Flow state: the meter can't go up, drains much more slowly, and you keep everything above until it is empty. You leave white and yellow afterimages, and every hit also strikes the target with lightning and resets Sonic Dash |
 
 - **Primary, Sonic Dash:** dash 5 blocks. Anything you pass through is hit by an explosion of sparks.
 - **Secondary, Supersonic Instinct:** a yellow ring surrounds you for 5 seconds, sparks crackle over you and you leave yellow, orange and white afterimages. You dodge every hit, blinking out of sight for a moment. Falling, drowning and the void still hurt.
 
 ### Void
 
-- **Passive:** every third hit (attack cooldown recovered, no damage taken in between) withers the target for 2 seconds and darkens the edges of their screen. It fills your bar by 10% for a player, 2% for a mob. The number under the bar shows how full it is.
+- **Passive:** every third hit (attack cooldown recovered, no damage taken in between) withers the target for 2 seconds and darkens the edges of their screen. It fills your bar by 10% for a player, 2% for a mob. The number under the bar shows how full it is, and a full bar is this star's flow state.
 - **Primary, Shadow Swarm:** three wisps haunt the player within 10 blocks nearest your crosshair for 15 seconds. The target glows, and their whole view throbs in time with a heartbeat. They drift behind their target. Whoever destroys one takes 1.5 hearts, and you gain 10%.
 - **Secondary, Gravitational Burst:** depends on your bar.
 
@@ -40,9 +40,24 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 | 65-99% | A 6 block sphere: everything in it takes 2.5 hearts and is frozen as a black figure for 5 seconds, with dark screen edges | 65% | 110s / 140s / 170s |
 | 100% | A black hole above you for 6 seconds that drags in players within 8 blocks | 100% | 150s / 190s / 230s |
 
+### Fire
+
+- **Passives:** endless fire resistance, and Fire Aspect II on any weapon you hold for as long as you hold it. Lava and fire placed with a bucket or flint and steel you own (see `/astral own`) deal double fire damage to others.
+- **Bar:** fades from white to orange to red and round again, flashing as it reaches each colour. The colour nearest to when you use an ability decides what it does.
+- **Small bar:** a full one is this star's flow state and unlocks Fireball, which uses all of it.
+- **Primary, Ember Wave:** a wave of fire. Its damage can't be reduced, and its fire ignores Fire Resistance.
+- **Secondary, Ignition Burst:** three abilities in one.
+- **Tertiary, Fireball:** a fireball waits in front of you for up to 15 seconds. Punch it to launch it at the speed of a ghast's. It explodes like a charged creeper, sets the crater on fire and deals 6 hearts to full Protection IV diamond on a direct hit.
+
+| Colour | Ember Wave | Ignition Burst |
+| --- | --- | --- |
+| White | 4 blocks, 40° wide, 1 heart, 4 seconds of fire | After a 2.5 second vortex, a 7x7 burst that knocks back like Knockback III and sets fire that burns three times as hard for 4 seconds |
+| Orange | 6 blocks, 60° wide, 2½ hearts, 6 seconds of fire | A 12 block beam for 4 seconds. You can't move or be hurt. Each second it deals 1 heart that can't be reduced, stuns for 1.5 seconds and sets fire for 3 |
+| Red | 8 blocks, 80° wide, 4 hearts, 8 seconds of fire | Fills half of the small bar |
+
 ## Crafting and the ritual
 
-`/astral recipe` shows both recipes. Right-click a **Star Reroll** to change stars. To summon stardust, put a beacon on a 3x3 of gold, iron, diamond, redstone, lapis, coal, copper, emerald and netherite blocks and drop 3 player heads on it. Its light and a nine-coloured spiral rise into the sky for as long as the ritual lasts. During the next 10 minutes, one player dropping a **Stardust Summoner** and a **Star Reroll** on the beacon summons 1 stardust only they can pick up.
+`/astral recipe` shows both recipes. Right-click a **Star Reroll** to change stars. To summon stardust, put a beacon on a 3x3 of gold, iron, diamond, redstone, lapis, coal, copper, emerald and netherite blocks and drop 3 player heads on it. The beacon's own beam, more light and a nine-coloured spiral rise into the sky for as long as the ritual lasts. During the next 10 minutes, one player dropping a **Stardust Summoner** and a **Star Reroll** on the beacon summons 1 stardust only they can pick up.
 
 ### Cooldowns
 
@@ -50,17 +65,17 @@ Each ability's icon sits above the bar with a green `Ready`, a yellow `Active` w
 
 Abilities recharge faster with more stardust:
 
-| Stardust | State | Water Vortex | Hot Bath | Sonic Dash | Supersonic Instinct |
-| --- | --- | --- | --- | --- | --- |
-| 4-5 | Shining | 75s | 60s | 15s | 70s |
-| 2-3 | Lighted | 105s | 80s | 20s | 95s |
-| 1 | Dying | 150s | 105s | 35s | 140s |
-| 0 | Dead | The star stops working | | | |
+| Stardust | State | Water Vortex | Hot Bath | Sonic Dash | Supersonic Instinct | Ember Wave | Ignition Burst | Fireball |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4-5 | Shining | 75s | 60s | 15s | 70s | 60s | 80s | 300s |
+| 2-3 | Lighted | 105s | 80s | 20s | 95s | 90s | 110s | 360s |
+| 1 | Dying | 150s | 105s | 35s | 140s | 130s | 150s | 420s |
+| 0 | Dead | The star stops working | | | | | | |
 
 ## Stardust
 
 - Players start with 5, which is also the maximum.
-- Dying costs 1 stardust, which drops as an item.
+- Dying costs 1 stardust, which drops as an item. Your head drops too, and works for the ritual.
 - Right-click stardust to feed it to your equipped star.
 
 ## Commands
@@ -71,12 +86,13 @@ Abilities recharge faster with more stardust:
 | `/astral info` | Show your star and stardust |
 | `/astral withdraw [amount]` | Turn stored stardust into items |
 | `/astral trust <add\|remove\|list> [player]` | Choose who your Hot Bath heals |
-| `/astral ability <primary\|secondary>` | Use an ability without the keybind |
+| `/astral ability <primary\|secondary\|tertiary>` | Use an ability without the keybind |
 | `/astral recipe` | Look at the crafting recipes |
+| `/astral own [remove]` | Make the item you hold yours, which is written on it, or give it up. Admins can remove anyone's claim |
 | `/astral start` | Admin: give a star to everyone online without one. Later joiners get theirs automatically |
-| `/astral set <player> <star>` | Admin: set an online player's star to `ocean`, `velocity` or `void` |
+| `/astral set <player> <star>` | Admin: set an online player's star to `ocean`, `velocity`, `void` or `fire` |
 | `/astral rcd [player]` | Admin: reset a player's ability cooldowns |
-| `/astral flowstate [player]` | Admin: put a player in their star's flow state. The Void star has none, so its bar fills instead |
+| `/astral flowstate [player]` | Admin: put a player in their star's flow state |
 | `/astral give <player> [amount\|reroll\|summoner]` | Admin: give stardust or a special item |
 
 Admin commands need the `astral.admin` permission, which operators have by default.
@@ -213,12 +229,13 @@ Settings are in `plugins/AstralSMP/config.yml`. Restart the server after changin
 | `lightning-damage` | 5 | Lightning damage before armour |
 | `flashbang-damage` | 4 | Flashbang damage, ignoring armour |
 | `flashbang-seconds` | 1.5 | Time the screen stays white before it fades. 0 turns the white screen off |
+| `fireball-damage` | 48.6 | Fireball damage on a direct hit, before armour. This is 6 hearts to full Protection IV diamond |
 
 Damage is in health points, so 2 is one heart. Player data is saved in `plugins/AstralSMP/players.yml`.
 
 ## Code
 
-- `Stars` passes hits, damage and ticks to each player's `Star`. `OceanStar` and `VelocityStar` are the two so far.
+- `Stars` passes hits, damage and ticks to each player's `Star`. There is one class for each star.
 - `Combo`, `SpeedMeter`, `Sweep` and `Cooldowns` hold the rules. They don't need a server, so `RulesTest` can check them on every build.
 - `pack-builder` is a Rust program that draws the resource pack. The plugin itself is Java, because Paper only runs Java plugins.
 

@@ -115,6 +115,11 @@ public class Halo {
          if ((this.tick + i * 4) % 16 == 0) {
             world.spawnParticle(Particle.REVERSE_PORTAL, at, 4, 0.05, 0.05, 0.05, 0.02);
          }
+      } else if (type == StarType.FIRE) {
+         world.spawnParticle(Particle.DUST, wake, 1, 0.02, 0.02, 0.02, new DustOptions(Color.fromRGB(0xFF6A1F), 0.7F));
+         if ((this.tick + i * 3) % 12 == 0) {
+            world.spawnParticle(Particle.SMALL_FLAME, at, 2, 0.05, 0.05, 0.05, 0.01);
+         }
       } else {
          world.spawnParticle(Particle.DUST, wake, 1, 0.02, 0.02, 0.02, new DustOptions(Color.fromRGB(0xFFD23F), 0.6F));
          if ((this.tick + i * 3) % 12 == 0) {

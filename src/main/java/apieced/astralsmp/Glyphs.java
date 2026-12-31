@@ -2,6 +2,7 @@ package apieced.astralsmp;
 
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.ShadowColor;
 import net.kyori.adventure.text.format.TextColor;
@@ -13,11 +14,13 @@ public final class Glyphs {
     public static final int VELOCITY_BAR = 0xE200, VELOCITY_METER = 0xE240, VELOCITY_GAUGE = 0xE2B0;
     /** Two icons per star, in the order of StarType. */
     private static final int ICONS = 0xE900;
-    private static final int VOID_ICONS = 0xE940;
+    private static final int VOID_ICONS = 0xE940, FIRE_ICONS = 0xE944;
     // The Void bar's layers. Backs and segments come as a left and a right half, with the draining
     // segments second. The core has four frames, then four for a full bar.
     static final int VOID_LEVELS = 50, VOID_FRAMES = 16;
     private static final int VOID_BACK = 0xE550, VOID_CORE = 0xE402, VOID_PERCENT = 0xE410, VOID_SEGMENT = 0xE480;
+    // The Fire bar's layers, as halves like the Void bar's apart from the small bar. Its last four are for a full one
+    private static final int FIRE_BACK = 0xE580, FIRE_FILL = 0xE590, FIRE_FLASH = 0xE598, FIRE_METER = 0xE5A0;
     private static final int TIMER = 0xEA00, FLASHBANG = 0xE910;
     /** The longest cooldown the pack can show, in seconds. The labels for no dust and in use follow it. */
     static final int TIMER_LIMIT = 600;
@@ -52,20 +55,26 @@ public final class Glyphs {
         return Component.text(out.toString()).font(FONT);
     }
 
-    /** Lays both cooldowns over a finished bar, one at each end, without changing the total width. */
-    public static Component cooldowns(StarType star, int primary, int secondary) {
-        int icon = icon(star);
-        int width = LABEL;
-        return Component.empty().append(shift(-BAR_WIDTH + 6))
-                .append(cooldown(icon, primary))
-                .append(shift(BAR_WIDTH - 12 - 2 * width))
-                .append(cooldown(icon + 1, secondary))
-                .append(shift(6));
+    /** Lays a star's two or three cooldowns over a finished bar, spread evenly, without changing the total width. */
+    public static Component cooldowns(StarType star, int... states) {
+        int edge = states.length > 2 ? 18 : 6; // three stand between the flames of the Fire bar
+        TextComponent.Builder out = Component.text().append(shift(-BAR_WIDTH));
+        int at = 0;
+        for (int i = 0; i < states.length; i++) {
+            int left = edge + i * (BAR_WIDTH - 2 * edge - LABEL) / (states.length - 1);
+            out.append(shift(left - at)).append(cooldown(icon(star) + i, states[i]));
+            at = left + LABEL;
+        }
+        return out.append(shift(BAR_WIDTH - at)).build();
     }
 
     private static int icon(StarType star) {
         // the Void star's icons live apart, clear of the old READY character at U+E904
-        return star == StarType.VOID ? VOID_ICONS : ICONS + star.ordinal() * 2;
+        return switch (star) {
+            case OCEAN, VELOCITY -> ICONS + star.ordinal() * 2;
+            case VOID -> VOID_ICONS;
+            case FIRE -> FIRE_ICONS;
+        };
     }
 
     /**
@@ -87,9 +96,32 @@ public final class Glyphs {
                 .append(shift(BAR_WIDTH - number - 29));
     }
 
+    /**
+     * The Fire bar: flames and both empty bars, the glowing fill in the colour of the moment, its flash,
+     * then the small bar.
+     *
+     * @param level how full the small bar is, from 0 to 50
+     */
+    static Component fireBar(int level, boolean blazing, int now) {
+        TextColor color = Heat.color(now);
+        int meter = 39, width = 105, flash = Heat.flash(now); // where the small bar starts, and its width
+        TextComponent.Builder bar = Component.text().append(halves(FIRE_BACK + 2 * (now / 2 % 8)))
+                .append(shift(-BAR_WIDTH)).append(halves(FIRE_FILL + 2 * (now / 3 % 4), color));
+        if (flash >= 0) {
+            // brighter than the colour, but still telling which one it is
+            bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_FLASH + 2 * flash, TextColor.lerp(0.35f, color, NamedTextColor.WHITE)));
+        }
+        return bar.append(shift(meter - BAR_WIDTH)).append(image(FIRE_METER + (blazing ? 51 + now / 3 % 4 : level)))
+                .append(shift(BAR_WIDTH - meter - width)).build();
+    }
+
     /** An image as wide as the bar, which is too wide for Minecraft in one piece. */
     private static Component halves(int left) {
-        return Component.empty().append(image(left)).append(shift(-1)).append(image(left + 1));
+        return halves(left, NamedTextColor.WHITE);
+    }
+
+    private static Component halves(int left, TextColor color) {
+        return Component.empty().append(image(left).color(color)).append(shift(-1)).append(image(left + 1).color(color));
     }
 
     private static Component cooldown(int icon, int state) {

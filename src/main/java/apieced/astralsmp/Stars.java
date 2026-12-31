@@ -5,9 +5,13 @@ import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.GameMode;
 import org.bukkit.Sound;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Listener;
+import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -18,17 +22,30 @@ public class Stars {
     private final Map<StarType, Star> stars = new EnumMap<>(StarType.class);
     private final VelocityStar velocity;
     private final VoidStar voidStar;
+    private final FireStar fire;
     private final Flourish flourish;
+    private final VoidFx fx;
+    private final Scorch scorch;
+    private final Stun stun;
+    private final OwnedFire ownedFire;
 
     public Stars(AstralPlugin plugin) {
         this.plugin = plugin;
         Combat combat = plugin.combat();
-        velocity = new VelocityStar(plugin, combat, cooldowns);
-        stars.put(StarType.OCEAN, new OceanStar(plugin, combat, velocity::isDodging));
+        fx = new VoidFx(plugin);
+        scorch = new Scorch(combat);
+        stun = new Stun(combat);
+        ownedFire = new OwnedFire(plugin);
+        for (Listener listener : List.of(scorch, stun, ownedFire)) {
+            plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+        }
+        velocity = new VelocityStar(plugin, combat, cooldowns, fx);
+        stars.put(StarType.OCEAN, new OceanStar(plugin, combat, scorch, velocity::isDodging));
         stars.put(StarType.VELOCITY, velocity);
-        VoidFx fx = new VoidFx(plugin);
         voidStar = new VoidStar(plugin, combat, fx);
         stars.put(StarType.VOID, voidStar);
+        fire = new FireStar(plugin, scorch, stun, velocity::isDodging);
+        stars.put(StarType.FIRE, fire);
         flourish = new Flourish(fx);
     }
 
@@ -53,7 +70,11 @@ public class Stars {
             p.sendMessage(Text.error("You can't use that right now"));
             return;
         }
-        if (voidStar.shadows().isFrozen(p)) return;
+        if (!type.has(ability)) {
+            p.sendMessage(Text.error("Your star has no " + ability.name().toLowerCase() + " ability"));
+            return;
+        }
+        if (isFrozen(p) || stun.isHeld(p)) return;
         if (cooldowns.secondsLeft(id, type, ability) > 0) {
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.7f);
             p.playSound(p.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 0.2f, 1.8f);
@@ -91,6 +112,16 @@ public class Stars {
         plugin.combat().swing(p, charge, now());
     }
 
+    /** Whether the Void star's Cosmic Force is holding this. */
+    public boolean isFrozen(Entity e) {
+        return voidStar.shadows().isFrozen(e);
+    }
+
+    /** Whether someone is being hurt by a fire they already caught, which can't be dodged any more. */
+    public boolean isAfterburn() {
+        return scorch.isAfterburn();
+    }
+
     /** Supersonic Instinct: whether this player just avoided a hit. */
     public boolean dodge(Player p) {
         return velocity.dodge(p, now());
@@ -113,16 +144,24 @@ public class Stars {
                 case OCEAN -> Sound.BLOCK_CONDUIT_ACTIVATE;
                 case VELOCITY -> Sound.BLOCK_BEACON_POWER_SELECT;
                 case VOID -> Sound.BLOCK_RESPAWN_ANCHOR_CHARGE;
+                case FIRE -> Sound.ITEM_FIRECHARGE_USE;
             }, 0.4f, 1.6f);
         }
         stars.values().forEach(star -> star.tick(now));
         flourish.tick();
+        scorch.tick();
+        stun.tick(now);
+        ownedFire.tick(now);
         for (Player p : plugin.getServer().getOnlinePlayers()) {
-            StarType type = plugin.data().type(p.getUniqueId());
+            StarType type = plugin.data().type(p.getUniqueId()), powered = plugin.data().powered(p.getUniqueId());
+            if (powered != StarType.FIRE && now % 10 == 0) fire.takeFire(p);
             if (type == null) continue;
             plugin.combat().sample(p);
             Star star = stars.get(type);
-            if (plugin.data().powered(p.getUniqueId()) != null && !p.isDead()) star.tickPlayer(p, now);
+            if (powered != null && !p.isDead()) {
+                star.tickPlayer(p, now);
+                if (star.inFlow(p.getUniqueId()) && !plugin.animation().isRunning(p.getUniqueId())) fx.glow(p, type);
+            }
             if (now % 10 == 0 || star.barChanged(p.getUniqueId(), now)) show(p);
         }
     }
@@ -132,15 +171,16 @@ public class Stars {
         StarType type = plugin.data().type(id);
         if (type == null || plugin.animation().isRunning(id)) return;
         Star star = stars.get(type);
-        int primary = time(id, type, Ability.PRIMARY), secondary = time(id, type, Ability.SECONDARY);
-        if (plugin.settings().resourcePack() && Math.max(primary, secondary) <= Glyphs.TIMER_LIMIT) {
+        int[] times = Arrays.stream(Ability.values()).filter(type::has).mapToInt(ability -> time(id, type, ability)).toArray();
+        if (plugin.settings().resourcePack() && Arrays.stream(times).max().orElse(0) <= Glyphs.TIMER_LIMIT) {
             p.sendActionBar(Component.empty().append(star.bar(id, now()))
-                    .append(Glyphs.cooldowns(type, primary, secondary)));
+                    .append(Glyphs.cooldowns(type, times)));
         } else {
             // timer images stop at 600 seconds, so anything longer is shown as text
-            TextComponent.Builder text = Component.text().append(label(primary))
+            TextComponent.Builder text = Component.text().append(label(times[0]))
                     .append(Component.text("  " + star.plainBar(id, now()) + "  ", TextColor.color(type.main)))
-                    .append(label(secondary));
+                    .append(label(times[1]));
+            if (times.length > 2) text.append(Component.text("  ")).append(label(times[2]));
             p.sendActionBar(text.build());
         }
     }
@@ -187,5 +227,6 @@ public class Stars {
     public void shutdown() {
         plugin.getServer().getOnlinePlayers().forEach(this::reset);
         stars.values().forEach(Star::shutdown);
+        scorch.shutdown();
     }
 }

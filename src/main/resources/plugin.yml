@@ -5,7 +5,7 @@ api-version: '26.3'
 commands:
   astral:
     description: Astral SMP stars
-    usage: /astral <star|info|trust|withdraw|ability|recipe|start|set|give|rcd|flowstate>
+    usage: /astral <star|info|trust|withdraw|ability|recipe|own|start|set|give|rcd|flowstate>
 permissions:
   astral.admin:
     default: op

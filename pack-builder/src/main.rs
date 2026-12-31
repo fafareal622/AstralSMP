@@ -173,10 +173,10 @@ fn cooldown_font_supports_both_plugin_formats() {
             let chars = chars.as_str().unwrap();
             let w = sheet.width() / chars.chars().count() as u32;
             for (column, ch) in chars.chars().enumerate() {
-                let label = matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{EA00}'..='\u{EC5A}');
-                let void = matches!(ch, '\u{E402}'..='\u{E409}' | '\u{E410}'..='\u{E474}'
-                    | '\u{E480}'..='\u{E54B}' | '\u{E550}'..='\u{E56F}');
-                if !label && !void {
+                let label = matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{E940}'..='\u{E946}' | '\u{EA00}'..='\u{EC5A}');
+                let bar = matches!(ch, '\u{E402}'..='\u{E409}' | '\u{E410}'..='\u{E474}'
+                    | '\u{E480}'..='\u{E54B}' | '\u{E550}'..='\u{E56F}' | '\u{E580}'..='\u{E59D}' | '\u{E5A0}'..='\u{E5D6}');
+                if !label && !bar {
                     continue;
                 }
                 let detail = h / provider["height"].as_u64().unwrap() as u32;
@@ -198,10 +198,14 @@ fn cooldown_font_supports_both_plugin_formats() {
     assert_eq!(advances[&'\u{E904}'], 25);
     for ch in '\u{E900}'..='\u{E903}' { assert_eq!(advances[&ch], 9); }
     for ch in '\u{EA00}'..='\u{EC5A}' { assert_eq!(advances[&ch], 32); }
+    for ch in ('\u{E940}'..='\u{E941}').chain('\u{E944}'..='\u{E946}') { assert_eq!(advances[&ch], 9); }
     // The widths Glyphs.voidBar relies on
     for ch in ('\u{E550}'..='\u{E56F}').chain('\u{E480}'..='\u{E54B}') { assert_eq!(advances[&ch], 92); }
     for ch in '\u{E402}'..='\u{E409}' { assert_eq!(advances[&ch], 35); }
     for ch in '\u{E410}'..='\u{E474}' { assert_eq!(advances[&ch], 29); }
+    // And Glyphs.fireBar
+    for ch in '\u{E580}'..='\u{E59D}' { assert_eq!(advances[&ch], 92); }
+    for ch in '\u{E5A0}'..='\u{E5D6}' { assert_eq!(advances[&ch], 105); }
 }
 
 fn main() -> Result<()> {

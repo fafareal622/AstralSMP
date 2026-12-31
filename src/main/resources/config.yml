@@ -29,6 +29,10 @@ flashbang-damage: 4
 # Time the screen stays fully white. It then fades out. 0 turns the white screen off
 flashbang-seconds: 1.5
 
+# Fire Star
+# A direct hit from the Fireball, before armour. 48.6 is 6 hearts to full Protection IV diamond
+fireball-damage: 48.6
+
 # Stars circling above each player's head
 halo: true
 # How long a stardust summoning ritual stays open

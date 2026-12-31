@@ -1,6 +1,7 @@
 package apieced.astralsmp;
 
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Difficulty;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import java.io.InputStreamReader;
@@ -164,6 +165,66 @@ class RulesTest {
     }
 
     @Test
+    void fireballDealsSixHeartsToFullProtectionDiamond() {
+        double raw = config().fireballDamage();
+        double armour = Math.clamp(20 - raw / (2 + 8 / 4.0), 20 / 5.0, 20);
+        assertEquals(12, raw * (1 - armour / 25) * (1 - 16 / 25.0), 0.02);
+    }
+
+    @Test
+    void fireballBlastIsMeasuredTheSameOnEveryDifficulty() {
+        // the most a charged creeper's explosion can deal, and what the game makes of it for players
+        assertEquals(1, FireStar.blastPart(85, Difficulty.NORMAL), 1e-9);
+        assertEquals(1, FireStar.blastPart(127.5, Difficulty.HARD), 1e-9);
+        assertEquals(1, FireStar.blastPart(43.5, Difficulty.EASY), 1e-2);
+        assertEquals(0.5, FireStar.blastPart(63.75, Difficulty.HARD), 1e-9);
+    }
+
+    @Test
+    void fireBarRunsThroughItsColours() {
+        for (Heat heat : Heat.values()) {
+            int flash = heat.ordinal() * Heat.STAGE;
+            assertEquals(heat.rgb, Heat.color(flash).value());
+            assertEquals(0, Heat.flash(flash));
+            // an ability used a little early or late still gets the colour that flashed
+            for (int off = -9; off <= 15; off++) assertEquals(heat, Heat.at(flash + off));
+            assertEquals(heat, Heat.seen(flash + 4, 200));
+        }
+        assertEquals(-1, Heat.flash(3 * Heat.FLASH));
+        assertEquals(Heat.WHITE, Heat.at(3 * Heat.STAGE));
+    }
+
+    @Test
+    void emberWaveSpreadsWithTheHeat() {
+        assertTrue(FireStar.inWave(4, 20, 0, Heat.WHITE));
+        assertFalse(FireStar.inWave(4.1, 0, 0, Heat.WHITE));
+        assertFalse(FireStar.inWave(3, 21, 0, Heat.WHITE));
+        assertTrue(FireStar.inWave(6, 30, 0, Heat.ORANGE));
+        assertTrue(FireStar.inWave(8, 40, 0, Heat.RED));
+        assertFalse(FireStar.inWave(8, 41, 0, Heat.RED));
+        assertTrue(FireStar.inWave(8.2, 0, 0.3, Heat.RED)); // the edge of a player counts
+    }
+
+    @Test
+    void onlyFireHasAThirdAbility() {
+        for (StarType type : StarType.values()) assertEquals(type == StarType.FIRE, type.has(Ability.TERTIARY));
+        assertEquals(300, StarType.FIRE.cooldown(Ability.TERTIARY, StarState.SHINING));
+        assertEquals(110, StarType.FIRE.cooldown(Ability.SECONDARY, StarState.LIGHTED));
+        assertEquals(130, StarType.FIRE.cooldown(Ability.PRIMARY, StarState.DYING));
+    }
+
+    @Test
+    void fireBarIsAlwaysTheSameWidth() {
+        for (int now = 0; now < 90; now++) {
+            for (int level = 0; level <= 50; level += 25) {
+                String bar = PlainTextComponentSerializer.plainText().serialize(Glyphs.fireBar(level, level == 50, now));
+                assertEquals(Glyphs.BAR_WIDTH, bar.chars().map(c -> c >= 0xF830 ? -(1 << c - 0xF830)
+                        : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xE5A0 ? 105 : 92).sum());
+            }
+        }
+    }
+
+    @Test
     void cooldownLabelsMatchPackAndPlainText() {
         assertEquals("---", Stars.plain(-1));
         assertEquals("Active", Stars.plain(Glyphs.ACTIVE));
@@ -182,7 +243,7 @@ class RulesTest {
     @Test
     void cooldownLabelsAddNoWidth() {
         for (var overlay : List.of(Glyphs.cooldowns(StarType.VELOCITY, 0, 600),
-                Glyphs.cooldowns(StarType.VOID, Glyphs.ACTIVE, 300))) {
+                Glyphs.cooldowns(StarType.VOID, Glyphs.ACTIVE, 300), Glyphs.cooldowns(StarType.FIRE, 0, 150, 420))) {
             int width = PlainTextComponentSerializer.plainText().serialize(overlay).chars()
                     .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xEA00 ? 32 : 9).sum();
             assertEquals(0, width);

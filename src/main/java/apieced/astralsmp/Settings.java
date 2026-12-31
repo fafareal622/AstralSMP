@@ -7,7 +7,7 @@ public record Settings(
         int startingStardust, int animationTicks, boolean resourcePack,
         int oceanFlowTicks, double drownDamage, double vortexDamage, double bathDamage, int bathTicks,
         int meterDrainTicks, int velocityFlowTicks, double dashDamage, int instinctTicks,
-        double lightningDamage, double flashbangDamage, int flashbangTicks) {
+        double lightningDamage, double flashbangDamage, int flashbangTicks, double fireballDamage) {
 
     public static Settings read(Configuration c) {
         return new Settings(
@@ -25,7 +25,8 @@ public record Settings(
                 ticks(c, "instinct-seconds", 1),
                 c.getDouble("lightning-damage"),
                 c.getDouble("flashbang-damage"),
-                ticks(c, "flashbang-seconds", 0));
+                ticks(c, "flashbang-seconds", 0),
+                c.getDouble("fireball-damage"));
     }
 
     private static int ticks(Configuration c, String path, double minimum) {

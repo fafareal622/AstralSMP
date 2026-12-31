@@ -35,9 +35,10 @@ public interface Star {
     /** Forgets everything about the player's current fight, and takes away passives that would otherwise stay. */
     void reset(Player p);
 
+    /** Whether the player is in flow state, which also lights up the edges of their screen. */
     boolean inFlow(UUID id);
 
-    /** Puts the player in flow state at once. A star without one fills its bar instead. */
+    /** Puts the player in flow state at once. */
     void enterFlow(Player p, int now);
 
     /** Whether the bar has to be sent again this tick. */

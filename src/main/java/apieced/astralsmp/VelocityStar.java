@@ -37,6 +37,7 @@ public class VelocityStar implements Star {
     private final AstralPlugin plugin;
     private final Combat combat;
     private final Cooldowns cooldowns;
+    private final VoidFx fx;
     private final NamespacedKey speedKey;
     private final Map<UUID, Rider> riders = new HashMap<>();
 
@@ -50,7 +51,7 @@ public class VelocityStar implements Star {
         int focusHits;
         Dash dash;
         int instinctUntil, lastDodge, lastTier;
-        Location trail;
+        Location trail, image;
     }
 
     private static class Dash {
@@ -71,10 +72,11 @@ public class VelocityStar implements Star {
         }
     }
 
-    public VelocityStar(AstralPlugin plugin, Combat combat, Cooldowns cooldowns) {
+    public VelocityStar(AstralPlugin plugin, Combat combat, Cooldowns cooldowns, VoidFx fx) {
         this.plugin = plugin;
         this.combat = combat;
         this.cooldowns = cooldowns;
+        this.fx = fx;
         speedKey = new NamespacedKey(plugin, "velocity_speed");
     }
 
@@ -166,6 +168,7 @@ public class VelocityStar implements Star {
         blinded.playSound(eyes, Sound.BLOCK_BELL_RESONATE, 1f, 2f); // ringing ears
         if (plugin.settings().resourcePack()) {
             // Fully white at once, then a slow fade
+            fx.keepClear(blinded, ticks * 3);
             blinded.showTitle(Title.title(Glyphs.flashbang(), Component.empty(), Title.Times.times(
                     Duration.ZERO, Duration.ofMillis(ticks * 50L), Duration.ofMillis(ticks * 40L))));
         } else {
@@ -212,6 +215,8 @@ public class VelocityStar implements Star {
         }
         if (tier >= 1) trail(p, rider, tier);
         else rider.trail = null;
+        if (tier == 3 && now % 3 == 0) flowImage(p, rider, now);
+        else if (tier < 3) rider.image = null;
         if (rider.dash != null) dash(p, rider);
         if (now < rider.instinctUntil) {
             if (!hidden.containsKey(p.getUniqueId())) { // sparks would give away where they are
@@ -224,6 +229,15 @@ public class VelocityStar implements Star {
         } else if (now == rider.instinctUntil) {
             p.getWorld().playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.8f, 1.9f);
         }
+    }
+
+    /** During flow state, white and yellow copies of the player stay behind wherever they have just been. */
+    private void flowImage(Player p, Rider rider, int now) {
+        Location here = p.getLocation(), last = rider.image;
+        rider.image = here;
+        if (last == null || last.getWorld() != here.getWorld() || p.isInvisible() || p.getGameMode() == GameMode.SPECTATOR) return;
+        double moved = last.distanceSquared(here);
+        if (moved > 0.04 && moved < 100) fx.afterimage(p, last, now % 6 == 0 ? WHITE : YELLOW);
     }
 
     /** A white and yellow streak behind the player, with sparks from two thirds up. */

@@ -18,6 +18,7 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
@@ -72,6 +73,7 @@ public class Ritual implements Listener {
       int left;
       int age;
       Summon summon;
+      final List<BlockDisplay> covers = new ArrayList<>();
    }
 
    private static class Summon {
@@ -139,6 +141,10 @@ public class Ritual implements Listener {
          }
 
          this.beam(s);
+         if (s.age % 20 == 10) {
+            showBase(s, true);
+         }
+
          if (s.summon != null) {
             this.animate(s, s.summon);
          }
@@ -238,6 +244,7 @@ public class Ritual implements Listener {
       World world = beacon.getWorld();
       world.addPluginChunkTicket(beacon.getX() >> 4, beacon.getZ() >> 4, this.plugin);
       this.sessions.put(beacon, s);
+      this.lightBeacon(s);
       Location top = beacon.getLocation().add(0.5, 1.2, 0.5);
       world.strikeLightningEffect(top);
       world.playSound(top, Sound.BLOCK_BEACON_ACTIVATE, 3.0F, 0.8F);
@@ -318,6 +325,54 @@ public class Ritual implements Listener {
       if (s.age % 80 == 0) {
          s.beacon.getWorld().playSound(s.beacon.getLocation(), Sound.BLOCK_BEACON_AMBIENT, 2.0F, 1.0F);
       }
+   }
+
+   /**
+    * The beacon's own beam. Each player's game draws it only over a base of beacon blocks, and four of
+    * these nine aren't, so players are told that those are iron. The real blocks are drawn over them.
+    */
+   private void lightBeacon(Session s) {
+      for (Block block : odd(s.beacon)) {
+         s.covers.add(block.getWorld().spawn(block.getLocation(), BlockDisplay.class, d -> {
+            d.setBlock(block.getBlockData());
+            d.setPersistent(false);
+            d.setBrightness(new Display.Brightness(15, 15)); // next to a beacon, and dark inside the block
+            d.setTransformation(new Transformation(new Vector3f(-0.002F), new AxisAngle4f(), new Vector3f(1.004F), new AxisAngle4f()));
+         }));
+      }
+
+      showBase(s, true);
+   }
+
+   /** The game checks the base every 80 ticks, so this is repeated for anyone who has seen the real blocks since. */
+   private static void showBase(Session s, boolean iron) {
+      for (Player p : s.beacon.getWorld().getPlayers()) {
+         if (p.getLocation().distanceSquared(s.beacon.getLocation()) > 512 * 512) {
+            continue;
+         }
+
+         for (Block block : odd(s.beacon)) {
+            p.sendBlockChange(block.getLocation(), iron ? Material.IRON_BLOCK.createBlockData() : block.getBlockData());
+         }
+      }
+   }
+
+   private static List<Block> odd(Block beacon) {
+      List<Block> found = new ArrayList<>();
+      Block below = beacon.getRelative(BlockFace.DOWN);
+
+      for (int x = -1; x <= 1; x++) {
+         for (int z = -1; z <= 1; z++) {
+            Block block = below.getRelative(x, 0, z);
+            Material type = block.getType();
+            if (type == Material.REDSTONE_BLOCK || type == Material.LAPIS_BLOCK || type == Material.COAL_BLOCK
+                  || COPPER.contains(type)) {
+               found.add(block);
+            }
+         }
+      }
+
+      return found;
    }
 
    private Location strandSpot(Location base, Session s, int strand, int point) {
@@ -503,6 +558,8 @@ public class Ritual implements Listener {
       } else if (type == StarType.VOID) {
          world.spawnParticle(Particle.REVERSE_PORTAL, at, 6, 0.1, 0.1, 0.1, 0.02);
          world.spawnParticle(Particle.SQUID_INK, at, 1, 0.1, 0.1, 0.1, 0.01);
+      } else if (type == StarType.FIRE) {
+         world.spawnParticle(Particle.FLAME, at, 4, 0.12, 0.12, 0.12, 0.02);
       } else if (t % 2 == 0) {
          world.spawnParticle(Particle.ELECTRIC_SPARK, at, 5, 0.15, 0.15, 0.15, 0.1);
       }
@@ -554,6 +611,8 @@ public class Ritual implements Listener {
    private void end(Session s, String message) {
       this.cancelSummon(s);
       this.sessions.remove(s.beacon);
+      showBase(s, false);
+      s.covers.forEach(Entity::remove);
       World world = s.beacon.getWorld();
       int x = s.beacon.getX() >> 4;
       int z = s.beacon.getZ() >> 4;

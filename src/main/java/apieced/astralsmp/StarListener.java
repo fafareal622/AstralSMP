@@ -7,6 +7,7 @@ import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Trident;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -17,6 +18,8 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.Material;
 import java.util.*;
 
 public class StarListener implements Listener {
@@ -49,7 +52,7 @@ public class StarListener implements Listener {
     public void onIncoming(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player p)) return;
         boolean isHit = event instanceof EntityDamageByEntityEvent || DODGEABLE.contains(event.getCause());
-        if (isHit && plugin.stars().dodge(p)) event.setCancelled(true);
+        if (isHit && !plugin.stars().isAfterburn() && plugin.stars().dodge(p)) event.setCancelled(true);
     }
 
     /** Lets arrows fly past a dodging player instead of bouncing off. */
@@ -64,6 +67,26 @@ public class StarListener implements Listener {
         boolean realHit = event instanceof EntityDamageByEntityEvent && isRealHit(event.getCause());
         boolean living = event.getDamageSource().getCausingEntity() instanceof LivingEntity;
         plugin.stars().damaged(p, realHit && living ? event.getDamageSource().getCausingEntity().getUniqueId() : null);
+    }
+
+    /** Ocean star passive: weapons of the water deal double damage, thrown or in hand. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onWaterWeapon(EntityDamageByEntityEvent event) {
+        if (plugin.combat().isAbilityDamage()) return;
+        Player p;
+        ItemStack weapon;
+        if (event.getDamager() instanceof Trident trident && trident.getShooter() instanceof Player thrower) {
+            p = thrower;
+            weapon = trident.getItemStack();
+        } else if (event.getDamager() instanceof Player attacker && event.getCause() != DamageCause.THORNS) {
+            p = attacker;
+            weapon = attacker.getInventory().getItemInMainHand();
+        } else {
+            return;
+        }
+        if (plugin.data().powered(p.getUniqueId()) == StarType.OCEAN && Weapons.isWater(weapon)) {
+            event.setDamage(event.getDamage() * 2);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -90,6 +113,11 @@ public class StarListener implements Listener {
         plugin.animation().cancel(id);
         if (event.isCancelled()) return;
         plugin.stars().reset(p);
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        SkullMeta skull = (SkullMeta) head.getItemMeta();
+        skull.setPlayerProfile(p.getPlayerProfile());
+        head.setItemMeta(skull);
+        p.getWorld().dropItemNaturally(p.getLocation(), head);
         // Unequipping doesn't protect stardust
         if (plugin.data().owned(id) == null || plugin.data().dust(id) == 0) return;
         plugin.data().setDust(id, plugin.data().dust(id) - 1);
@@ -161,7 +189,7 @@ public class StarListener implements Listener {
     }
 
     private boolean isOurs(ItemStack item) {
-        return plugin.stardust().is(item) || plugin.starItem().is(item) || plugin.relics().read(item) != null;
+        return plugin.isStarItem(item);
     }
 
     @EventHandler

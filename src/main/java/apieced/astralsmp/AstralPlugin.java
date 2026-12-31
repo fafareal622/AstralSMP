@@ -1,5 +1,6 @@
 package apieced.astralsmp;
 
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class AstralPlugin extends JavaPlugin {
@@ -9,6 +10,7 @@ public class AstralPlugin extends JavaPlugin {
     private StarItem starItem;
     private StarAnimation animation;
     private Combat combat;
+    private Ownership ownership;
     private Stars stars;
     private StarMenu menu;
     private Halo halo;
@@ -26,6 +28,8 @@ public class AstralPlugin extends JavaPlugin {
         starItem = new StarItem(this);
         animation = new StarAnimation(this);
         combat = new Combat();
+        ownership = new Ownership(this);
+        getServer().getPluginManager().registerEvents(ownership, this);
         stars = new Stars(this);
         menu = new StarMenu(this);
         halo = new Halo(this);
@@ -64,7 +68,14 @@ public class AstralPlugin extends JavaPlugin {
     public StarItem starItem() { return starItem; }
     public StarAnimation animation() { return animation; }
     public Combat combat() { return combat; }
+    public Ownership ownership() { return ownership; }
     public Stars stars() { return stars; }
+
+    /** Stars, stardust and relics, which can't be crafted with or owned. */
+    public boolean isStarItem(ItemStack item) {
+        return stardust.is(item) || starItem.is(item) || relics.read(item) != null;
+    }
+
     public RecipeMenu recipes() { return recipes; }
     public Relics relics() { return relics; }
     public StarMenu menu() { return menu; }

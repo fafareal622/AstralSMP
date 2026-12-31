@@ -1,6 +1,7 @@
 package apieced.astralsmp;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
@@ -17,12 +18,14 @@ import org.joml.Vector3f;
 import java.time.Duration;
 import java.util.*;
 
-/** Dark screen edges, the heartbeat, shadows on the body, afterimages and block-display silhouettes. */
+/** Dark or glowing screen edges, the heartbeat, shadows on the body, afterimages and block-display silhouettes. */
 public class VoidFx {
     static final Color BLACK = Color.fromRGB(0x08050F), VIOLET = Color.fromRGB(0x6A2BD9),
             LILAC = Color.fromRGB(0xC79BFF);
     /** Six images, each darker at the edges than the last. The middle of the screen always stays clear. */
     private static final int VIGNETTE = 0xE920, DARKEST = 5, CURSED = 3, WATCHED = 1;
+    /** Four strengths of light around the edges, tinted with a star's colour. */
+    private static final int GLOW = 0xE926, PULSE = 7;
     /** Head, body, arms and legs of an afterimage: sideways, up, spread sideways, spread up, particles. */
     private static final double[][] FIGURE = {{0, 1.64, 0.12, 0.12, 12}, {0, 1.06, 0.13, 0.19, 16},
             {-0.38, 1.06, 0.06, 0.19, 8}, {0.38, 1.06, 0.06, 0.19, 8},
@@ -33,7 +36,8 @@ public class VoidFx {
     private final Map<UUID, Integer> shrouded = new HashMap<>();
 
     private static class Screen {
-        int veilStart, veilEnd, frozenEnd, watchedStart, watchedEnd, sent;
+        int veilStart, veilEnd, frozenEnd, watchedStart, watchedEnd, glowEnd, keepEnd, sent;
+        StarType glow;
         int shown = -1;
         Float walkSpeed; // the player's own, while the heartbeat is changing it
     }
@@ -67,6 +71,19 @@ public class VoidFx {
         Screen s = screen(p);
         if (now() >= s.watchedEnd) s.watchedStart = now();
         s.watchedEnd = now() + 5;
+    }
+
+    /** Light around the edges in the star's colour. Call every tick for as long as it should last. */
+    public void glow(Player p, StarType star) {
+        if (!plugin.settings().resourcePack()) return; // there is nothing else to draw it with
+        Screen s = screen(p);
+        s.glow = star;
+        s.glowEnd = now() + 5;
+    }
+
+    /** Leaves the screen alone while it shows something else, such as a flashbang. */
+    public void keepClear(Player p, int ticks) {
+        screen(p).keepEnd = now() + ticks;
     }
 
     /** Wither, a dark screen and shadows clinging to the body. */
@@ -133,6 +150,10 @@ public class VoidFx {
 
     /** Returns true once there is nothing left to show. */
     private boolean draw(Player p, Screen s, int now) {
+        if (now < s.keepEnd) {
+            s.shown = -1;
+            return false;
+        }
         int frame;
         if (now < s.frozenEnd) {
             frame = DARKEST;
@@ -142,6 +163,9 @@ public class VoidFx {
         } else if (now < s.veilEnd) {
             // darkens over 8 ticks, then clears again just before it ends
             frame = Math.max(0, Math.min(Math.min(CURSED, (now - s.veilStart) / 2), (s.veilEnd - now) / 2));
+        } else if (now < s.glowEnd) {
+            int beat = now / PULSE % 6; // up through the four strengths and down again
+            frame = 10 + 10 * s.glow.ordinal() + (beat < 4 ? beat : 6 - beat);
         } else {
             if (s.shown >= 0) p.clearTitle();
             return true;
@@ -150,7 +174,9 @@ public class VoidFx {
         s.shown = frame;
         s.sent = now;
         if (plugin.settings().resourcePack()) {
-            p.showTitle(Title.title(Glyphs.image(VIGNETTE + frame), Component.empty(),
+            Component edges = frame < 10 ? Glyphs.image(VIGNETTE + frame)
+                    : Glyphs.image(GLOW + frame % 10).color(TextColor.color(s.glow.glow));
+            p.showTitle(Title.title(edges, Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ofMillis(200))));
         } else {
             // the edges can't be drawn without the pack

@@ -532,6 +532,103 @@ def vignette(frame):
             px[x,y] = (6, 2, 12, alpha)
     return img
 
+def glow(frame):
+    """White light around the edges of the screen, tinted by the plugin during flow state. Four strengths."""
+    w, h = 256, 144
+    img = Image.new("RGBA", (w, h)); px = img.load()
+    strength = .55 + .15*frame
+    for x in range(w):
+        for y in range(h):
+            r = max(abs(x+.5-w/2)*4/240, abs(y+.5-h/2)*4/135)*.55 + math.hypot((x+.5-w/2)*4/240, (y+.5-h/2)*4/135)*.45
+            t = clamp((r-.80)/.34)
+            alpha = round(t*t*(3-2*t)*190*strength)
+            if x in (0, w-1): alpha = max(alpha, 1)   # keeps every frame the same width
+            px[x,y] = (255, 255, 255, alpha)
+    return img
+
+# ---- Fire star ----
+# Drawn like the Void bar. The plugin tints the fill, so that it can fade between any colours.
+FTOP = 20                  # the flames reach this far above the middle of the bar
+FHALF, FTALL = 71, 5       # half the size of the main bar
+MW, MHALF = 104, 50        # width of the small bar's glyph, and half its length
+FLAMES = 8                 # frames before the flames repeat
+EMBER, FLARE, HOT, DEEPRED = (255,122,24), (255,196,60), (255,246,206), (196,30,14)
+
+def heat_colour(t):
+    """0 is the coolest part of a flame, 1 the hottest."""
+    return mix(DEEPRED, EMBER, t/.35) if t < .35 else mix(EMBER, FLARE, (t-.35)/.3) if t < .65 else mix(FLARE, HOT, (t-.65)/.35)
+
+def fire_back(frame):
+    big, small, rise = cloud(21, 4), cloud(5, 8), frame/FLAMES
+    def paint(x, y):
+        out = []
+        side = 1 if x > 0 else -1
+        up = (7 - y)/(FTOP + 7)                                 # 0 at the foot of the flames, 1 at the tips
+        if 0 < up < 1:
+            wide_ = 10.5*(1-up)**.75 + 1
+            sway = math.sin(up*5 - rise*2*math.pi + side)*2.2*up
+            n = big(x/6 + 9*side, y/7 + rise*4)*.6 + small(x/3 + 4*side, y/3.5 + rise*8)*.4
+            heat = clamp(1.25 - abs(abs(x) - 80 - sway)/wide_ - up*.75 + (n-.5)*1.5)*clamp(up*8)*clamp((90.5-abs(x))/2)
+            if heat > .12: out.append((heat_colour(clamp((heat-.12)*1.25)), clamp((heat-.12)*5)))
+        if abs(x) <= FHALF+2 and abs(y) <= FTALL+1.5:           # the frame, dark with hot edges
+            edge = abs(x) > FHALF+1 or abs(y) > FTALL+.5
+            col = mix(EMBER, DEEPRED, clamp((y+6)/12)) if edge else (38,14,10)
+            if not (abs(x) > FHALF+1 and abs(y) > FTALL+.5): out.append((col, .95))
+        my = y - 11                                             # the small bar underneath
+        if abs(x) <= MHALF+1.5 and abs(my) <= 2.5:
+            edge = abs(x) > MHALF+.5 or abs(my) > 1.5
+            if not (abs(x) > MHALF+.5 and abs(my) > 1.5): out.append(((120,44,20) if edge else (30,12,10), .95))
+        return out
+    return layer(182, FTOP, VLOW, paint)
+
+def fire_fill(frame):
+    """Shades of white, with hot streaks licking upwards."""
+    n, m = cloud(31, 4), cloud(32, 4)
+    def paint(x, y):
+        if abs(x) > FHALF or abs(y) > FTALL-.5: return []
+        v = n(x/9, y/5 + frame)*.6 + m(x/4, y/3 + frame)*.4
+        shade = clamp(.88 + (v-.5)*.42 + (.12 if y < -3 else 0) - max(0, y)*.03)
+        return [((round(255*shade),)*3, 1)]
+    return layer(182, FTOP, VLOW, paint)
+
+def fire_flash(frame):
+    strength = (.95, .6, .3)[frame]
+    def paint(x, y):
+        gap = math.hypot(max(0, abs(x)-FHALF), max(0, abs(y)-FTALL))
+        return [((255,255,255), strength if gap == 0 else strength*.75*clamp(1 - gap/5)**1.5)] if gap < 5 else []
+    return layer(182, FTOP, VLOW, paint)
+
+def fire_meter(level, blaze=None):
+    """The small bar, 0 to 50, then four frames of it blazing when it is full."""
+    end = -MHALF + 2*MHALF*level/50
+    def paint(x, y):
+        out = []
+        if blaze is not None:
+            gap = math.hypot(max(0, abs(x)-MHALF), max(0, abs(y)-1.5))
+            if 0 < gap < 3: out.append((FLARE, (.45 + .12*math.sin(blaze*math.pi/2 + x/7))*clamp(1 - gap/3)))
+        if level and -MHALF <= x <= end and abs(y) <= 1.5:
+            along = (x + MHALF)/(2*MHALF)
+            col = mix(DEEPRED, FLARE, along)
+            if blaze is not None: col = mix(col, HOT, .35 + .45*clamp(math.sin(x/9 - blaze*math.pi/2)))
+            elif end - x < 1.5: col = HOT
+            out.append((mix(col, WHITE, .3) if y < -.5 else col, 1))
+        return out
+    return wide(layer(MW, 4, 5, paint))
+
+def fire_star(f):
+    n = cloud(41, 4)
+    def fill(x, y):
+        v = n(x/5, y/5 + f)*.7 + clamp((y-4)/24)*.55
+        c = heat_colour(clamp(v))
+        if (x-15.5)**2 + (y-17)**2 < 14: c = mix(c, HOT, .8)
+        return c
+    img = outlined(fill, (92,14,6))
+    for i, (x,y) in enumerate(((7,8),(25,6),(27,22),(5,24))):
+        y = (y - f*2) % 32
+        img.putpixel((x,y), (FLARE if (i+f) % 2 else EMBER)+(255,))
+        if (i+f) % 4 == 0: glint(img, x, y, HOT)
+    return img
+
 def void_star(f):
     def fill(x, y):
         r = math.hypot(x-15.5, y-15.5)
@@ -619,21 +716,35 @@ add("speedometer", [gauge(l, f) for f in (False, True) for l in range(49)], 7, 4
 add("void_back", list(void_backs()), 4, VMID+VTOP, 0xE550, VD)
 add("void_core", [void_core(p, full) for full in (False, True) for p in range(4)], 4, VMID+CORE_UP, 0xE402, VD)
 add("void_segment", [h for d in (False, True) for l in range(51) for h in halves(void_segment(l, d))], 4, VMID+SEG, 0xE480, VD)
-for i, rows in enumerate((
-        ["..#.#...",".#...#..","#.###.#.","..#o#...","..#oo#..",".#.##.#.","#......#","........"],
-        ["...##...",".#.##.#.","..#oo#..","##o..o##","##o..o##","..#oo#..",".#.##.#.","...##..."])):
-    colours = {"#": LILAC, "o": VIOLET}
+add("fire_back", [h for f in range(FLAMES) for h in halves(fire_back(f))], 4, VMID+FTOP, 0xE580, VD)
+add("fire_fill", [h for f in range(4) for h in halves(fire_fill(f))], 4, VMID+FTOP, 0xE590, VD)
+add("fire_flash", [h for f in range(3) for h in halves(fire_flash(f))], 4, VMID+FTOP, 0xE598, VD)
+add("fire_meter", [fire_meter(l) for l in range(51)] + [fire_meter(50, f) for f in range(4)], 4, 4, 0xE5A0, VD)
+
+def symbol(rows, colours, name, code):
+    """An 8x8 cooldown icon."""
     img = Image.new("RGBA", (8,8))
     for y, row in enumerate(rows):
         for x, c in enumerate(row):
             if c != ".": img.putpixel((x,y), colours[c]+(255,))
     if img.getpixel((7,0))[3] == 0: img.putpixel((7,0), (0,0,0,1))
     # Minecraft needs height >= ascent, so pad below, as the other cooldown symbols are
-    resized(padded(img, 28), 28, 28, f"void_icon{i}", 0xE940+i)
+    resized(padded(img, 28), 28, 28, name, code)
+
+for i, rows in enumerate((
+        ["..#.#...",".#...#..","#.###.#.","..#o#...","..#oo#..",".#.##.#.","#......#","........"],
+        ["...##...",".#.##.#.","..#oo#..","##o..o##","##o..o##","..#oo#..",".#.##.#.","...##..."])):
+    symbol(rows, {"#": LILAC, "o": VIOLET}, f"void_icon{i}", 0xE940+i)
+for i, rows in enumerate((                             # Ember Wave, Ignition Burst, Fireball
+        ["......#.","..#...##","...#..#o",".#..#.#o",".#..#.#o","...#..#o","..#...##","......#."],
+        ["#..#...#",".#.##.#.","..#oo#..","##owo#..","..#owo##","..#oo#..",".#.##.#.","#...#..#"],
+        [".....#.#","....#.#.","..###o#.",".#oow#..","#ooww#..","#oooo#..",".#oo#...","..##...."])):
+    symbol(rows, {"#": EMBER, "o": FLARE, "w": HOT}, f"fire_icon{i}", 0xE944+i)
 for i in range(6): resized(vignette(i), 144, 69, f"vignette{i}", 0xE920+i)       # drawn as a title
+for i in range(4): resized(glow(i), 144, 69, f"glow{i}", 0xE926+i)
 
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)
-item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()])
+item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()]); item("fire_star", [fire_star(f) for f in range(4)], 4)
 item("stardust", [stardust(f) for f in range(4)], 5); item("stardust_summoner", [summoner(f) for f in range(4)], 5)
 item("wisp", [wisp(f) for f in range(4)], 4); black_hole()
 json.dump(providers, open(os.path.join(OUT, "providers.json"), "w"))
