@@ -547,21 +547,18 @@ def glow(frame):
     return img
 
 # ---- Fire star ----
-# A dark neck with a slab of hot metal in the middle, wrapped in flames. The plugin tints the slab and
-# the dots along the neck, so that they can fade between any colours.
-FTOP = 31                  # the crest reaches this far above the middle of the bar
+# A dark neck like a guitar's, wrapped in flames. The plugin tints the glow and the dots along it, so
+# that they can fade between any colours.
+FTOP = 24                  # the flames reach this far above the middle of the bar
 NECK, FTALL = 75, 5        # half the size of the neck
-SLAB = 30                  # half the length of the slab
 MW, MHALF = 104, 42        # width of the small bar's glyph, and half its length
 FLAMES = 8                 # frames before the flames repeat
 EMBER, FLARE, HOT, DEEPRED = (255,122,24), (255,196,60), (255,246,206), (196,30,14)
-FRETS, DOTS = (-61.5, -49, -33.5, 55), (-68.5, -55, -41.5, 42, 65)
+FRETS, DOTS = [17*i - 59.5 for i in range(8)], [-67.5] + [17*i - 51 for i in range(7)] + [66]
 # How far the flames reach from the neck along its length, above it and below it
 ABOVE = ((-91,0), (-88,7), (-83,18), (-76,20), (-70,11), (-58,8), (-44,6), (-34,2.5), (-31,0), (62,0), (69,5), (77,11), (83,18), (87,15), (91,3))
 BELOW = ((-91,0), (-87,5), (-79,11), (-70,9), (-58,7), (-47,6), (-38,3), (-28,5), (-10,9), (18,10), (38,9), (48,4), (54,0),
          (62,0), (69,3), (79,9), (86,11), (91,4))
-# Half of the wolf's head: distance from its middle, and down from the tips of its ears
-WOLF = ((0,3.6), (2,3), (4.3,0), (5.2,4.2), (7,7.4), (5.2,7.6), (5.6,9.4), (3,10), (0,12))
 
 def heat_colour(t):
     """0 is the coolest part of a flame, 1 the hottest."""
@@ -571,16 +568,6 @@ def along(points, x):
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
         if x0 <= x <= x1: return y0 + (y1-y0)*(x-x0)/(x1-x0)
     return 0
-
-def pointer(y):
-    """Half the width of the blade that marks the middle of the bar."""
-    return along(((-8.7,0), (-7,2.1), (-3,1.25), (4,.8), (6.2,1.6), (8.4,0)), y)
-
-def in_wolf(u, v):
-    inside = False
-    for (x0, y0), (x1, y1) in zip(WOLF, WOLF[1:] + ((0,3.6),)):
-        if (y0 > v) != (y1 > v) and u < x0 + (v-y0)*(x1-x0)/(y1-y0): inside = not inside
-    return inside
 
 def fire_back(frame):
     big, small, rise = cloud(21, 4), cloud(5, 8), frame/FLAMES
@@ -609,15 +596,6 @@ def fire_back(frame):
                 width_ = 1.5*(1-up/4.6) + .3
                 near_ = clamp(1 - abs(x - base - up/4.4*length)/width_)
                 if near_ > 0: out.append((heat_colour(.25 + near_*.6), clamp(near_*2.5)))
-        v = y + FTOP - .6 + .8*math.sin(rise*2*math.pi)*.5      # the crest: a wolf's head of fire
-        if v < 13 and abs(x) < 9:
-            lick = small(x/1.6 + 7, y/3 + rise*8)
-            if in_wolf(abs(x), v) or in_wolf(abs(x), v + 1.6*lick*(v < 6)):
-                eye = near(abs(x)*.5 + v - 7.9, 1) if 1.1 < abs(x) < 4.2 else 0
-                rim = not in_wolf(abs(x)+.8, v) or not in_wolf(abs(x), v+.8)
-                t = .2 + .5*big(x/4, y/4 + rise*4) + (v-3)/22
-                out.append((heat_colour(clamp(t + (.35 if rim else 0))), 1))
-                if eye: out.append(((40,6,4), eye))
         # the neck, dark and fading into the flames at its right end
         shut = clamp((NECK - x)/20) if x > 0 else 1
         if abs(x) <= NECK and abs(y) <= FTALL:
@@ -632,10 +610,6 @@ def fire_back(frame):
         nut = -NECK - .5 - max(0, y + 1)*.25                    # the bright end piece on the left
         if nut - 1.5 <= x <= -NECK+.5 and -FTALL-1 <= y <= FTALL: out.append((mix(WHITE, FLARE, clamp((y+6)/11)), 1))
         elif nut - 2.4 <= x < nut and -FTALL-1.5 <= y <= FTALL+.5: out.append(((70,14,8), .9))
-        if abs(x) <= SLAB+1 and abs(y) <= FTALL+.5: out.append(((26,7,6), 1))
-        if abs(x) <= pointer(y) + .9 and -9 <= y <= 8.6: out.append(((44,8,6), .9))
-        if abs(x) <= pointer(y) + .15 and -8.7 <= y <= 8.4:     # the blade, lit from the left
-            out.append((mix(WHITE, HOT, clamp((y+8)/8)) if x < 0 else mix(HOT, FLARE, clamp((y+9)/14)), 1))
         my = y - 11                                             # the small bar underneath
         if abs(x) <= MHALF+1 and abs(my) <= 2:
             edge = abs(x) > MHALF or abs(my) > 1.5
@@ -644,34 +618,25 @@ def fire_back(frame):
     return layer(182, FTOP, VLOW, paint)
 
 def fire_fill(frame):
-    """Shades of white: the slab, like rounded metal with heat moving through it, and the dots of the neck."""
+    """Shades of white: a glow along the neck that is strongest at the bottom, with heat moving through it."""
     n = cloud(31, 4)
     def paint(x, y):
-        if abs(x) <= pointer(y) + .9 or abs(y) > FTALL: return []
-        if abs(x) <= SLAB:
-            shade = along(((-5,.66), (-4,.80), (-1,1), (1,.97), (5,.50)), y)
-            shade += (n(x/7 + frame, y/6 + frame) - .5)*.16
-            if abs(x) > SLAB-.5: shade = 1
-            return [((round(255*clamp(shade)),)*3, 1)]
-        if x < -NECK or x > NECK or any(abs(x-f) <= 1 for f in FRETS): return []
-        shut = clamp((NECK-4 - x)/18) if x > 0 else 1
+        if abs(y) > FTALL-1 or abs(x) > NECK or any(abs(x-f) <= 1 for f in FRETS): return []
+        shut = clamp((NECK-2 - x)/18) if x > 0 else 1
         for dot in DOTS:
-            if math.hypot(x-dot, y) < 1.05: return [(WHITE, shut)]
-        down = (y + 1)/(FTALL + 1)                              # rows of dots that grow towards the bottom
-        if not 0 < down < .97: return []
+            if math.hypot(x-dot, y+.5) < 1.3: return [(WHITE, shut)]
+        down = (y + FTALL)/(2*FTALL)
+        glow = clamp(.62 + .5*down + (n(x/9 + frame, y/6 + frame) - .5)*.3)
         i, j = math.floor((x+NECK)*VD), math.floor((y+FTALL)*VD)
-        hole = (i + 2*(j//2 % 2)) % 4 < 2 and j % 2 == 0
-        return [((round(255*(.45 + .5*down)),)*3, shut*clamp(down*1.5)*(.15 if hole else .85))]
+        hole = j % 2 == 0 and (i + 2*(j//2 % 2)) % 4 < 2        # rows of dark dots, like a halftone print
+        return [((round(255*clamp(.78 + .3*down)),)*3, shut*glow*(.62 if hole else 1))]
     return layer(182, FTOP, VLOW, paint)
 
 def fire_flash(frame):
     strength = (.95, .6, .3)[frame]
     def paint(x, y):
-        if abs(x) <= pointer(y) + .15: return []                # the blade stays in front
-        on = math.hypot(max(0, abs(x)-SLAB), max(0, abs(y)-FTALL))
-        neck = math.hypot(max(0, abs(x)-NECK+4), max(0, abs(y)-FTALL))
-        glow = max(clamp(1 - on/5)**1.5*.8, clamp(1 - neck/4)**1.5*.45)
-        return [((255,255,255), strength*(1 if on == 0 else glow))]
+        gap = math.hypot(max(0, -NECK-x, x-NECK+5), max(0, abs(y)-FTALL))
+        return [((255,255,255), strength if gap == 0 else strength*.75*clamp(1 - gap/5)**1.5)] if gap < 5 else []
     return layer(182, FTOP, VLOW, paint)
 
 def fire_meter(level, blaze=None):

@@ -97,7 +97,7 @@ public final class Glyphs {
     }
 
     /**
-     * The Fire bar: flames, the neck and both empty bars, the hot slab and dots in the colour of the moment, its flash,
+     * The Fire bar: flames, the neck and both empty bars, the glow along the neck in the colour of the moment, its flash,
      * then the small bar.
      *
      * @param level how full the small bar is, from 0 to 50
