@@ -368,12 +368,12 @@ LILAC, VIOLET, GOLD, INK = (199,155,255), (106,43,217), (232,196,104), (8,5,15)
 # The Void bar is drawn in layers, with twice the detail of Minecraft's interface. A glyph can't be
 # more than 256 pixels wide, so anything as wide as the bar is cut into a left and a right half.
 VD = 2                     # pixels of the image for each pixel of the interface
-VTOP, VLOW = 35, 22        # how far the drawing reaches above and below the middle of the bar
+VTOP, VLOW = 35, 26        # how far the drawing reaches above and below the middle of the bar
 VMID = 11                  # the middle of the bar, above the line text stands on
 SEG = 8                    # the same reach for the glowing segment
-CORE_W, CORE_UP, CORE_LOW = 34, 21, 9   # the sparkle, the marker and the orb over it
+CORE_W, CORE_UP, CORE_LOW = 34, 11, 11  # the small black hole in the middle
 TRACK = 85                 # half the length of the track
-PALE_GOLD, MAUVE, FLARE = (236,214,92), (158,110,170), (250,232,255)
+PALE_GOLD, MAUVE = (236,214,92), (158,110,170)
 
 def clamp(t): return min(1, max(0, t))
 def near(distance, width, soft=.5):
@@ -406,24 +406,67 @@ def wide(img):
     if img.getpixel((img.width-1, 0))[3] == 0: img.putpixel((img.width-1, 0), (0,0,0,1))
     return img
 
-def void_back(x, y):
-    """Everything that doesn't move: the ring, the slanted lines, the haze and the empty track."""
-    r, high = math.hypot(x, y), clamp((14 - y)/40)     # high: 1 at the top of the ring, 0 at the bottom
-    fade = clamp((VLOW - 1 - y)/12)
-    tint = mix(VIOLET, PALE_GOLD, high)
-    out = [(mix((44,18,72), (128,102,40), high), near(r - 29.2, 4.2, .8)*(.20 + .22*high)*fade),
-           (tint, near(r - 33.6, .8)*(.45 + .5*high)*fade)]
-    slant = abs(x) - (71.7 - (y+32)*.37)
-    dim = .3 if -18 < y < -6 else 1                    # behind the cooldown labels
-    out.append((mix(PALE_GOLD, LILAC, clamp((y+32)/44)), near(slant, .7)*.75*dim*fade*clamp((y+33)/3)))
+HOLE = 23                  # radius of the great black hole behind the bar
+DISC, DISC_FLAT, TILT = 56, 10.5, math.radians(15)   # its ring: half its length and thickness, and the lean
+
+def void_hole(x, y):
+    """What doesn't move at the back: the black hole with its tilted ring, the haze and the empty track."""
+    r, high = math.hypot(x, y), clamp((HOLE - y)/(2*HOLE))      # high: 1 at the top of the sphere, 0 at the bottom
+    u, v = x*math.cos(TILT) + y*math.sin(TILT), y*math.cos(TILT) - x*math.sin(TILT)
+    flat, turn = math.hypot(u/DISC, v/DISC_FLAT), math.atan2(v/DISC_FLAT, u/DISC)
+    ring = []
+    if .56 < flat < 1:
+        t = (flat-.56)/.44                                      # 0 on the inside, 1 on the outside
+        hot = mix((255,244,214), PALE_GOLD, t*3) if t < .33 else mix(PALE_GOLD, VIOLET, (t-.33)/.67)
+        streak = .72 + .28*math.sin(flat*46 + turn*2)           # bands of gas
+        bright = 1 - .35*math.cos(turn)*(1 if v > 0 else .6)    # the side turning towards you is brighter
+        ring = [(hot, clamp(min(t/.12, (1-t)/.45))*streak*bright*.92)]
+    out = [] if v > 0 else ring                                 # the far half goes behind the sphere
+    out.append((mix(VIOLET, PALE_GOLD, high), .55*clamp(1 - abs(r-HOLE)/5)**2 if r > HOLE else 0))
+    out.append((INK, .96*clamp((HOLE + .3 - r)/.6)))
+    out.append((mix((150,96,250), (255,232,150), high), near(r - HOLE + .4, 1.1)))   # light bent around the edge
+    if v > 0: out += ring                                       # and the near half passes in front
     ends = clamp((TRACK + 4 - abs(x))/22)
     out.append((mix((70,40,96), (120,98,60), clamp(-y/9)), .34*ends*clamp(1 - (abs(y)-3)/6)))   # haze
     if abs(x) <= TRACK and abs(y) <= 3.5:
         edge = abs(x) > TRACK-.5 or abs(y) > 3
         out.append((MAUVE, .75) if edge else ((34,22,46), .88))
-    tip = abs(x) - (TRACK + 1.6)                       # the arrowheads pointing in at each end
-    if 0 <= tip <= 3.4 and abs(y) <= tip*.55: out.append(((150,104,92), .85))
     return out
+
+SMOKE = 16                 # frames before the smoke repeats
+
+def cloud(seed, period):
+    """Soft noise that repeats every `period` rows, so it can scroll for ever."""
+    rnd = random.Random(seed); grid = [[rnd.random() for _ in range(32)] for _ in range(period)]
+    ease = lambda t: t*t*(3-2*t)
+    def at(x, y):
+        i, j = math.floor(x), math.floor(y); a, b = ease(x-i), ease(y-j)
+        g = lambda k, l: grid[l % period][k % 32]
+        return (g(i,j)*(1-a) + g(i+1,j)*a)*(1-b) + (g(i,j+1)*(1-a) + g(i+1,j+1)*a)*b
+    return at
+
+def void_smoke(frame):
+    """Shadows rising off both sides of the bar."""
+    big, small = cloud(3, 4), cloud(8, 8)
+    rise = frame/SMOKE
+    def paint(x, y):
+        side = 1 if x > 0 else -1
+        up = clamp((9 - y)/42)                                  # 0 at the bottom of the smoke, 1 at the top
+        lean = 60 + math.sin(y/7 + rise*2*math.pi + side)*3*up*1.5 + 5*up
+        width = 21 - 7*up
+        body = clamp(1.15 - abs(abs(x)-lean)/width)*clamp(up*4)*clamp((1-up)*2 - .1)
+        if body <= 0: return []
+        n = big(x/8 + 9*side, y/8 + rise*4)*.62 + small(x/4 + 5*side, y/4 + rise*8)*.38
+        thick = clamp((n - .62 + body*.5)*3.2)*clamp(body*3)   # thins out to nothing at the edges
+        # black smoke with a violet edge, so that it shows up at night too
+        return [(mix((92,48,150), (12,6,22), clamp(thick*1.7 - .25)), thick*.86)]
+    return layer(182, VTOP, VLOW, paint)
+
+def void_backs():
+    hole = layer(182, VTOP, VLOW, void_hole)
+    for frame in range(SMOKE):
+        img = void_smoke(frame); img.alpha_composite(hole)
+        yield from halves(img)
 
 def void_segment(level, drain):
     """The lit part of the track, growing out from the middle. Level 0-50."""
@@ -445,28 +488,29 @@ def void_segment(level, drain):
             else:
                 glow = clamp(1 - abs(x)/(half*.95))*clamp(1 - abs(y)/7)
                 out.append((mix((34,20,50), (118,66,150), glow), .96))
-            if half > 14:                              # the < near the left end
-                k = x + half - 4
-                if 0 <= k <= 5 and abs(y) <= 3.2: out.append((PALE_GOLD, near(k - abs(y)*1.45, 1.1)))
         for fx, fy, size, col in flecks:               # shadows peeling off as it empties
             if abs(x-fx) < size and abs(y-fy) < size*.7: out.append((col, .85))
         return out
-    return layer(182, SEG, SEG, paint)
+    return layer(182, SEG, VMID, paint)   # tall enough that the ascent fits in the height
 
-def void_core(phase):
-    """The sparkle, the marker in the middle and the orb above it, breathing over four frames."""
-    breath = (0, .5, 1, .5)[phase]
-    def paint(x, y):
-        length = 8 + 2.5*breath
-        out = [(LILAC, .55*clamp(1 - math.hypot(x/length, y/2.6))),
-               (FLARE, clamp(1.25*(1 - abs(x)/length) - abs(y)/(1.25*clamp(1 - abs(x)/length) + .05)) )]
-        if abs(y) <= 7 and abs(x) <= 1.25 and math.hypot(x, max(0, abs(y)-5.9)) <= 1.25:
-            inside = abs(x) < .6 and abs(y) < 6.5
-            out.append(((38,28,46), 1) if inside else ((176,158,178), .9))
-        r = math.hypot(x, y+14.8)
-        out += [((206,190,60), .5*clamp(1 - r/(5 + breath))), (PALE_GOLD, clamp((2.1 - r)/.5))]
-        return out
-    return wide(layer(CORE_W, CORE_UP, CORE_LOW, paint))
+def void_core(phase, full):
+    """The small black hole in the middle of the bar, turning over four frames. White hot when full."""
+    img = Image.new("RGBA", (CORE_W, CORE_UP+CORE_LOW)); cx, cy = CORE_W//2, CORE_UP
+    for y in range(cy-9, cy+9):
+        for x in range(cx-15, cx+16):
+            dx, dy = x-cx, y-cy
+            flat = math.hypot(dx/13.0, dy/4.0)
+            if .55 < flat <= 1.05:                              # accretion disc
+                swirl = (math.atan2(dy*3, dx)*3/math.pi + flat*4 - phase/2) % 2
+                over(img, x, y, mix((255,236,255), VIOLET, min(1, swirl/1.4)), int(235 - abs(flat-.8)*380) if flat > .9 else 235)
+            r = math.hypot(dx, dy)
+            if r <= 5.2: over(img, x, y, INK)                   # event horizon
+            elif r <= 6.6 and not (abs(dy) < 2 and .55 < flat <= 1.05):
+                over(img, x, y, (255,240,255) if full else LILAC, 255 if r <= 6 else 130)
+    for dx in range(-7, 8): over(img, cx+dx, cy+2, (232,206,255), 210 - abs(dx)*22)   # the disc passing in front
+    big = Image.new("RGBA", (CORE_W*VD, (CORE_UP+CORE_LOW)*VD))
+    big.paste(img.resize(big.size, 0), (-1,-1))                 # half a pixel back, onto the exact middle
+    return wide(big)
 
 def vignette(frame):
     """Soft darkness at the edges of the screen only; frame 0 is a hint of it and 5 is the strongest.
@@ -565,6 +609,7 @@ providers = []
 def add(name, images, per, ascent, base, detail=1):
     """detail is how many pixels of the image fit in one pixel of the interface."""
     w, h = images[0].size
+    assert ascent <= h//detail, f"{name}: Minecraft refuses a font with an ascent above its height"
     rows = (len(images)+per-1)//per
     sheet = Image.new("RGBA", (w*per, h*rows))
     for i, im in enumerate(images): sheet.paste(im, (i % per*w, i//per*h))
@@ -588,8 +633,8 @@ for folder in ("textures/font", "textures/item", "items", "models/item"): os.mak
 add("ocean", [padded(i.crop((0,0,W,26)) if i.height >= 26 else i, 26) for i in ocean_glyphs()], 4, 26, 0xE000)
 add("speed_bar", [speed_bar(p, m) for m in ("normal","flow","flash") for p in range(16)], 4, 19, 0xE200)
 add("speedometer", [gauge(l, f) for f in (False, True) for l in range(49)], 7, 44, 0xE2B0)
-add("void_back", halves(layer(182, VTOP, VLOW, void_back)), 1, VMID+VTOP, 0xE400, VD)
-add("void_core", [void_core(p) for p in range(4)], 4, VMID+CORE_UP, 0xE402, VD)
+add("void_back", list(void_backs()), 4, VMID+VTOP, 0xE550, VD)
+add("void_core", [void_core(p, full) for full in (False, True) for p in range(4)], 4, VMID+CORE_UP, 0xE402, VD)
 add("void_segment", [h for d in (False, True) for l in range(51) for h in halves(void_segment(l, d))], 4, VMID+SEG, 0xE480, VD)
 for i, rows in enumerate((
         ["..#.#...",".#...#..","#.###.#.","..#o#...","..#oo#..",".#.##.#.","#......#","........"],
@@ -603,7 +648,7 @@ for i, rows in enumerate((
     if img.getpixel((7,0))[3] == 0: img.putpixel((7,0), (0,0,0,1))
     # Minecraft needs height >= ascent, so pad below, as the other cooldown symbols are
     resized(padded(img, 28), 28, 28, f"void_icon{i}", 0xE940+i)
-    if i == 1: resized(padded(img, 58), 58, 58, "void_icon_raised", 0xE943)   # above the ring
+    if i == 1: resized(padded(img, 50), 50, 50, "void_icon_raised", 0xE943)   # above the black hole
 for i in range(6): resized(vignette(i), 144, 69, f"vignette{i}", 0xE920+i)       # drawn as a title
 
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)

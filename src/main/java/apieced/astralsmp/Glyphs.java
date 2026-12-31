@@ -14,10 +14,11 @@ public final class Glyphs {
     /** Two icons per star, in the order of StarType. */
     private static final int ICONS = 0xE900;
     private static final int VOID_ICONS = 0xE940;
-    // The Void bar's layers. Each segment is a left and a right half; the draining ones come second.
-    static final int VOID_LEVELS = 50, VOID_PHASES = 4;
-    private static final int VOID_BACK = 0xE400, VOID_CORE = 0xE402, VOID_PERCENT = 0xE410, VOID_SEGMENT = 0xE480;
-    /** Copies of the Void star's middle icon and of the timers that sit higher, clear of the ring. */
+    // The Void bar's layers. Backs and segments come as a left and a right half, with the draining
+    // segments second. The core has four frames, then four for a full bar.
+    static final int VOID_LEVELS = 50, VOID_FRAMES = 16;
+    private static final int VOID_BACK = 0xE550, VOID_CORE = 0xE402, VOID_PERCENT = 0xE410, VOID_SEGMENT = 0xE480;
+    /** Copies of the Void star's middle icon and of the timers that sit higher, clear of the black hole. */
     private static final int RAISED_ICON = 0xE943, RAISED_TIMER = 0xEC60;
     private static final int TIMER = 0xEA00, FLASHBANG = 0xE910;
     /** The longest cooldown the pack can show, in seconds. The labels for no dust and in use follow it. */
@@ -70,17 +71,18 @@ public final class Glyphs {
     }
 
     /**
-     * The Void bar: ring and empty track, the lit segment, the sparkle, then how full it is in words.
+     * The Void bar: smoke, black hole and empty track, the lit segment, the core, then how full it is in words.
      *
      * @param filled from 0 to 1
+     * @param frame which of the {@link #VOID_FRAMES} to show
      */
-    static Component voidBar(double filled, boolean draining, int phase) {
+    static Component voidBar(double filled, boolean draining, int frame) {
         int segment = VOID_SEGMENT + 2 * ((int) Math.round(filled * VOID_LEVELS) + (draining ? VOID_LEVELS + 1 : 0));
         int percent = (int) Math.round(filled * 100);
         int core = 74, number = 77; // where these start, so that both are centred
-        return Component.empty().append(halves(VOID_BACK))
+        return Component.empty().append(halves(VOID_BACK + 2 * frame))
                 .append(shift(-BAR_WIDTH)).append(halves(segment))
-                .append(shift(core - BAR_WIDTH)).append(image(VOID_CORE + phase))
+                .append(shift(core - BAR_WIDTH)).append(image(VOID_CORE + frame % 4 + (percent == 100 ? 4 : 0)))
                 .append(shift(number - core - 35)) // 35 and 29 are how wide the two are
                 .append(image(VOID_PERCENT + percent).color(TextColor.lerp((float) filled,
                         TextColor.color(0xE3B5FF), TextColor.color(0xECD65C))))

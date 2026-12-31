@@ -195,7 +195,7 @@ public class VoidStar implements Star {
     @Override
     public Component bar(UUID id, int now) {
         VoidMeter meter = rider(id).meter;
-        return Glyphs.voidBar(meter.shown(), meter.draining(), now / 3 % Glyphs.VOID_PHASES);
+        return Glyphs.voidBar(meter.shown(), meter.draining(), now / 3 % Glyphs.VOID_FRAMES);
     }
 
     @Override

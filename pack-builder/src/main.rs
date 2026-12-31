@@ -143,7 +143,7 @@ fn build() -> Result<Pack> {
     }
     let timers = |height| (0..=symbols::ACTIVE).map(|state| symbols::timer(state, height)).collect::<Vec<_>>();
     pack.add_sheet("timers", &timers(symbols::HEIGHT), 16, 0xEA00, symbol_ascent, symbols::DETAIL)?;
-    // The Void bar's middle cooldown sits above its ring, and its percentage below the bar
+    // The Void bar's middle cooldown sits above its black hole, and its percentage below the bar
     pack.add_sheet("timers_raised", &timers(symbols::RAISED), 16, 0xEC60, symbols::RAISED as i32, symbols::DETAIL)?;
     let percents: Vec<_> = (0..=100).map(symbols::percent).collect();
     pack.add_sheet("percent", &percents, 16, 0xE410, 4, symbols::DETAIL)?;
@@ -175,8 +175,8 @@ fn cooldown_font_supports_both_plugin_formats() {
             let w = sheet.width() / chars.chars().count() as u32;
             for (column, ch) in chars.chars().enumerate() {
                 let label = matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{EA00}'..='\u{EC5A}');
-                let void = matches!(ch, '\u{E400}'..='\u{E405}' | '\u{E410}'..='\u{E474}'
-                    | '\u{E480}'..='\u{E54B}' | '\u{E943}' | '\u{EC60}'..='\u{EEBA}');
+                let void = matches!(ch, '\u{E402}'..='\u{E409}' | '\u{E410}'..='\u{E474}'
+                    | '\u{E480}'..='\u{E54B}' | '\u{E550}'..='\u{E56F}' | '\u{E943}' | '\u{EC60}'..='\u{EEBA}');
                 if !label && !void {
                     continue;
                 }
@@ -200,8 +200,8 @@ fn cooldown_font_supports_both_plugin_formats() {
     for ch in '\u{E900}'..='\u{E903}' { assert_eq!(advances[&ch], 9); }
     for ch in '\u{EA00}'..='\u{EC5A}' { assert_eq!(advances[&ch], 32); }
     // The widths Glyphs.voidBar and the raised cooldown rely on
-    for ch in ['\u{E400}', '\u{E401}'].into_iter().chain('\u{E480}'..='\u{E54B}') { assert_eq!(advances[&ch], 92); }
-    for ch in '\u{E402}'..='\u{E405}' { assert_eq!(advances[&ch], 35); }
+    for ch in ('\u{E550}'..='\u{E56F}').chain('\u{E480}'..='\u{E54B}') { assert_eq!(advances[&ch], 92); }
+    for ch in '\u{E402}'..='\u{E409}' { assert_eq!(advances[&ch], 35); }
     for ch in '\u{E410}'..='\u{E474}' { assert_eq!(advances[&ch], 29); }
     for ch in '\u{EC60}'..='\u{EEBA}' { assert_eq!(advances[&ch], 32); }
     assert_eq!(advances[&'\u{E943}'], 9);
