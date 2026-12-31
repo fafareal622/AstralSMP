@@ -132,6 +132,8 @@ fn build() -> Result<Pack> {
     pack.providers.push(spaces()?);
 
     // The bars, screen overlays and item textures are drawn by art.py
+    // Minecraft 26.3's own text shader, with a few lines that fit the flow state glow to the screen
+    pack.files.push(("assets/minecraft/shaders/core/text.vsh".into(), include_bytes!("../assets/text.vsh").to_vec()));
     add_generated(&mut pack, &Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/generated"))?;
 
     // An ascent of 10 puts the bar where the action bar text is

@@ -4,16 +4,16 @@ import org.bukkit.Color;
 
 /** Add new stars here, then create their class in {@link Stars}. Cooldowns are dying, lighted, shining. */
 public enum StarType {
-    OCEAN("Ocean", 0x8EF0FF, 0x2E9BFF, 0x2E9BFF,
+    OCEAN("Ocean", 0x8EF0FF, 0x2E9BFF, 0x2E9BFD,
             "Water Vortex", new int[]{150, 105, 75},
             "Hot Bath", new int[]{105, 80, 60}),
-    VELOCITY("Velocity", 0xFFF6C8, 0xFFB81F, 0xFFE03A,
+    VELOCITY("Velocity", 0xFFF6C8, 0xFFB81F, 0xFFE039,
             "Sonic Dash", new int[]{35, 20, 15},
             "Supersonic Instinct", new int[]{140, 95, 70}),
-    VOID("Void", 0xD9B3FF, 0x6A2BD9, 0x8A3CFF,
+    VOID("Void", 0xD9B3FF, 0x6A2BD9, 0x8A3CFD,
             "Shadow Swarm", new int[]{180, 150, 100},
             "Gravitational Burst", new int[]{120, 90, 70}),
-    FIRE("Fire", 0xFFD98A, 0xFF5A1F, 0xFF5A1F,
+    FIRE("Fire", 0xFFD98A, 0xFF5A1F, 0xFF5A1D,
             "Ember Wave", new int[]{130, 90, 60},
             "Ignition Burst", new int[]{150, 110, 80},
             "Fireball", new int[]{420, 360, 300});

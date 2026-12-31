@@ -533,15 +533,16 @@ def vignette(frame):
     return img
 
 def glow(frame):
-    """White light around the edges of the screen, tinted by the plugin during flow state. Four strengths."""
+    """White light at the very edges of the screen, tinted by the plugin during flow state. Four strengths.
+    text.vsh stretches it over the whole screen, whatever its size."""
     w, h = 256, 144
     img = Image.new("RGBA", (w, h)); px = img.load()
-    strength = .55 + .15*frame
+    strength, reach = .70 + .10*frame, .085 + .012*frame        # reach is a share of the screen's height
     for x in range(w):
         for y in range(h):
-            r = max(abs(x+.5-w/2)*4/240, abs(y+.5-h/2)*4/135)*.55 + math.hypot((x+.5-w/2)*4/240, (y+.5-h/2)*4/135)*.45
-            t = clamp((r-.80)/.34)
-            alpha = round(t*t*(3-2*t)*190*strength)
+            side, end = min(x, w-1-x)/h, min(y, h-1-y)/h        # how far in from the nearest edges
+            t = 1 - (1 - clamp(1 - side/reach)**2.2)*(1 - clamp(1 - end/reach)**2.2)
+            alpha = round(t*245*strength)
             if x in (0, w-1): alpha = max(alpha, 1)   # keeps every frame the same width
             px[x,y] = (255, 255, 255, alpha)
     return img
