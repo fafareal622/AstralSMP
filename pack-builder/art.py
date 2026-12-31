@@ -532,19 +532,11 @@ def vignette(frame):
             px[x,y] = (6, 2, 12, alpha)
     return img
 
-def glow(frame):
-    """White light at the very edges of the screen, tinted by the plugin during flow state. Four strengths.
-    text.vsh stretches it over the whole screen, whatever its size."""
-    w, h = 256, 144
-    img = Image.new("RGBA", (w, h)); px = img.load()
-    strength, reach = .70 + .10*frame, .085 + .012*frame        # reach is a share of the screen's height
-    for x in range(w):
-        for y in range(h):
-            side, end = min(x, w-1-x)/h, min(y, h-1-y)/h        # how far in from the nearest edges
-            t = 1 - (1 - clamp(1 - side/reach)**2.2)*(1 - clamp(1 - end/reach)**2.2)
-            alpha = round(t*245*strength)
-            if x in (0, w-1): alpha = max(alpha, 1)   # keeps every frame the same width
-            px[x,y] = (255, 255, 255, alpha)
+def glow():
+    """Holds the place of the light at the edges of the screen during flow state. text.vsh stretches it
+    over the whole screen and text.fsh draws the light, so only its size and outline matter."""
+    img = Image.new("RGBA", (256, 144))
+    ImageDraw.Draw(img).rectangle((0, 0, 255, 143), outline=(255,255,255,255))
     return img
 
 # ---- Fire star ----
@@ -791,7 +783,7 @@ for i, rows in enumerate((                             # Ember Wave, Ignition Bu
         [".....#.#","....#.#.","..###o#.",".#oow#..","#ooww#..","#oooo#..",".#oo#...","..##...."])):
     symbol(rows, {"#": EMBER, "o": FLARE, "w": HOT}, f"fire_icon{i}", 0xE944+i)
 for i in range(6): resized(vignette(i), 144, 69, f"vignette{i}", 0xE920+i)       # drawn as a title
-for i in range(4): resized(glow(i), 144, 69, f"glow{i}", 0xE926+i)
+resized(glow(), 144, 69, "glow", 0xE926)
 
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)
 item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()]); item("fire_star", [fire_star(f) for f in range(4)], 4)

@@ -24,8 +24,8 @@ public class VoidFx {
             LILAC = Color.fromRGB(0xC79BFF);
     /** Six images, each darker at the edges than the last. The middle of the screen always stays clear. */
     private static final int VIGNETTE = 0xE920, DARKEST = 5, CURSED = 3, WATCHED = 1;
-    /** Four strengths of light around the edges, tinted with a star's colour. */
-    private static final int GLOW = 0xE926, PULSE = 7;
+    /** Still light at the very edges, tinted with a star's colour. The pack's text shader draws it. */
+    private static final int GLOW = 0xE926;
     /** Head, body, arms and legs of an afterimage: sideways, up, spread sideways, spread up, particles. */
     private static final double[][] FIGURE = {{0, 1.64, 0.12, 0.12, 12}, {0, 1.06, 0.13, 0.19, 16},
             {-0.38, 1.06, 0.06, 0.19, 8}, {0.38, 1.06, 0.06, 0.19, 8},
@@ -164,8 +164,7 @@ public class VoidFx {
             // darkens over 8 ticks, then clears again just before it ends
             frame = Math.max(0, Math.min(Math.min(CURSED, (now - s.veilStart) / 2), (s.veilEnd - now) / 2));
         } else if (now < s.glowEnd) {
-            int beat = now / PULSE % 6; // up through the four strengths and down again
-            frame = 10 + 10 * s.glow.ordinal() + (beat < 4 ? beat : 6 - beat);
+            frame = 10 + s.glow.ordinal();
         } else {
             if (s.shown >= 0) p.clearTitle();
             return true;
@@ -175,7 +174,7 @@ public class VoidFx {
         s.sent = now;
         if (plugin.settings().resourcePack()) {
             Component edges = frame < 10 ? Glyphs.image(VIGNETTE + frame)
-                    : Glyphs.image(GLOW + frame % 10).color(TextColor.color(s.glow.glow));
+                    : Glyphs.image(GLOW).color(TextColor.color(s.glow.glow));
             p.showTitle(Title.title(edges, Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ofMillis(200))));
         } else {

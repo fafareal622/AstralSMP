@@ -26,6 +26,8 @@ layout(location = 2) out vec4 vertexColor;
 layout(location = 3) out vec2 texCoord0;
 
 #ifdef IS_GUI
+layout(location = 4) out vec3 flowGlow; // -1 to 1 across the screen, then whether this is the glow
+
 // AstralSMP: the flow state glow is a title in one of these colours, which no other text uses (see StarType.java)
 bool isFlowGlow() {
     ivec3 c = ivec3(round(Color.rgb * 255.0));
@@ -38,7 +40,11 @@ void main() {
 
 #ifdef IS_GUI
     // The title is 1024x576 around the middle of the screen. Stretch it to the edges of whatever size the screen is
-    if (isFlowGlow()) gl_Position.xy *= 1.004 / (vec2(512.0, 288.0) * abs(vec2(ProjMat[0][0], ProjMat[1][1])));
+    flowGlow = vec3(0.0);
+    if (isFlowGlow()) {
+        gl_Position.xy *= 1.004 / (vec2(512.0, 288.0) * abs(vec2(ProjMat[0][0], ProjMat[1][1])));
+        flowGlow = vec3(gl_Position.xy, 1.0);
+    }
 #endif
 
 #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
