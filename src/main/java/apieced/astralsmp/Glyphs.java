@@ -20,7 +20,7 @@ public final class Glyphs {
     static final int VOID_LEVELS = 50, VOID_FRAMES = 16;
     private static final int VOID_BACK = 0xE550, VOID_CORE = 0xE402, VOID_PERCENT = 0xE410, VOID_SEGMENT = 0xE480;
     // The Fire bar's layers, as halves like the Void bar's apart from the small bar. Its last four are for a full one
-    private static final int FIRE_BACK = 0xE610, FIRE_SLIDE = 0xE5E0, FIRE_FILL = 0xE590, FIRE_FLASH = 0xE598, FIRE_METER = 0xE5A0;
+    private static final int FIRE_BACK = 0xE610, FIRE_INSIDE = 0xE620, FIRE_SLIDE = 0xE5E0, FIRE_FILL = 0xE590, FIRE_FLASH = 0xE598, FIRE_METER = 0xE5A0;
     private static final int TIMER = 0xEA00, FLASHBANG = 0xE910;
     /** The longest cooldown the pack can show, in seconds. The labels for no dust and in use follow it. */
     static final int TIMER_LIMIT = 600;
@@ -97,7 +97,7 @@ public final class Glyphs {
     }
 
     /**
-     * The Fire bar: flames and both empty bars, the main bar in the colour of the moment, its flash,
+     * The Fire bar: flames and both empty bars, the main bar in the colour of the moment with flames along its bottom, its flash,
      * then the small bar.
      *
      * @param level how full the small bar is, from 0 to 50
@@ -106,7 +106,7 @@ public final class Glyphs {
         Heat heat = Heat.last(now);
         TextColor color = heat.color();
         int meter = 39, width = 105, flash = Heat.flash(now), slide = Heat.slide(now); // where the small bar starts, and its width
-        TextComponent.Builder bar = Component.text().append(halves(FIRE_BACK + 2 * (now / 2 % 16)))
+        TextComponent.Builder bar = Component.text().append(halves(FIRE_BACK))
                 .append(shift(-BAR_WIDTH)).append(halves(FIRE_FILL, color));
         if (heat == Heat.RED) {
             // back to white by way of orange, so that the bar always reads white, orange, red
@@ -115,6 +115,7 @@ public final class Glyphs {
         } else {
             slideIn(bar, slide, heat.next());
         }
+        bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_INSIDE + 2 * (now / 2 % 16)));
         if (flash >= 0) {
             // brighter than the colour, but still telling which one it is
             bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_FLASH + 2 * flash, TextColor.lerp(0.35f, color, NamedTextColor.WHITE)));
