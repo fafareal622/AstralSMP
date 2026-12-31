@@ -588,12 +588,15 @@ def fire_back():
         return heat*clamp((90.8-abs(x))/2.5)*clamp((VLOW-y)/2)
     def paint(x, y):
         out = []
-        heat = flame(x, y)
+        gap = math.hypot(max(0, abs(x)-FHALF-.5), max(0, abs(y)-FTALL-.5))
+        if gap > 0:
+            # a glowing rim hugs the whole bar, and the flames grow out of it without a seam
+            heat, join = flame(x, y), clamp(gap/3.2)
+            heat = max(.80 - gap*.32, heat*join + min(heat, .74)*(1-join))
+        else: heat = -1
         for start, colour in CELS:                              # flat colours with hard edges
             if heat > start: out = [(colour, 1)]
-        if abs(x) <= FHALF+1.5 and abs(y) <= FTALL+1.5 and not (abs(x) > FHALF+.5 and abs(y) > FTALL+.5):
-            out.append(((255,150,40) if y < 0 else (232,52,18), 1))
-            if abs(x) <= FHALF+.5 and abs(y) <= FTALL+.5: out.append(((40,8,10), 1))
+        if gap == 0: out = [(CELS[0][1], 1)]                    # the bar's own outline, as dark as the flames'
         my = y - 11                                             # the small bar underneath
         if abs(x) <= MHALF+1 and abs(my) <= 2:
             edge = abs(x) > MHALF or abs(my) > 1.5
