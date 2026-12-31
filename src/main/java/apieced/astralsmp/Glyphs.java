@@ -20,7 +20,7 @@ public final class Glyphs {
     static final int VOID_LEVELS = 50, VOID_FRAMES = 16;
     private static final int VOID_BACK = 0xE550, VOID_CORE = 0xE402, VOID_PERCENT = 0xE410, VOID_SEGMENT = 0xE480;
     // The Fire bar's layers, as halves like the Void bar's apart from the small bar. Its last four are for a full one
-    private static final int FIRE_BACK = 0xE610, FIRE_INSIDE = 0xE620, FIRE_SLIDE = 0xE5E0, FIRE_FILL = 0xE590, FIRE_FLASH = 0xE598, FIRE_METER = 0xE5A0;
+    private static final int FIRE_BACK = 0xE610, FIRE_FRAME = 0xE620, FIRE_SLIDE = 0xE5E0, FIRE_FILL = 0xE590, FIRE_FLASH = 0xE598, FIRE_METER = 0xE5A0;
     private static final int TIMER = 0xEA00, FLASHBANG = 0xE910;
     /** The longest cooldown the pack can show, in seconds. The labels for no dust and in use follow it. */
     static final int TIMER_LIMIT = 600;
@@ -57,7 +57,7 @@ public final class Glyphs {
 
     /** Lays a star's two or three cooldowns over a finished bar, spread evenly, without changing the total width. */
     public static Component cooldowns(StarType star, int... states) {
-        int edge = states.length > 2 ? 18 : 6; // three stand between the flames of the Fire bar
+        int edge = 6;
         TextComponent.Builder out = Component.text().append(shift(-BAR_WIDTH));
         int at = 0;
         for (int i = 0; i < states.length; i++) {
@@ -97,7 +97,7 @@ public final class Glyphs {
     }
 
     /**
-     * The Fire bar: flames and both empty bars, the main bar in the colour of the moment with flames along its bottom, its flash,
+     * The Fire bar: both empty bars, the main bar in the colour of the moment, its flash, the frame over it,
      * then the small bar.
      *
      * @param level how full the small bar is, from 0 to 50
@@ -115,12 +115,12 @@ public final class Glyphs {
         } else {
             slideIn(bar, slide, heat.next());
         }
-        bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_INSIDE));
         if (flash >= 0) {
             // brighter than the colour, but still telling which one it is
             bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_FLASH + 2 * flash, TextColor.lerp(0.35f, color, NamedTextColor.WHITE)));
         }
-        return bar.append(shift(meter - BAR_WIDTH)).append(image(FIRE_METER + (blazing ? 51 + now / 3 % 4 : level)))
+        return bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_FRAME))
+                .append(shift(meter - BAR_WIDTH)).append(image(FIRE_METER + (blazing ? 51 + now / 3 % 4 : level)))
                 .append(shift(BAR_WIDTH - meter - width)).build();
     }
 
