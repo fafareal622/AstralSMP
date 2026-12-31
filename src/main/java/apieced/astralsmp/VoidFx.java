@@ -1,9 +1,10 @@
 package apieced.astralsmp;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.*;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.LivingEntity;
@@ -16,11 +17,12 @@ import org.joml.Vector3f;
 import java.time.Duration;
 import java.util.*;
 
-/** Screen darkness, shadows on the body and block-display silhouettes. */
+/** Dark screen edges, the heartbeat, shadows on the body and block-display silhouettes. */
 public class VoidFx {
     static final Color BLACK = Color.fromRGB(0x08050F), VIOLET = Color.fromRGB(0x6A2BD9),
             LILAC = Color.fromRGB(0xC79BFF);
-    private static final int VIGNETTE = 0xE920, WATCHED = 0xE930;
+    /** Six images, each darker at the edges than the last. The middle of the screen always stays clear. */
+    private static final int VIGNETTE = 0xE920, DARKEST = 5, CURSED = 3, WATCHED = 1;
 
     private final AstralPlugin plugin;
     private final Map<UUID, Screen> screens = new HashMap<>();
@@ -28,8 +30,9 @@ public class VoidFx {
     private final Map<BlockDisplay, Integer> fading = new HashMap<>();
 
     private static class Screen {
-        int veilStart, veilEnd, blackEnd, watchedEnd, sent;
-        String shown = "";
+        int veilStart, veilEnd, frozenEnd, watchedStart, watchedEnd, sent;
+        int shown = -1;
+        Float walkSpeed; // the player's own, while the heartbeat is changing it
     }
 
     public VoidFx(AstralPlugin plugin) {
@@ -44,20 +47,23 @@ public class VoidFx {
         return screens.computeIfAbsent(p.getUniqueId(), k -> new Screen());
     }
 
-    /** Darkness closing in from the edges. */
+    /** The edges of the screen darken for a moment. */
     public void veil(Player p, int ticks) {
         Screen s = screen(p);
         if (now() >= s.veilEnd) s.veilStart = now();
         s.veilEnd = Math.max(s.veilEnd, now() + ticks);
     }
 
-    public void black(Player p, int ticks) {
-        screen(p).blackEnd = now() + ticks;
+    /** The darkest edges, for as long as the player is frozen. */
+    public void frozen(Player p, int ticks) {
+        screen(p).frozenEnd = now() + ticks;
     }
 
     /** Call every tick for as long as the player is being watched. */
     public void watched(Player p) {
-        screen(p).watchedEnd = now() + 5;
+        Screen s = screen(p);
+        if (now() >= s.watchedEnd) s.watchedStart = now();
+        s.watchedEnd = now() + 5;
     }
 
     /** Wither, a dark screen and shadows clinging to the body. */
@@ -69,15 +75,17 @@ public class VoidFx {
         victim.getWorld().spawnParticle(Particle.SQUID_INK, body, 30, 0.2, 0.4, 0.2, 0.08);
         victim.getWorld().spawnParticle(Particle.REVERSE_PORTAL, body, 40, 0.2, 0.4, 0.2, 0.1);
         victim.getWorld().playSound(body, Sound.ENTITY_WARDEN_SONIC_CHARGE, 0.6f, 1.8f);
+        victim.getWorld().playSound(body, Sound.ENTITY_WITHER_SHOOT, 0.35f, 0.6f);
+        victim.getWorld().playSound(body, Sound.BLOCK_SCULK_SPREAD, 1f, 0.7f);
     }
 
     public void tick(int now) {
-        if (now % 2 == 0) {
-            screens.entrySet().removeIf(e -> {
-                Player p = plugin.getServer().getPlayer(e.getKey());
-                return p == null || draw(p, e.getValue(), now);
-            });
-        }
+        screens.entrySet().removeIf(e -> {
+            Player p = plugin.getServer().getPlayer(e.getKey());
+            if (p == null) return true;
+            beat(p, e.getValue(), now);
+            return now % 2 == 0 && draw(p, e.getValue(), now);
+        });
         if (now % 3 == 0) {
             shrouded.entrySet().removeIf(e -> {
                 if (now >= e.getValue() || !(Bukkit.getEntity(e.getKey()) instanceof LivingEntity body)) return true;
@@ -94,39 +102,61 @@ public class VoidFx {
         });
     }
 
+    /** The whole view throbs in time with a heartbeat only this player hears. */
+    private void beat(Player p, Screen s, int now) {
+        if (now >= s.watchedEnd) {
+            calm(p, s);
+            return;
+        }
+        int at = Math.floorMod(now - s.watchedStart, Heartbeat.PERIOD);
+        if (at == 0) p.playSound(p, Sound.ENTITY_WARDEN_HEARTBEAT, 1f, 0.8f);
+        else if (at == Heartbeat.SECOND) p.playSound(p, Sound.ENTITY_WARDEN_HEARTBEAT, 0.7f, 1f);
+        if (s.walkSpeed == null) s.walkSpeed = p.getWalkSpeed();
+        zoom(p, Heartbeat.walkSpeed(s.walkSpeed, Heartbeat.strength(at)));
+    }
+
+    /**
+     * Zooms the view without changing how fast the player moves. Setting the walk speed also sets
+     * the movement speed attribute, so that is put straight back.
+     */
+    private static void zoom(Player p, float walkSpeed) {
+        if (p.getWalkSpeed() == walkSpeed) return;
+        AttributeInstance speed = p.getAttribute(Attribute.MOVEMENT_SPEED);
+        double real = speed == null ? 0 : speed.getBaseValue();
+        p.setWalkSpeed(walkSpeed);
+        if (speed != null) speed.setBaseValue(real);
+    }
+
+    private static void calm(Player p, Screen s) {
+        if (s.walkSpeed == null) return;
+        zoom(p, s.walkSpeed);
+        s.walkSpeed = null;
+    }
+
     /** Returns true once there is nothing left to show. */
     private boolean draw(Player p, Screen s, int now) {
-        String key;
-        Component title, sub = Component.empty();
-        boolean pack = plugin.settings().resourcePack();
-        if (now < s.blackEnd) {
-            key = "black";
-            title = Glyphs.flashbang().color(NamedTextColor.BLACK);
+        int frame;
+        if (now < s.frozenEnd) {
+            frame = DARKEST;
         } else if (now < s.watchedEnd) {
-            int variant = now / 8 % 3;
-            key = "watched" + variant;
-            title = Glyphs.image(VIGNETTE + 4);
-            sub = Glyphs.image(WATCHED + variant);
+            double beat = Heartbeat.strength(now - s.watchedStart);
+            frame = WATCHED + (int) Math.round(beat * (DARKEST - 1 - WATCHED));
         } else if (now < s.veilEnd) {
-            // closes in over 18 ticks, then opens again just before it ends
-            int frame = Math.max(0, Math.min(Math.min(5, (now - s.veilStart) / 3), (s.veilEnd - now) / 2));
-            key = "veil" + frame;
-            title = Glyphs.image(VIGNETTE + frame);
+            // darkens over 8 ticks, then clears again just before it ends
+            frame = Math.max(0, Math.min(Math.min(CURSED, (now - s.veilStart) / 2), (s.veilEnd - now) / 2));
         } else {
-            if (!s.shown.isEmpty()) p.clearTitle();
+            if (s.shown >= 0) p.clearTitle();
             return true;
         }
-        if (!key.equals(s.shown) || now - s.sent >= 20) {
-            s.shown = key;
-            s.sent = now;
-            if (!pack) {
-                Combat.effect(p, key.equals("black") ? PotionEffectType.BLINDNESS : PotionEffectType.DARKNESS, 40, 0);
-                title = Component.empty();
-                sub = key.startsWith("watched")
-                        ? Component.text("YOU ARE BEING WATCHED", NamedTextColor.DARK_GRAY) : Component.empty();
-            }
-            p.showTitle(Title.title(title, sub, Title.Times.times(Duration.ZERO, Duration.ofSeconds(2),
-                    Duration.ofMillis(200))));
+        if (frame == s.shown && now - s.sent < 20) return false;
+        s.shown = frame;
+        s.sent = now;
+        if (plugin.settings().resourcePack()) {
+            p.showTitle(Title.title(Glyphs.image(VIGNETTE + frame), Component.empty(),
+                    Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ofMillis(200))));
+        } else {
+            // the edges can't be drawn without the pack
+            Combat.effect(p, PotionEffectType.DARKNESS, 40, 0);
         }
         return false;
     }
@@ -174,12 +204,19 @@ public class VoidFx {
 
     public void clear(Player p) {
         shrouded.remove(p.getUniqueId());
-        if (screens.remove(p.getUniqueId()) != null) p.clearTitle();
+        Screen s = screens.remove(p.getUniqueId());
+        if (s == null) return;
+        calm(p, s);
+        p.clearTitle();
     }
 
     public void shutdown() {
         fading.keySet().forEach(BlockDisplay::remove);
         fading.clear();
+        screens.forEach((id, s) -> {
+            Player p = plugin.getServer().getPlayer(id);
+            if (p != null) calm(p, s);
+        });
         screens.clear();
     }
 }

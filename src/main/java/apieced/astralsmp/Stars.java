@@ -1,6 +1,7 @@
 package apieced.astralsmp;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.GameMode;
 import org.bukkit.Sound;
@@ -59,12 +60,14 @@ public class Stars {
         if (voidStar.shadows().isFrozen(p)) return;
         if (cooldowns.secondsLeft(id, type, ability) > 0) {
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.7f);
+            p.playSound(p.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 0.2f, 1.8f);
             return;
         }
         Star star = stars.get(type);
         String reason = star.blocked(p, ability);
         if (reason != null) {
             p.sendMessage(Text.error(reason));
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
             return;
         }
         int seconds = star.cooldownSeconds(p, ability, type.cooldown(ability, plugin.data().state(id)));
@@ -110,6 +113,11 @@ public class Stars {
             if (p == null || plugin.data().powered(ready.player()) != ready.star()) continue;
             p.sendMessage(Text.star(ready.star(), "✔", ready.star().abilityName(ready.ability()) + " is ready"));
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.6f, 1.6f);
+            p.playSound(p.getLocation(), switch (ready.star()) {
+                case OCEAN -> Sound.BLOCK_CONDUIT_ACTIVATE;
+                case VELOCITY -> Sound.BLOCK_BEACON_POWER_SELECT;
+                case VOID -> Sound.BLOCK_RESPAWN_ANCHOR_CHARGE;
+            }, 0.4f, 1.6f);
         }
         stars.values().forEach(star -> star.tick(now));
         flourish.tick();
@@ -132,15 +140,17 @@ public class Stars {
         boolean third = type.has(Ability.TERTIARY);
         int tertiary = third ? time(id, type, Ability.TERTIARY) : 0;
         if (plugin.settings().resourcePack()
-                && Math.max(tertiary, Math.max(primary, secondary)) < Glyphs.TIMER_LIMIT) {
+                && Math.max(tertiary, Math.max(primary, secondary)) <= Glyphs.TIMER_LIMIT) {
             p.sendActionBar(Component.empty().append(star.bar(id, now())).append(third
                     ? Glyphs.cooldowns(type, primary, secondary, tertiary)
                     : Glyphs.cooldowns(type, primary, secondary)));
         } else {
-            // timer images stop at 9:59, so anything longer is shown as text
-            String text = plain(primary) + "  " + star.plainBar(id, now()) + "  " + plain(secondary)
-                    + (third ? "  " + plain(tertiary) : "");
-            p.sendActionBar(Component.text(text, TextColor.color(type.main)));
+            // timer images stop at 600 seconds, so anything longer is shown as text
+            TextComponent.Builder text = Component.text().append(label(primary))
+                    .append(Component.text("  " + star.plainBar(id, now()) + "  ", TextColor.color(type.main)))
+                    .append(label(secondary));
+            if (third) text.append(Component.text("  ")).append(label(tertiary));
+            p.sendActionBar(text.build());
         }
     }
 
@@ -150,15 +160,19 @@ public class Stars {
         show(p);
     }
 
-    /** Zero means ready, negative means the star has no dust. */
+    /** Seconds left, 0 for ready, or one of the states in {@link Glyphs}. */
     private int time(UUID id, StarType type, Ability ability) {
-        return plugin.data().dust(id) == 0 ? -1 : cooldowns.secondsLeft(id, type, ability);
+        if (plugin.data().dust(id) == 0) return Glyphs.NO_DUST;
+        return stars.get(type).active(id, ability, now()) ? Glyphs.ACTIVE : cooldowns.secondsLeft(id, type, ability);
+    }
+
+    private static Component label(int state) {
+        return Component.text(plain(state), Glyphs.color(state));
     }
 
     static String plain(int seconds) {
-        if (seconds < 0) return "---";
-        if (seconds == 0) return Text.smallCaps("ready");
-        return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
+        if (seconds == Glyphs.ACTIVE) return "Active";
+        return seconds < 0 ? "---" : seconds == 0 ? "Ready" : seconds + "s";
     }
 
     private int now() {

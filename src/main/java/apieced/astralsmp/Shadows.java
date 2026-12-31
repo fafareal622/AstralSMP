@@ -45,7 +45,7 @@ public class Shadows implements Listener {
     }
 
     private static class Field {
-        int until;
+        int until, nextPush;
         boolean repel;
         Location last;
     }
@@ -104,6 +104,17 @@ public class Shadows implements Listener {
                 new AxisAngle4f());
     }
 
+    /** Whether this player's wisps are still out. */
+    public boolean swarming(UUID caster) {
+        return wisps.stream().anyMatch(w -> w.owner.equals(caster));
+    }
+
+    /** Whether this player's force field or black hole is still going. A domain's field doesn't count. */
+    public boolean bursting(UUID caster) {
+        Field field = fields.get(caster);
+        return field != null && field.repel || holes.stream().anyMatch(h -> h.owner.equals(caster));
+    }
+
     // Shadow Swarm
 
     public void swarm(Player caster, Player victim) {
@@ -134,6 +145,8 @@ public class Shadows implements Listener {
             wisps.add(wisp);
         }
         caster.getWorld().playSound(caster.getLocation(), Sound.ENTITY_VEX_CHARGE, 1f, 0.6f);
+        caster.getWorld().playSound(caster.getLocation(), Sound.BLOCK_SCULK_SHRIEKER_SHRIEK, 0.6f, 1.4f);
+        caster.getWorld().playSound(caster.getLocation(), Sound.PARTICLE_SOUL_ESCAPE, 2f, 0.7f);
         caster.getWorld().spawnParticle(Particle.SCULK_SOUL, caster.getLocation().add(0, 1, 0), 25, 0.5, 0.6, 0.5, 0.05);
         victim.sendMessage(Text.star(StarType.VOID, "◉", "You are being watched"));
         victim.playSound(victim.getLocation(), Sound.ENTITY_WARDEN_NEARBY_CLOSEST, 1f, 0.8f);
@@ -144,6 +157,7 @@ public class Shadows implements Listener {
         Player victim = Bukkit.getPlayer(w.victim);
         if (victim == null || victim.isDead() || !w.hitbox.isValid() || w.age++ >= SWARM_TICKS
                 || !victim.getWorld().equals(w.hitbox.getWorld())) {
+            w.body.getWorld().playSound(w.body.getLocation(), Sound.PARTICLE_SOUL_ESCAPE, 1.5f, 0.6f);
             remove(w);
             return true;
         }
@@ -166,6 +180,8 @@ public class Shadows implements Listener {
             world.spawnParticle(Particle.DUST, goal, 2, 0.25, 0.25, 0.25, new Particle.DustOptions(VoidFx.VIOLET, 0.9f));
             world.spawnParticle(Particle.SCULK_SOUL, goal, 1, 0.1, 0.1, 0.1, 0.01);
         }
+        // the three take turns whispering, each from where it is
+        if (w.age % 60 == w.slot * 20 + 10) world.playSound(goal, Sound.ENTITY_VEX_AMBIENT, 0.7f, 0.5f);
         Combat.effect(victim, PotionEffectType.GLOWING, 10, 0);
         fx.watched(victim);
         return false;
@@ -188,6 +204,7 @@ public class Shadows implements Listener {
             at.getWorld().spawnParticle(Particle.SCULK_SOUL, at, 20, 0.2, 0.2, 0.2, 0.1);
             at.getWorld().spawnParticle(Particle.SQUID_INK, at, 25, 0.1, 0.1, 0.1, 0.15);
             at.getWorld().playSound(at, Sound.ENTITY_VEX_DEATH, 1f, 0.6f);
+            at.getWorld().playSound(at, Sound.BLOCK_SCULK_CATALYST_BLOOM, 1.5f, 0.8f);
             remove(wisp);
             reward.accept(wisp.owner);
             UUID owner = wisp.owner;
@@ -213,6 +230,7 @@ public class Shadows implements Listener {
         field.repel = repel;
         fields.put(p.getUniqueId(), field);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_END_PORTAL_FRAME_FILL, 1f, 0.5f);
+        p.getWorld().playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 0.8f, 0.6f);
         p.getWorld().spawnParticle(Particle.REVERSE_PORTAL, p.getLocation().add(0, 1, 0), 60, 0.6, 0.8, 0.6, 0.2);
     }
 
@@ -237,6 +255,7 @@ public class Shadows implements Listener {
                     new Particle.DustOptions(Color.fromRGB(0x6E6E78), 1.1f));
         }
         if (!field.repel) return;
+        if (now % 20 == 0) world.playSound(at, Sound.BLOCK_RESPAWN_ANCHOR_AMBIENT, 1f, 0.6f);
         if (now % 2 == 0) {
             for (int i = 0; i < 18; i++) {
                 double a = i * Math.PI / 9 + now * 0.15;
@@ -245,6 +264,7 @@ public class Shadows implements Listener {
                         new Particle.DustOptions(i % 3 == 0 ? VoidFx.VIOLET : VoidFx.BLACK, 1.5f));
             }
         }
+        boolean pushed = false;
         for (Entity e : p.getNearbyEntities(1.5, 1.5, 1.5)) {
             if (e instanceof Display || e instanceof Interaction || e.equals(p)
                     || e.getScoreboardTags().contains(Combat.GHOST)
@@ -253,6 +273,11 @@ public class Shadows implements Listener {
             if (away.lengthSquared() < 0.01) away = at.getDirection().setY(0);
             if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
             e.setVelocity(away.normalize().multiply(0.75).setY(0.25));
+            pushed = true;
+        }
+        if (pushed && now >= field.nextPush) {
+            field.nextPush = now + 8;
+            world.playSound(at, Sound.ENTITY_BREEZE_DEFLECT, 0.8f, 0.5f);
         }
     }
 
@@ -268,6 +293,7 @@ public class Shadows implements Listener {
         world.spawnParticle(Particle.EXPLOSION_EMITTER, center, 1);
         world.playSound(center, Sound.ENTITY_WARDEN_SONIC_BOOM, 2f, 0.5f);
         world.playSound(center, Sound.BLOCK_END_PORTAL_SPAWN, 1f, 1.8f);
+        world.playSound(center, Sound.ENTITY_GENERIC_EXPLODE, 1.2f, 0.5f);
         for (Entity e : world.getNearbyEntities(center, COSMIC_RADIUS, COSMIC_RADIUS, COSMIC_RADIUS)) {
             if (!(e instanceof LivingEntity target) || e.equals(caster) || !Combat.targetable(target)
                     || e.getScoreboardTags().contains(Combat.GHOST)
@@ -291,19 +317,23 @@ public class Shadows implements Listener {
             for (Player viewer : plugin.getServer().getOnlinePlayers()) {
                 if (!viewer.equals(p)) viewer.hidePlayer(plugin, p);
             }
-            fx.black(p, FREEZE_TICKS);
+            fx.frozen(p, FREEZE_TICKS);
         } else {
             f.hadAi = e.hasAI();
             e.setAI(false);
             e.setInvisible(true);
         }
         frozen.put(e.getUniqueId(), f);
+        e.getWorld().playSound(f.at, Sound.ENTITY_PLAYER_HURT_FREEZE, 1f, 0.5f);
+        e.getWorld().playSound(f.at, Sound.BLOCK_SCULK_SHRIEKER_SHRIEK, 0.5f, 0.6f);
     }
 
     private void thaw(UUID id) {
         Frozen f = frozen.remove(id);
         if (f == null) return;
         f.figure.forEach(Entity::remove);
+        f.at.getWorld().playSound(f.at, Sound.BLOCK_GLASS_BREAK, 1f, 0.6f);
+        f.at.getWorld().playSound(f.at, Sound.PARTICLE_SOUL_ESCAPE, 1.5f, 0.8f);
         if (!(Bukkit.getEntity(id) instanceof LivingEntity e)) return;
         if (e instanceof Player p) {
             p.setAllowFlight(f.couldFly);
@@ -409,6 +439,7 @@ public class Shadows implements Listener {
         world.spawnParticle(Particle.REVERSE_PORTAL, h.center, 20, 0.8, 0.8, 0.8, 0.25);
         if (h.age % 3 == 0) world.spawnParticle(Particle.PORTAL, h.center, 40, 0.2, 0.2, 0.2, 3);
         if (h.age % 20 == 0) world.playSound(h.center, Sound.ENTITY_WARDEN_HEARTBEAT, 2.5f, 0.6f);
+        if (h.age % 40 == 5) world.playSound(h.center, Sound.BLOCK_PORTAL_AMBIENT, 1.5f, 0.5f);
 
         for (Player p : List.copyOf(world.getPlayers())) {
             if (p.getUniqueId().equals(h.owner) || !Combat.targetable(p)) continue;
@@ -425,6 +456,7 @@ public class Shadows implements Listener {
             p.setFallDistance(0);
             if (h.age % 20 == 10) {
                 force(p, owner, 3, DamageType.MAGIC);
+                world.playSound(p.getLocation(), Sound.ENTITY_PHANTOM_BITE, 1f, 0.5f);
                 if (!p.isDead()) fx.curse(p);
             }
         }
@@ -444,13 +476,18 @@ public class Shadows implements Listener {
         world.spawnParticle(Particle.SONIC_BOOM, h.center, 1);
         world.spawnParticle(Particle.REVERSE_PORTAL, h.center, 200, 0.3, 0.3, 0.3, 0.8);
         world.playSound(h.center, Sound.ENTITY_ENDERMAN_TELEPORT, 2f, 0.5f);
+        world.playSound(h.center, Sound.ENTITY_WARDEN_SONIC_BOOM, 1.5f, 0.6f);
+        world.playSound(h.center, Sound.ENTITY_GENERIC_EXPLODE, 1f, 0.5f);
     }
 
     public void tick(int now) {
         wisps.removeIf(this::drift);
         fields.entrySet().removeIf(entry -> {
             Player p = Bukkit.getPlayer(entry.getKey());
-            if (p == null || p.isDead() || now >= entry.getValue().until) return true;
+            if (p == null || p.isDead() || now >= entry.getValue().until) {
+                if (p != null) p.getWorld().playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 0.8f, 0.7f);
+                return true;
+            }
             shield(p, entry.getValue(), now);
             return false;
         });

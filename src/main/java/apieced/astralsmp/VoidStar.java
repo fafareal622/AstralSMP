@@ -45,14 +45,28 @@ public class VoidStar implements Star {
         return riders.computeIfAbsent(id, k -> new Rider());
     }
 
+    @Override
+    public boolean active(UUID id, Ability ability, int now) {
+        return switch (ability) {
+            case PRIMARY -> shadows.swarming(id);
+            case SECONDARY -> shadows.bursting(id);
+            case TERTIARY -> domain.isOpen(id);
+        };
+    }
+
     private void fill(UUID id, double amount) {
         VoidMeter meter = rider(id).meter;
-        boolean wasFull = meter.tier() == 3;
+        int before = meter.tier();
         meter.add(amount);
         Player p = plugin.getServer().getPlayer(id);
-        if (p != null && !wasFull && meter.tier() == 3) {
+        if (p == null) return;
+        p.playSound(p.getLocation(), Sound.BLOCK_SCULK_CHARGE, 0.6f, (float) (0.7 + meter.value()));
+        if (meter.tier() > before && meter.tier() < 3) { // the next stage of the burst is ready
+            p.playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 0.8f, 0.6f + meter.tier() * 0.2f);
+        } else if (meter.tier() > before) {
             p.sendMessage(Text.star(StarType.VOID, "✦", "The void is full"));
             p.playSound(p.getLocation(), Sound.ENTITY_WARDEN_ROAR, 0.5f, 1.6f);
+            p.playSound(p.getLocation(), Sound.BLOCK_END_PORTAL_SPAWN, 0.4f, 1.8f);
         }
     }
 
@@ -64,7 +78,11 @@ public class VoidStar implements Star {
     @Override
     public void hit(Player p, LivingEntity victim, int now) {
         Rider rider = rider(p.getUniqueId());
-        if (!combat.charged(p, now) || ++rider.hits < 3) return;
+        if (!combat.charged(p, now)) return;
+        if (++rider.hits < 3) {
+            p.playSound(p.getLocation(), Sound.BLOCK_SCULK_SENSOR_CLICKING, 0.7f, 0.6f + rider.hits * 0.3f);
+            return;
+        }
         rider.hits = 0;
         fx.curse(victim);
         fill(p.getUniqueId(), victim instanceof Player ? 0.10 : 0.02);

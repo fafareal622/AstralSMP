@@ -82,22 +82,43 @@ public class OceanStar implements Star {
     }
 
     @Override
+    public boolean active(UUID id, Ability ability, int now) {
+        return ability == Ability.PRIMARY ? vortices.stream().anyMatch(v -> v.owner.equals(id))
+                : baths.stream().anyMatch(b -> b.owner.equals(id));
+    }
+
+    @Override
     public void hit(Player p, LivingEntity victim, int now) {
         Combo combo = combo(p.getUniqueId());
+        int before = combo.stage();
         // The hit that starts flow doesn't drown too
         if (combo.inFlow()) {
-            drowning.computeIfAbsent(victim.getUniqueId(), k -> new Drown()).left = DROWN_TICKS;
+            Drown drown = drowning.computeIfAbsent(victim.getUniqueId(), k -> new Drown());
+            if (drown.ticks == 0) {
+                victim.getWorld().playSound(victim.getLocation(), Sound.ENTITY_PLAYER_SPLASH_HIGH_SPEED, 0.7f, 1.3f);
+                victim.getWorld().playSound(victim.getLocation(), Sound.BLOCK_BUBBLE_COLUMN_WHIRLPOOL_INSIDE, 1f, 0.8f);
+            }
+            drown.left = DROWN_TICKS;
         } else if (combat.charged(p, now) && combo.hit(victim.getUniqueId(), victim instanceof Player ? PLAYER_STAGES : MOB_STAGES,
                 now, plugin.settings().oceanFlowTicks())) {
             p.sendMessage(Text.star(StarType.OCEAN, "≈", "You are in flow state"));
             p.playSound(p.getLocation(), Sound.ITEM_TRIDENT_RIPTIDE_1, 1f, 1.2f);
+            p.getWorld().playSound(p.getLocation(), Sound.BLOCK_CONDUIT_ACTIVATE, 1f, 1.4f);
+            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_DOLPHIN_PLAY, 0.7f, 1f);
+        } else if (combo.stage() > before) {
+            // the fuller the bar, the higher the note
+            float pitch = 0.8f + combo.stage() * 0.1f;
+            p.playSound(p.getLocation(), Sound.BLOCK_BUBBLE_COLUMN_BUBBLE_POP, 1f, pitch);
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.35f, pitch);
         }
         combo.flash(now);
     }
 
     @Override
     public void damaged(Player p, UUID attacker, int now) {
-        if (attacker != null) combo(p.getUniqueId()).struckBy(attacker);
+        if (attacker != null && combo(p.getUniqueId()).struckBy(attacker)) {
+            p.playSound(p.getLocation(), Sound.BLOCK_CONDUIT_DEACTIVATE, 0.6f, 1.8f);
+        }
     }
 
     @Override
@@ -171,6 +192,7 @@ public class OceanStar implements Star {
             Combat.effect(p, PotionEffectType.WEAVING, 40, 0);
             Combat.effect(p, PotionEffectType.CONDUIT_POWER, 40, 0);
         }
+        if (now % 40 == 0) p.getWorld().playSound(p.getLocation(), Sound.BLOCK_CONDUIT_AMBIENT_SHORT, 0.8f, 1.2f);
         if (now % 2 == 0) {
             World world = p.getWorld();
             Location body = p.getLocation().add(0, 1, 0);
@@ -196,7 +218,10 @@ public class OceanStar implements Star {
                 e.getWorld().spawnParticle(Particle.DRIPPING_WATER, head, 5, 0.3, 0.4, 0.3);
                 e.getWorld().spawnParticle(Particle.DUST, head, 4, 0.3, 0.3, 0.3, new Particle.DustOptions(DEEP, 1.4f));
             }
-            if (e instanceof Player victim) victim.setRemainingAir(0);
+            if (e instanceof Player victim) {
+                victim.setRemainingAir(0);
+                if (d.ticks % 10 == 5) victim.playSound(victim.getLocation(), Sound.BLOCK_BUBBLE_COLUMN_UPWARDS_INSIDE, 0.7f, 0.7f);
+            }
             if (d.ticks % 20 == 0) {
                 combat.hurt(e, null, plugin.settings().drownDamage(), DamageType.DROWN);
                 e.getWorld().playSound(e.getLocation(), Sound.ENTITY_PLAYER_HURT_DROWN, 1f, 1f);
@@ -219,6 +244,7 @@ public class OceanStar implements Star {
         world.spawnParticle(Particle.BUBBLE_POP, center, 40, 1.0, 0.3, 1.0, 0.1);
         world.playSound(center, Sound.ITEM_TRIDENT_RIPTIDE_3, 1f, 0.7f);
         world.playSound(center, Sound.BLOCK_CONDUIT_ACTIVATE, 1f, 0.8f);
+        world.playSound(center, Sound.ENTITY_PLAYER_SPLASH_HIGH_SPEED, 1f, 0.6f);
     }
 
     /** Returns true when the vortex has finished. */
@@ -231,6 +257,8 @@ public class OceanStar implements Star {
         drawVortex(v);
         World world = v.center.getWorld();
         if (v.age % 12 == 0) world.playSound(v.center, Sound.BLOCK_BUBBLE_COLUMN_WHIRLPOOL_INSIDE, 2f, 1f);
+        // the roar climbs as it spins
+        if (v.age % 20 == 10) world.playSound(v.center, Sound.ITEM_TRIDENT_RIPTIDE_2, 0.6f, 0.7f + v.age / 100f);
 
         BoundingBox area = BoundingBox.of(v.center, VORTEX_RADIUS, 0, VORTEX_RADIUS)
                 .expand(0, 1, 0, 0, VORTEX_HEIGHT, 0);
@@ -243,6 +271,8 @@ public class OceanStar implements Star {
                 v.lastHit.put(e.getUniqueId(), v.age);
                 combat.hurt(e, owner, plugin.settings().vortexDamage(), DamageType.PLAYER_ATTACK);
                 if (dodges) continue;
+                world.playSound(e.getLocation(), Sound.ITEM_TRIDENT_HIT, 0.8f, 0.8f);
+                world.playSound(e.getLocation(), Sound.ENTITY_PLAYER_SPLASH, 0.7f, 1.2f);
                 Combat.effect(e, PotionEffectType.SLOWNESS, 140, 0);
                 Combat.effect(e, PotionEffectType.MINING_FATIGUE, 200, 0);
             }
@@ -320,6 +350,7 @@ public class OceanStar implements Star {
         }
         world.spawnParticle(Particle.SPLASH, center.clone().add(0, 2, 0), 150, 1.5, 2, 1.5);
         world.playSound(center, Sound.ENTITY_GENERIC_SPLASH, 1.2f, 0.7f);
+        world.playSound(center, Sound.BLOCK_CONDUIT_DEACTIVATE, 1f, 0.8f);
     }
 
     /** Radius of the tornado, from 0 at the bottom to 1 at the top. */
@@ -342,11 +373,20 @@ public class OceanStar implements Star {
     private void startBath(Player p) {
         baths.add(new Bath(p.getUniqueId(), p.getLocation()));
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_GENERIC_SPLASH, 1f, 0.8f);
+        p.getWorld().playSound(p.getLocation(), Sound.ITEM_BUCKET_EMPTY, 1f, 0.7f);
+        p.getWorld().playSound(p.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 0.5f, 0.7f); // steam
     }
 
     private boolean tickBath(Bath b) {
         Player owner = Bukkit.getPlayer(b.owner);
-        if (owner == null || b.age >= plugin.settings().bathTicks()) return true;
+        World pool = b.center.getWorld();
+        if (owner == null || b.age >= plugin.settings().bathTicks()) {
+            pool.playSound(b.center, Sound.ITEM_BUCKET_FILL, 1f, 0.7f);
+            pool.playSound(b.center, Sound.BLOCK_FIRE_EXTINGUISH, 0.4f, 1.3f);
+            return true;
+        }
+        if (b.age % 40 == 20) pool.playSound(b.center, Sound.BLOCK_LAVA_POP, 0.8f, 0.8f);
+        if (b.age % 60 == 30) pool.playSound(b.center, Sound.BLOCK_FIRE_EXTINGUISH, 0.2f, 0.6f);
         if (b.age % 2 == 0) drawBath(b);
         // Fire immunity for the owner and trusted players while they stand in the water
         if (b.age % 4 == 0) {
@@ -369,10 +409,12 @@ public class OceanStar implements Star {
                     PotionEffect regen = p.getPotionEffect(PotionEffectType.REGENERATION);
                     if (regen == null || regen.getDuration() <= 20) {
                         Combat.effect(p, PotionEffectType.REGENERATION, 100, 0);
+                        p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.3f);
                     }
                 } else {
                     // Sonic boom damage ignores armour and protection
                     combat.hurt(p, owner, plugin.settings().bathDamage(), DamageType.SONIC_BOOM);
+                    pool.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT_ON_FIRE, 0.7f, 1f);
                 }
             }
         }

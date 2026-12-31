@@ -62,7 +62,7 @@ public class VelocityStar implements Star {
         UUID focus; // who they've been hitting without being hurt
         int focusHits;
         Dash dash;
-        int instinctUntil, lastDodge;
+        int instinctUntil, lastDodge, lastTier;
         Location trail;
     }
 
@@ -95,6 +95,12 @@ public class VelocityStar implements Star {
         return riders.computeIfAbsent(id, k -> new Rider());
     }
 
+    @Override
+    public boolean active(UUID id, Ability ability, int now) {
+        Rider rider = riders.get(id);
+        return rider != null && (ability == Ability.PRIMARY ? rider.dash != null : now < rider.instinctUntil);
+    }
+
     // Hits and the speed meter
 
     @Override
@@ -111,6 +117,8 @@ public class VelocityStar implements Star {
             if (rider.meter.boost()) {
                 p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "You are in flow state"));
                 p.playSound(p.getLocation(), Sound.ITEM_TRIDENT_THUNDER, 0.7f, 1.6f);
+                p.getWorld().playSound(p.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 1f, 1.6f);
+                p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BREEZE_CHARGE, 1f, 1.3f);
             }
         }
 
@@ -125,6 +133,9 @@ public class VelocityStar implements Star {
             if (++rider.focusHits >= HITS_TO_FLASHBANG) {
                 rider.focusHits = 0;
                 afterHit(victim, () -> flashbang(p, victim));
+            } else {
+                // counts up to the flashbang
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.5f, 1.2f + rider.focusHits * 0.3f);
             }
         }
         // The hit that starts flow doesn't strike too
@@ -150,6 +161,7 @@ public class VelocityStar implements Star {
         world.spawnParticle(Particle.FLASH, eyes, 1, WHITE);
         world.spawnParticle(Particle.ELECTRIC_SPARK, eyes, 40, 0.3, 0.3, 0.3, 0.6);
         world.playSound(eyes, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1.5f, 1.4f);
+        world.playSound(eyes, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1f, 1.6f);
         boolean dodges = isDodging(victim);
         combat.hurt(victim, p, plugin.settings().flashbangDamage(), DamageType.SONIC_BOOM);
         if (dodges || !(victim instanceof Player blinded)) return;
@@ -187,6 +199,15 @@ public class VelocityStar implements Star {
             p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.7f, 1.6f);
         }
         int tier = meter.tier();
+        if (tier > rider.lastTier && tier < 3) {
+            p.playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 0.7f, 1.2f + tier * 0.3f);
+        } else if (tier < rider.lastTier && rider.lastTier < 3) {
+            p.playSound(p.getLocation(), Sound.ENTITY_BREEZE_LAND, 0.6f, 0.8f);
+        }
+        rider.lastTier = tier;
+        if (tier == 3 && now % 40 == 0) {
+            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BREEZE_WHIRL, 0.4f, 1.5f);
+        }
         if (tier < 2) rider.focusHits = 0;
         if (now % 10 == 0) {
             // Speed I, then II from a third of the meter, and III during flow
@@ -197,7 +218,14 @@ public class VelocityStar implements Star {
         if (tier >= 1) trail(p, rider, tier);
         else rider.trail = null;
         if (rider.dash != null) dash(p, rider);
-        if (now < rider.instinctUntil) instinctRing(p, now);
+        if (now < rider.instinctUntil) {
+            instinctRing(p, now);
+            if ((rider.instinctUntil - now) % 20 == 0) {
+                p.getWorld().playSound(p.getLocation(), Sound.BLOCK_BEACON_AMBIENT, 1f, 2f);
+            }
+        } else if (now == rider.instinctUntil) {
+            p.getWorld().playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.8f, 1.9f);
+        }
     }
 
     /** A white and yellow streak behind the player, with sparks from two thirds up. */
@@ -232,6 +260,8 @@ public class VelocityStar implements Star {
         int now = plugin.getServer().getCurrentTick();
         rider(p.getUniqueId()).instinctUntil = now + plugin.settings().instinctTicks();
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1f, 1.8f);
+        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BREEZE_INHALE, 1f, 1.5f);
+        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_ILLUSIONER_PREPARE_MIRROR, 0.8f, 1.6f);
         p.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, p.getLocation().add(0, 1, 0), 40, 0.6, 0.8, 0.6, 0.4);
     }
 
@@ -251,6 +281,7 @@ public class VelocityStar implements Star {
         World world = p.getWorld();
         world.playSound(start, Sound.ENTITY_BREEZE_WIND_BURST, 1f, 1.5f);
         world.playSound(start, Sound.ITEM_TRIDENT_THUNDER, 0.6f, 1.9f);
+        world.playSound(start, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1f, 1.4f);
         world.spawnParticle(Particle.ELECTRIC_SPARK, start, 30, 0.3, 0.5, 0.3, 0.5);
     }
 
@@ -260,6 +291,7 @@ public class VelocityStar implements Star {
         p.setFallDistance(0);
         if (dash.step >= DASH_TICKS) {
             p.setVelocity(dash.direction.clone().multiply(0.25));
+            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BREEZE_LAND, 0.8f, 1.5f);
             rider.dash = null;
             return;
         }
@@ -315,6 +347,7 @@ public class VelocityStar implements Star {
         world.spawnParticle(Particle.DUST, at, 30, 0.7, 0.7, 0.7, new Particle.DustOptions(GOLD, 1.6f));
         world.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.9f, 1.5f);
         world.playSound(at, Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 0.8f, 1.7f);
+        world.playSound(at, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.7f, 1.8f);
     }
 
     private void instinctRing(Player p, int now) {
@@ -360,6 +393,7 @@ public class VelocityStar implements Star {
         }
         world.spawnParticle(Particle.ELECTRIC_SPARK, p.getLocation().add(0, 1, 0), 18, 0.4, 0.6, 0.4, 0.5);
         world.playSound(p.getLocation(), Sound.ENTITY_BREEZE_DEFLECT, 0.9f, 1.5f);
+        world.playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.6f, 1.9f);
         vanish(p, side, now);
         return true;
     }

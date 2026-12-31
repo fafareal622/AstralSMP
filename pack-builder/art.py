@@ -2,7 +2,7 @@
 """Draws the art the Rust pack builder can't: run `python3 pack-builder/art.py` (needs Pillow),
 commit what changes under assets/generated, then build the pack as usual. Glyph codes must match the Java."""
 import json, math, os, random, shutil
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "generated")
 W, H, Y = 182, 34, 10          # glyph size, and the row where the Ocean bar starts
@@ -420,32 +420,20 @@ def void_bar(level, phase=0, drain=False):
     return img
 
 def vignette(frame):
-    """Darkness closing from the edges; frame 5 leaves only a small window."""
-    w, h = 228, 128
+    """Soft darkness at the edges of the screen only; frame 0 is a hint of it and 5 is the strongest.
+    A title is 4 times bigger than its texture and ignores the window size, so this is drawn for
+    the usual 480x270 interface and carries on outwards for bigger ones."""
+    w, h = 256, 144
     img = Image.new("RGBA", (w, h)); px = img.load()
-    inner = [.52, .43, .35, .27, .20, .13][frame]
+    strength = (frame+1)/6
+    inner = .92 - .20*strength
     for x in range(w):
         for y in range(h):
-            r = math.hypot((x-w/2)/(w/2), (y-h/2)/(h/2))
-            t = min(1, max(0, (r-inner)/.24)); a = t*t*(3-2*t)
-            alpha = int(a*(215 + frame*8))
-            if x in (0, w-1): alpha = max(alpha, 30)
-            px[x,y] = (6, 2, 12, min(255, alpha))
-    return img
-
-def watched(seed):
-    """YOU ARE BEING WATCHED, black with a white outline, scattered in several sizes."""
-    w, h = 256, 144
-    img = Image.new("RGBA", (w, h)); d = ImageDraw.Draw(img); rnd = random.Random(seed*97+5); taken = []
-    for _ in range(600):
-        if len(taken) >= 9: break
-        font = ImageFont.load_default(size=rnd.choice((8, 9, 10, 11, 13)))
-        x, y = rnd.randrange(26, 180), rnd.randrange(12, 120)
-        box = d.textbbox((x, y), "YOU ARE BEING WATCHED", font=font, stroke_width=1)
-        if box[2] > 232 or any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3]+2 and b[1]-2 < box[3] for b in taken): continue
-        taken.append(box)
-        d.text((x, y), "YOU ARE BEING WATCHED", font=font, fill=(0,0,0,255), stroke_width=1, stroke_fill=(255,255,255,255))
-    img.putpixel((w-1, 0), (0,0,0,1))
+            r = math.hypot((x+.5-w/2)*4/240, (y+.5-h/2)*4/135)   # 1 is the middle of an edge
+            t = min(1, max(0, (r-inner)/.62)); a = t*t*(3-2*t)
+            alpha = round(a*165*strength)
+            if x in (0, w-1): alpha = max(alpha, 1)   # keeps every frame the same width
+            px[x,y] = (6, 2, 12, alpha)
     return img
 
 def void_star(f):
@@ -543,8 +531,7 @@ for i, rows in enumerate((
     if img.getpixel((7,0))[3] == 0: img.putpixel((7,0), (0,0,0,1))
     # Minecraft needs height >= ascent, so pad below, as the other cooldown symbols are
     resized(padded(img, 28), 28, 28, f"void_icon{i}", 0xE940+i)
-for i in range(6): resized(vignette(i), 128, 61, f"vignette{i}", 0xE920+i)       # drawn as a title
-for i in range(3): resized(watched(i), 180, 102, f"watched{i}", 0xE930+i)        # drawn as a subtitle
+for i in range(6): resized(vignette(i), 144, 69, f"vignette{i}", 0xE920+i)       # drawn as a title
 
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)
 item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()])

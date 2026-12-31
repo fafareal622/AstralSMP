@@ -5,7 +5,6 @@ use image::{Rgba, RgbaImage};
 pub type Rgb = (u8, u8, u8);
 
 pub const WHITE: Rgb = (255, 255, 255);
-pub const DARK: Rgb = (18, 23, 28);
 
 pub struct Canvas {
     pub img: RgbaImage,
@@ -30,15 +29,6 @@ impl Canvas {
     /// Draws a solid pixel.
     pub fn put(&mut self, x: i32, y: i32, c: Rgb) {
         self.set(x, y, c, 255);
-    }
-
-    /// Fills a rectangle. Both corners are included.
-    pub fn rect(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, c: Rgb, alpha: u8) {
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                self.set(x, y, c, alpha);
-            }
-        }
     }
 
     /// Draws rows of text as pixels. '.' is empty, other characters go through `colour`.

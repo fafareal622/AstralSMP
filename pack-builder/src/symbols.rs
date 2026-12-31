@@ -3,7 +3,11 @@ use crate::canvas::{Canvas, Rgb, WHITE};
 use image::RgbaImage;
 
 pub const HEIGHT: u32 = 28;
-pub const DISABLED: u32 = 600;
+/// Labels 0 to 600 are seconds. These two follow them.
+pub const DISABLED: u32 = 601;
+pub const ACTIVE: u32 = 602;
+/// Labels are drawn with twice the detail, so their corners can be rounded.
+pub const DETAIL: u32 = 2;
 
 const VORTEX: [&str; 8] =
     ["..####..", ".#oooo#.", "#o.##.o#", "#o#..#o#", "#o#.w#o#", "#o.##..#", ".#oooo..", "..####.#"];
@@ -39,6 +43,29 @@ const DIGITS: [[&str; 7]; 12] = [
     [".....", "#....", "#....", ".....", ".....", "#....", "#...."],
     [".....", ".....", ".....", "#####", ".....", ".....", "....."],
 ];
+
+/// The letters used by cooldown labels. The last row hangs below the line.
+fn letter(ch: char) -> [&'static str; 8] {
+    match ch {
+        'R' => ["####.", "#...#", "#...#", "####.", "#..#.", "#...#", "#...#", "....."],
+        'A' => [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#", "....."],
+        'a' => [".....", ".....", ".###.", "....#", ".####", "#...#", ".####", "....."],
+        'c' => [".....", ".....", ".###.", "#...#", "#....", "#...#", ".###.", "....."],
+        'd' => ["....#", "....#", ".##.#", "#..##", "#...#", "#...#", ".####", "....."],
+        'e' => [".....", ".....", ".###.", "#...#", "#####", "#....", ".####", "....."],
+        'i' => ["#", ".", "#", "#", "#", "#", "#", "."],
+        's' => [".....", ".....", ".####", "#....", ".###.", "....#", "####.", "....."],
+        't' => [".#.", ".#.", "###", ".#.", ".#.", ".#.", "..#", "..."],
+        'v' => [".....", ".....", "#...#", "#...#", "#...#", ".#.#.", "..#..", "....."],
+        'y' => [".....", ".....", "#...#", "#...#", "#...#", ".####", "....#", "####."],
+        _ => {
+            let digit = DIGITS[DIGIT_CHARS.find(ch).expect("no such letter")];
+            let mut rows = ["....."; 8];
+            rows[..7].copy_from_slice(&digit);
+            rows
+        }
+    }
+}
 
 fn icon(rows: &[&str], edge: Rgb, fill: Rgb) -> RgbaImage {
     let mut c = Canvas::new(8, HEIGHT);
@@ -76,23 +103,54 @@ pub fn legacy_digits() -> RgbaImage {
     c.img
 }
 
-/// A single fixed-width glyph keeps the label centered over any background.
-pub fn timer(seconds: u32) -> RgbaImage {
-    let mut c = Canvas::new(28, HEIGHT);
-    c.rect(0, 0, 27, 9, crate::canvas::DARK, 230);
-    if seconds == 0 {
-        c.art(&READY, 2, 0, false, |_| WHITE);
-    } else {
-        let label = if seconds == DISABLED {
-            "---".to_string()
-        } else {
-            format!("{}:{:02}", seconds / 60, seconds % 60)
-        };
-        let mut x = if seconds == DISABLED { 5 } else { 4 };
-        for ch in label.chars() {
-            c.art(&DIGITS[DIGIT_CHARS.find(ch).unwrap()], x, 1, false, |_| WHITE);
-            x += if ch == ':' { 2 } else { 6 };
+/// Doubles a drawing and rounds its corners (the Scale2x method).
+fn smooth(small: &[Vec<bool>]) -> Vec<Vec<bool>> {
+    let at = |x: i32, y: i32| {
+        y >= 0 && x >= 0 && small.get(y as usize).and_then(|row| row.get(x as usize)).copied().unwrap_or(false)
+    };
+    let mut big = vec![vec![false; small[0].len() * 2]; small.len() * 2];
+    for y in 0..small.len() {
+        for x in 0..small[0].len() {
+            let (i, j) = (x as i32, y as i32);
+            let (here, up, right, left, down) = (at(i, j), at(i, j - 1), at(i + 1, j), at(i - 1, j), at(i, j + 1));
+            big[y * 2][x * 2] = if left == up && left != down && up != right { up } else { here };
+            big[y * 2][x * 2 + 1] = if up == right && up != left && right != down { right } else { here };
+            big[y * 2 + 1][x * 2] = if down == left && down != right && left != up { left } else { here };
+            big[y * 2 + 1][x * 2 + 1] = if right == down && right != up && down != left { down } else { here };
         }
     }
-    c.img
+    big
+}
+
+/// "Ready", "45s", "Active" or "---" as plain white text for the plugin to colour. The shadow is a
+/// quarter as bright, which is how Minecraft shades its own. Every label has the same width.
+pub fn timer(state: u32) -> RgbaImage {
+    const WIDTH: usize = 31;
+    let label = match state {
+        0 => "Ready".to_string(),
+        DISABLED => "---".to_string(),
+        ACTIVE => "Active".to_string(),
+        seconds => format!("{seconds}s"),
+    };
+    let mut small = vec![vec![false; WIDTH]; 9];
+    let mut x = 0;
+    for ch in label.chars() {
+        let rows = letter(ch);
+        for (y, row) in rows.iter().enumerate() {
+            for (i, _) in row.chars().enumerate().filter(|(_, c)| *c == '#') {
+                small[y + 1][x + i] = true;
+            }
+        }
+        x += rows[0].len() + 1;
+    }
+    let mut c = Canvas::new(WIDTH as u32 * DETAIL, HEIGHT * DETAIL);
+    let big = smooth(&small);
+    for (offset, colour) in [(DETAIL as i32, (63, 63, 63)), (0, WHITE)] {
+        for (y, row) in big.iter().enumerate() {
+            for (x, _) in row.iter().enumerate().filter(|(_, on)| **on) {
+                c.put(x as i32 + offset, y as i32 + offset, colour);
+            }
+        }
+    }
+    c.fix_width()
 }

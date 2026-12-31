@@ -59,6 +59,10 @@ public class Domain implements Listener {
                 && s.center.distanceSquared(at) < 14 * 14);
     }
 
+    public boolean isOpen(UUID owner) {
+        return spheres.stream().anyMatch(s -> s.owner.equals(owner));
+    }
+
     public void open(Player caster) {
         Block feet = caster.getLocation().getBlock();
         World world = feet.getWorld();
@@ -110,6 +114,8 @@ public class Domain implements Listener {
         shadows.field(caster, TICKS, false);
         world.playSound(s.center, Sound.ENTITY_WARDEN_EMERGE, 2f, 0.6f);
         world.playSound(s.center, Sound.BLOCK_END_PORTAL_SPAWN, 2f, 0.6f);
+        world.playSound(s.center, Sound.ENTITY_WITHER_SPAWN, 0.6f, 0.5f);
+        world.playSound(s.center, Sound.BLOCK_IRON_DOOR_CLOSE, 2f, 0.5f); // sealed in
         world.spawnParticle(Particle.REVERSE_PORTAL, s.center.clone().add(0, 2, 0), 400, 2, 2, 2, 0.3);
     }
 
@@ -137,6 +143,13 @@ public class Domain implements Listener {
             if (now % 10 == 0) {
                 Combat.effect(owner, PotionEffectType.SPEED, 40, 2);
                 world.playSound(s.center, Sound.BLOCK_PORTAL_AMBIENT, 0.25f, 0.5f);
+            }
+            int left = s.until - now;
+            if (left % 60 == 0) world.playSound(s.center, Sound.ENTITY_WARDEN_AMBIENT, 0.5f, 0.5f);
+            // cracking for the last three seconds
+            if (left <= 60 && left % 20 == 0) {
+                world.playSound(s.center, Sound.BLOCK_GLASS_HIT, 2f, 0.5f);
+                world.playSound(s.center, Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 1f, 1.7f - left / 100f);
             }
             for (int i = 0; i < 2; i++) {
                 double a = now * 0.12 + i * Math.PI;
@@ -173,6 +186,7 @@ public class Domain implements Listener {
         World world = s.center.getWorld();
         world.playSound(s.center, Sound.BLOCK_GLASS_BREAK, 2f, 0.5f);
         world.playSound(s.center, Sound.ENTITY_WARDEN_DIG, 1.5f, 1.2f);
+        world.playSound(s.center, Sound.ENTITY_ENDERMAN_TELEPORT, 1.5f, 0.5f);
         world.spawnParticle(Particle.SQUID_INK, s.center.clone().add(0, 2, 0), 300, 3, 2, 3, 0.1);
         save();
     }

@@ -166,16 +166,39 @@ class RulesTest {
     @Test
     void cooldownLabelsMatchPackAndPlainText() {
         assertEquals("---", Stars.plain(-1));
-        assertEquals(Text.smallCaps("ready"), Stars.plain(0));
-        assertEquals("0:09", Stars.plain(9));
-        assertEquals("1:00", Stars.plain(60));
-        assertEquals("2:30", Stars.plain(150));
-        for (int seconds = -1; seconds < Glyphs.TIMER_LIMIT; seconds++) {
+        assertEquals("Active", Stars.plain(Glyphs.ACTIVE));
+        assertEquals("Ready", Stars.plain(0));
+        assertEquals("9s", Stars.plain(9));
+        assertEquals("150s", Stars.plain(150));
+        for (int seconds = Glyphs.ACTIVE; seconds <= Glyphs.TIMER_LIMIT; seconds++) {
             String overlay = PlainTextComponentSerializer.plainText().serialize(
                     Glyphs.cooldowns(StarType.VELOCITY, seconds, 0));
             int[] images = overlay.chars().filter(c -> c < 0xF820).toArray();
-            assertArrayEquals(new int[]{0xE902, seconds < 0 ? 0xEC58 : 0xEA00 + seconds, 0xE903, 0xEA00}, images);
+            assertArrayEquals(new int[]{0xE902, seconds == Glyphs.ACTIVE ? 0xEC5A : seconds < 0 ? 0xEC59 : 0xEA00 + seconds, 0xE903, 0xEA00}, images);
         }
+    }
+
+    /** Everything laid over a bar has to end exactly where the bar does, or it all shifts sideways. */
+    @Test
+    void cooldownLabelsAddNoWidth() {
+        for (var overlay : List.of(Glyphs.cooldowns(StarType.VELOCITY, 0, 600),
+                Glyphs.cooldowns(StarType.VOID, 0, Glyphs.ACTIVE, 300))) {
+            int width = PlainTextComponentSerializer.plainText().serialize(overlay).chars()
+                    .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xEA00 ? 32 : 9).sum();
+            assertEquals(0, width);
+        }
+    }
+
+    @Test
+    void heartbeatIsTwoBeatsAndAPause() {
+        assertEquals(1, Heartbeat.strength(0));
+        assertEquals(0, Heartbeat.strength(5));
+        assertEquals(0.65, Heartbeat.strength(Heartbeat.SECOND));
+        for (int t = 11; t < 20; t++) assertEquals(0, Heartbeat.strength(t));
+        assertEquals(1, Heartbeat.strength(Heartbeat.PERIOD));
+        assertEquals(0.2f, Heartbeat.walkSpeed(0.2f, 0)); // normal speed between beats
+        assertEquals(0.25f, Heartbeat.walkSpeed(0.2f, 1));
+        assertEquals(1, Heartbeat.walkSpeed(1, 1)); // the most Minecraft allows
     }
 
     @Test

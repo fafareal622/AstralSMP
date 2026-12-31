@@ -4,7 +4,6 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.ShadowColor;
-import net.kyori.adventure.text.format.TextColor;
 
 /** Characters from the resource pack. The numbers here must match main.rs in pack-builder. */
 public final class Glyphs {
@@ -15,7 +14,12 @@ public final class Glyphs {
     private static final int ICONS = 0xE900;
     private static final int VOID_ICONS = 0xE940;
     private static final int TIMER = 0xEA00, FLASHBANG = 0xE910;
-    static final int TIMER_LIMIT = 600; // 0:01 through 9:59, then the disabled label
+    /** The longest cooldown the pack can show, in seconds. The labels for no dust and in use follow it. */
+    static final int TIMER_LIMIT = 600;
+    /** What a cooldown is when it isn't a number of seconds. Zero is ready. */
+    static final int NO_DUST = -1, ACTIVE = -2;
+    /** Icon, gap and timer, including the pixel Minecraft adds after each. */
+    private static final int LABEL = 9 + 1 + 32;
     private static final int FORWARD = 0xF820, BACK = 0xF830;
     private static final Key FONT = Key.key("astral", "bar");
 
@@ -46,11 +50,11 @@ public final class Glyphs {
     /** Lays both cooldowns over a finished bar, one at each end, without changing the total width. */
     public static Component cooldowns(StarType star, int primary, int secondary) {
         int icon = icon(star);
-        int width = 9 + 2 + 29; // icon, gap and timer, including bitmap advances
+        int width = LABEL;
         return Component.empty().append(shift(-BAR_WIDTH + 6))
-                .append(cooldown(star, icon, primary))
+                .append(cooldown(icon, primary))
                 .append(shift(BAR_WIDTH - 12 - 2 * width))
-                .append(cooldown(star, icon + 1, secondary))
+                .append(cooldown(icon + 1, secondary))
                 .append(shift(6));
     }
 
@@ -61,19 +65,24 @@ public final class Glyphs {
 
     /** Three cooldowns, for a star with a tertiary ability: left, middle and right. */
     public static Component cooldowns(StarType star, int primary, int secondary, int tertiary) {
-        int icon = icon(star), width = 9 + 2 + 29, middle = (BAR_WIDTH - width) / 2, right = BAR_WIDTH - 6 - width;
+        int icon = icon(star), width = LABEL, middle = (BAR_WIDTH - width) / 2, right = BAR_WIDTH - 6 - width;
         return Component.empty().append(shift(-BAR_WIDTH + 6))
-                .append(cooldown(star, icon, primary))
+                .append(cooldown(icon, primary))
                 .append(shift(middle - 6 - width))
-                .append(cooldown(star, icon + 1, secondary))
+                .append(cooldown(icon + 1, secondary))
                 .append(shift(right - middle - width))
-                .append(cooldown(star, icon + 2, tertiary))
+                .append(cooldown(icon + 2, tertiary))
                 .append(shift(6));
     }
 
-    private static Component cooldown(StarType star, int icon, int seconds) {
-        Component time = image(TIMER + (seconds < 0 ? TIMER_LIMIT : seconds));
-        if (seconds == 0) time = time.color(TextColor.color(star.light));
-        return Component.empty().append(image(icon)).append(shift(2)).append(time);
+    private static Component cooldown(int icon, int state) {
+        int label = state == ACTIVE ? TIMER_LIMIT + 2 : state < 0 ? TIMER_LIMIT + 1 : state;
+        return Component.empty().append(image(icon)).append(shift(1)).append(image(TIMER + label).color(color(state)));
+    }
+
+    /** Green when ready, yellow while in use, red while recharging. */
+    static NamedTextColor color(int state) {
+        return state == 0 ? NamedTextColor.GREEN : state == ACTIVE ? NamedTextColor.YELLOW
+                : state < 0 ? NamedTextColor.GRAY : NamedTextColor.RED;
     }
 }

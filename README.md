@@ -30,14 +30,14 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 
 ### Void
 
-- **Passive:** every third hit (attack cooldown recovered, no damage taken in between) withers the target for 2 seconds and closes darkness over their screen. It fills your bar by 10% for a player, 2% for a mob.
-- **Primary, Shadow Swarm:** three wisps haunt the player within 10 blocks nearest your crosshair for 15 seconds, with glowing and a darkened screen. They drift behind their target. Whoever destroys one takes 1.5 hearts, and you gain 10%.
+- **Passive:** every third hit (attack cooldown recovered, no damage taken in between) withers the target for 2 seconds and darkens the edges of their screen. It fills your bar by 10% for a player, 2% for a mob.
+- **Primary, Shadow Swarm:** three wisps haunt the player within 10 blocks nearest your crosshair for 15 seconds. The target glows, and their whole view throbs in time with a heartbeat. They drift behind their target. Whoever destroys one takes 1.5 hearts, and you gain 10%.
 - **Secondary, Gravitational Burst:** depends on your bar.
 
 | Bar | Effect | Uses | Cooldown (shining / lighted / dying) |
 | --- | --- | --- | --- |
 | 30-64% | A 3x3 force field and shadow afterimages for 4 seconds | 30% | 70s / 90s / 120s |
-| 65-99% | A 6 block sphere: everything in it takes 2.5 hearts and is frozen as a black figure for 5 seconds | 65% | 110s / 140s / 170s |
+| 65-99% | A 6 block sphere: everything in it takes 2.5 hearts and is frozen as a black figure for 5 seconds, with dark screen edges | 65% | 110s / 140s / 170s |
 | 100% | A black hole above you for 6 seconds that drags in players within 8 blocks | 100% | 150s / 190s / 230s |
 
 - **Tertiary, Domain** (`/astral ability tertiary`, full bar): a sealed black sphere with an End sky for a floor for 20 seconds. Nothing gets in or out, and you have Speed III. Cooldown 5m / 6m 30s / 10m. The blocks it replaces are saved in `domains.yml` until they are put back.
@@ -47,6 +47,8 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 `/astral recipe` shows both recipes. Right-click a **Star Reroll** to change stars. To summon stardust, put a beacon on a 3x3 of gold, iron, diamond, redstone, lapis, coal, copper, emerald and netherite blocks and drop 3 player heads on it. During the next 10 minutes, one player dropping a **Stardust Summoner** and a **Star Reroll** on the beacon summons 1 stardust only they can pick up.
 
 ### Cooldowns
+
+Each ability's icon sits above the bar with a green `Ready`, a yellow `Active` while it is going, or the seconds left in red.
 
 Abilities recharge faster with more stardust:
 
@@ -127,6 +129,8 @@ The plugin is saved as `target/AstralSMP.jar`. Copy it into your server's `plugi
 ### 3. Build the resource pack
 
 The Minecraft 26.3 pack draws the bars, cooldowns and white flash. The bars sit above the held item name and leave Minecraft's text shaders unchanged. To play without it, set `use-resource-pack: false` in the config for a plain text bar.
+
+The heartbeat's zoom needs **FOV Effects** (Options > Accessibility) above 0%, which it is by default.
 
 Building it needs [Rust](https://rust-lang.org/tools/install/) 1.85 or newer.
 

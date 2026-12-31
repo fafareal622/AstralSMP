@@ -17,6 +17,9 @@ public interface Star {
 
     default int cooldownSeconds(Player p, Ability ability, int normal) { return normal; }
 
+    /** Whether something the player did with this ability is still going. */
+    default boolean active(UUID id, Ability ability, int now) { return false; }
+
     /** The player landed a hit. This runs before the damage is applied. */
     void hit(Player p, LivingEntity victim, int now);
 

@@ -55,10 +55,10 @@ impl Pack {
     }
 
     /// Adds images as one sheet, numbered from `first`.
-    fn add_sheet(&mut self, name: &str, images: &[RgbaImage], columns: u32, first: u32, ascent: i32) -> Result<()> {
+    /// `detail` is how many pixels of the image fit in one pixel of Minecraft's interface.
+    fn add_sheet(&mut self, name: &str, images: &[RgbaImage], columns: u32, first: u32, ascent: i32, detail: u32)
+        -> Result<()> {
         let (width, height) = images[0].dimensions();
-        // Transparent bottom padding lets the HUD clear the vanilla item name.
-        let height = height.max(ascent.max(0) as u32);
         let rows = (images.len() as u32).div_ceil(columns);
         let mut sheet = RgbaImage::new(width * columns, height * rows);
         let mut chars = vec![String::new(); rows as usize];
@@ -72,7 +72,7 @@ impl Pack {
                 None => chars[row as usize].push('\0'), // unused cell
             }
         }
-        self.add_glyphs(name, &sheet, height, ascent, &chars)
+        self.add_glyphs(name, &sheet, height / detail, ascent, &chars)
     }
 
     fn write_zip(mut self, path: &PathBuf) -> Result<()> {
@@ -141,8 +141,8 @@ fn build() -> Result<Pack> {
         let chars = [symbol(ICONS + i as u32)?.to_string()];
         pack.add_glyphs(name, image, symbols::HEIGHT, symbol_ascent, &chars)?;
     }
-    let timers: Vec<_> = (0..=symbols::DISABLED).map(symbols::timer).collect();
-    pack.add_sheet("timers", &timers, 16, 0xEA00, symbol_ascent)?;
+    let timers: Vec<_> = (0..=symbols::ACTIVE).map(symbols::timer).collect();
+    pack.add_sheet("timers", &timers, 16, 0xEA00, symbol_ascent, symbols::DETAIL)?;
 
     // Earlier servers emit READY as U+E904 and send the time as individual characters.
     pack.add_glyphs("ready", &symbols::legacy_ready(), symbols::HEIGHT, symbol_ascent, &["\u{E904}".into()])?;
@@ -170,16 +170,17 @@ fn cooldown_font_supports_both_plugin_formats() {
             let chars = chars.as_str().unwrap();
             let w = sheet.width() / chars.chars().count() as u32;
             for (column, ch) in chars.chars().enumerate() {
-                if !(matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{EA00}'..='\u{EC58}')) {
+                if !(matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{EA00}'..='\u{EC5A}')) {
                     continue;
                 }
                 assert_eq!(provider["ascent"], 28);
-                assert_eq!(provider["height"], h);
+                let detail = h / provider["height"].as_u64().unwrap() as u32;
+                assert_eq!(h, symbols::HEIGHT * detail);
                 // Minecraft trims transparent columns, then adds a one-pixel gap.
                 let right = (0..w).rev().find(|x| (0..h).any(|y| {
                     sheet.get_pixel(column as u32 * w + x, row as u32 * h + y)[3] != 0
                 })).unwrap();
-                assert!(advances.insert(ch, right + 2).is_none());
+                assert!(advances.insert(ch, (right + 1).div_ceil(detail) + 1).is_none());
             }
         }
     }
@@ -188,7 +189,7 @@ fn cooldown_font_supports_both_plugin_formats() {
     assert_eq!(advances[&'-'], 6);
     assert_eq!(advances[&'\u{E904}'], 25);
     for ch in '\u{E900}'..='\u{E903}' { assert_eq!(advances[&ch], 9); }
-    for ch in '\u{EA00}'..='\u{EC58}' { assert_eq!(advances[&ch], 29); }
+    for ch in '\u{EA00}'..='\u{EC5A}' { assert_eq!(advances[&ch], 32); }
 }
 
 fn main() -> Result<()> {
