@@ -7,17 +7,14 @@
 //!     --out <folder>     where to write (default: target)
 
 mod canvas;
-mod ocean;
-mod preview;
 mod symbols;
-mod velocity;
 
 use image::{ImageFormat, RgbaImage, imageops};
 use serde_json::{Map, Value, json};
 use std::error::Error;
 use std::fs::{self, File};
 use std::io::{Cursor, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -28,10 +25,6 @@ const PACK_FORMAT: u32 = 97;
 const RAISE: i32 = 16;
 
 // First character of each set of images. These must match the plugin.
-const OCEAN: u32 = 0xE000;
-const VELOCITY_BAR: u32 = 0xE200;
-const VELOCITY_METER: u32 = 0xE240;
-const VELOCITY_GAUGE: u32 = 0xE2B0;
 const ICONS: u32 = 0xE900;
 const FLASHBANG: u32 = 0xE910;
 const SPACES: u32 = 0xF820; // 8 positive powers of two, then 8 negative ones from 0xF830
@@ -114,19 +107,35 @@ fn spaces() -> Result<Value> {
     Ok(json!({ "type": "space", "advances": advances }))
 }
 
+/// Adds every file under `folder/assets` to the pack, and the fonts listed in `folder/providers.json`.
+fn add_generated(pack: &mut Pack, folder: &Path) -> Result<()> {
+    let providers: Vec<Value> = serde_json::from_slice(&fs::read(folder.join("providers.json"))?)?;
+    pack.providers.extend(providers);
+    let mut folders = vec![folder.join("assets")];
+    while let Some(next) = folders.pop() {
+        let mut entries = fs::read_dir(next)?.map(|e| e.map(|e| e.path())).collect::<std::io::Result<Vec<_>>>()?;
+        entries.sort();
+        for path in entries {
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let parts: Vec<_> = path.strip_prefix(folder)?.iter().map(|p| p.to_string_lossy()).collect();
+            pack.files.push((parts.join("/"), fs::read(&path)?));
+        }
+    }
+    Ok(())
+}
+
 fn build() -> Result<Pack> {
     let mut pack = Pack::default();
     pack.providers.push(spaces()?);
 
+    // The bars, screen overlays and item textures are drawn by art.py
+    add_generated(&mut pack, &Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/generated"))?;
+
     // An ascent of 10 puts the bar where the action bar text is
     let bar_ascent = 10 + RAISE;
-    pack.add_sheet("ocean", &ocean::glyphs(), 4, OCEAN, bar_ascent)?;
-    pack.add_sheet("velocity", &velocity::bars(), 4, VELOCITY_BAR, bar_ascent)?;
-    // The half circle stands on top of the bar and the gauge hangs below it
-    let meter_ascent = velocity::METER_BASE + bar_ascent - 9;
-    pack.add_sheet("velocity_meter", &velocity::meters(), 7, VELOCITY_METER, meter_ascent)?;
-    pack.add_sheet("velocity_gauge", &velocity::gauges(), 7, VELOCITY_GAUGE, bar_ascent - 23)?;
-
     let symbol_ascent = bar_ascent + 2;
     for (i, (name, image)) in symbols::icons().iter().enumerate() {
         let chars = [symbol(ICONS + i as u32)?.to_string()];
@@ -195,7 +204,6 @@ fn main() -> Result<()> {
     fs::create_dir_all(&out)?;
     let zip = out.join("AstralPack.zip");
     build()?.write_zip(&zip)?;
-    preview::write(&out)?;
     println!("Built {}", zip.display());
     Ok(())
 }

@@ -6,6 +6,8 @@ import java.util.UUID;
 public class Combo {
     // These must match ocean.rs in pack-builder
     public static final int STAGES = 5, FRAMES = 10, LEVELS = 30, PHASES = 8;
+    /** The combo is counted in half stages, so that a hit can be worth one and a half. */
+    public static final int FULL = STAGES * 2, HALF_FRAMES = FRAMES / 2;
 
     private UUID target;
     private int stage, risenFrom, riseStart = -FRAMES - 1, flashUntil, flowEnd, flowTicks;
@@ -15,11 +17,11 @@ public class Combo {
     public boolean hit(UUID victim, int amount, int now, int flowTicks) {
         if (flow) return false;
         int before = stage;
-        stage = Math.min(STAGES, (victim.equals(target) ? before : 0) + amount);
+        stage = Math.min(FULL, (victim.equals(target) ? before : 0) + amount);
         target = victim;
         risenFrom = Math.min(before, stage);
         riseStart = stage > before ? now : now - FRAMES;
-        if (stage < STAGES) return false;
+        if (stage < FULL) return false;
         flow = true;
         this.flowTicks = flowTicks;
         flowEnd = now + FRAMES + flowTicks; // the bar finishes filling first
@@ -56,16 +58,15 @@ public class Combo {
         return now - riseStart <= FRAMES || (flow && now % 2 == 0) || now == flashUntil;
     }
 
-    /** Which image of the bar to show. */
+    /** Which image of the bar to show: resting, flashing, rising, then the flow frames. */
     public int glyph(int now) {
         if (now - riseStart < FRAMES) {
-            // A hit worth two stages plays both animations in the time of one
-            return 12 + risenFrom * FRAMES + (now - riseStart) * (stage - risenFrom);
+            return 2 * (FULL + 1) + risenFrom * HALF_FRAMES + (now - riseStart) * (stage - risenFrom) / 2;
         }
         boolean flash = now < flashUntil;
-        if (!flow) return flash ? STAGES + 1 + stage : stage;
+        if (!flow) return flash ? FULL + 1 + stage : stage;
         int level = Math.clamp((int) Math.ceil((flowEnd - now) * (double) LEVELS / flowTicks), 1, LEVELS);
-        int first = 12 + STAGES * FRAMES;
+        int first = 2 * (FULL + 1) + FULL * HALF_FRAMES;
         return flash ? first + LEVELS * PHASES + level - 1 : first + (level - 1) * PHASES + now / 2 % PHASES;
     }
 }

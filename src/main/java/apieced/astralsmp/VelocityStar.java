@@ -8,6 +8,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.potion.PotionEffectType;
@@ -15,6 +16,7 @@ import org.bukkit.util.BoundingBox;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 import java.time.Duration;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.*;
 
 /**
@@ -24,7 +26,7 @@ import java.util.*;
 public class VelocityStar implements Star {
     // These must match velocity.rs in pack-builder
     private static final int LEVELS = 48;
-    private static final int METER_WIDTH = 73, METER_LEFT = 55, GAUGE_WIDTH = 87, GAUGE_LEFT = 48;
+    private static final int GAUGE_WIDTH = 87, GAUGE_LEFT = 48;
 
     private static final int FLASH_TICKS = 5, HITS_TO_FLASHBANG = 3, HIT_REFUND_SECONDS = 3;
     private static final int DASH_TICKS = 4;
@@ -38,10 +40,24 @@ public class VelocityStar implements Star {
     private final NamespacedKey speedKey;
     private final Map<UUID, Rider> riders = new HashMap<>();
 
+    private final Map<UUID, Integer> hidden = new HashMap<>();
+    private final List<Ghost> ghosts = new ArrayList<>();
+    private final Random random = new Random();
+
+    private static class Ghost {
+        final Mannequin body;
+        final Vector dart;
+        int age;
+
+        Ghost(Mannequin body, Vector dart) {
+            this.body = body;
+            this.dart = dart;
+        }
+    }
+
     /** One player's fight. */
     private static class Rider {
         final SpeedMeter meter = new SpeedMeter();
-        double speedGiven = -1;
         int flashUntil;
         UUID focus; // who they've been hitting without being hurt
         int focusHits;
@@ -85,7 +101,11 @@ public class VelocityStar implements Star {
     public void hit(Player p, LivingEntity victim, int now) {
         Rider rider = rider(p.getUniqueId());
         boolean wasFlowing = rider.meter.inFlow();
-        if (Sweep.onTime(now, p.getPing())) {
+        boolean charged = combat.charged(p, now);
+        if (!charged && Sweep.onTime(now, p.getPing())) {
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, 0.7f); // too early
+        }
+        if (charged && Sweep.onTime(now, p.getPing())) {
             rider.flashUntil = now + FLASH_TICKS;
             p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, (float) (1 + rider.meter.value()));
             if (rider.meter.boost()) {
@@ -154,6 +174,11 @@ public class VelocityStar implements Star {
     // Every tick
 
     @Override
+    public void tick(int now) {
+        tickDodges(now);
+    }
+
+    @Override
     public void tickPlayer(Player p, int now) {
         Rider rider = rider(p.getUniqueId());
         SpeedMeter meter = rider.meter;
@@ -164,29 +189,15 @@ public class VelocityStar implements Star {
         int tier = meter.tier();
         if (tier < 2) rider.focusHits = 0;
         if (now % 10 == 0) {
-            Combat.effect(p, PotionEffectType.SPEED, 40, 0);
+            // Speed I, then II from a third of the meter, and III during flow
+            Combat.effect(p, PotionEffectType.SPEED, 40, meter.inFlow() ? 2 : tier >= 1 ? 1 : 0);
             Combat.effect(p, PotionEffectType.HASTE, 40, tier >= 1 ? 1 : 0);
             if (tier >= 1) Combat.effect(p, PotionEffectType.WEAVING, 40, 0);
         }
-        if (now % 4 == 0) giveSpeed(p, rider);
         if (tier >= 1) trail(p, rider, tier);
         else rider.trail = null;
         if (rider.dash != null) dash(p, rider);
         if (now < rider.instinctUntil) instinctRing(p, now);
-    }
-
-    /** Fills the gap between Speed I and Speed III smoothly, which potion levels can't do. */
-    private void giveSpeed(Player p, Rider rider) {
-        double bonus = rider.meter.speedBonus();
-        if (Math.abs(bonus - rider.speedGiven) < 0.002 && (bonus > 0 || rider.speedGiven == 0)) return;
-        AttributeInstance speed = p.getAttribute(Attribute.MOVEMENT_SPEED);
-        if (speed == null) return;
-        speed.removeModifier(speedKey);
-        if (bonus > 0) {
-            speed.addTransientModifier(new AttributeModifier(speedKey, bonus,
-                    AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
-        }
-        rider.speedGiven = bonus;
     }
 
     /** A white and yellow streak behind the player, with sparks from two thirds up. */
@@ -349,13 +360,91 @@ public class VelocityStar implements Star {
         }
         world.spawnParticle(Particle.ELECTRIC_SPARK, p.getLocation().add(0, 1, 0), 18, 0.4, 0.6, 0.4, 0.5);
         world.playSound(p.getLocation(), Sound.ENTITY_BREEZE_DEFLECT, 0.9f, 1.5f);
+        vanish(p, side, now);
         return true;
     }
 
     // State and the bar
 
+    private void vanish(Player p, Vector side, int now) {
+        if (this.hidden.put(p.getUniqueId(), now + 8) == null) {
+            for (Player viewer : this.plugin.getServer().getOnlinePlayers()) {
+                if (!viewer.equals(p)) {
+                    viewer.hidePlayer(this.plugin, p);
+                }
+            }
+        }
+
+        Combat.effect(p, PotionEffectType.INVISIBILITY, 8, 0);
+        Vector dart = side.clone().multiply(this.random.nextBoolean() ? 0.7 : -0.7);
+        Mannequin ghost = p.getWorld().spawn(p.getLocation(), Mannequin.class, m -> {
+            m.setProfile(ResolvableProfile.resolvableProfile(p.getPlayerProfile()));
+            m.setDescription(null);
+            m.setImmovable(true);
+            m.setInvulnerable(true);
+            m.setPersistent(false);
+            m.setGravity(false);
+            m.setSilent(true);
+            m.setCollidable(false);
+            m.addScoreboardTag(Combat.GHOST);
+        });
+        p.hideEntity(this.plugin, ghost);
+        this.ghosts.add(new VelocityStar.Ghost(ghost, dart));
+    }
+
+    private void reappear(Player p) {
+        for (Player viewer : this.plugin.getServer().getOnlinePlayers()) {
+            viewer.showPlayer(this.plugin, p);
+        }
+
+        Location body = p.getLocation().add(0.0, 1.0, 0.0);
+        p.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, body, 25, 0.3, 0.7, 0.3, 0.2);
+        p.getWorld().spawnParticle(Particle.DUST, body, 25, 0.3, 0.7, 0.3, new Particle.DustOptions(YELLOW, 1.2F));
+        p.getWorld().playSound(body, Sound.ENTITY_BREEZE_SLIDE, 0.8F, 1.8F);
+    }
+
+    private void tickDodges(int now) {
+        this.hidden.entrySet().removeIf(entry -> {
+            Player p = this.plugin.getServer().getPlayer(entry.getKey());
+            if (p != null && now < entry.getValue()) {
+                return false;
+            } else {
+                if (p != null) {
+                    this.reappear(p);
+                }
+
+                return true;
+            }
+        });
+        this.ghosts.removeIf(ghost -> {
+            Mannequin body = ghost.body;
+            if (body.isValid() && ++ghost.age < 6) {
+                body.teleport(body.getLocation().add(ghost.dart));
+                body.getWorld().spawnParticle(Particle.DUST, body.getLocation().add(0.0, 1.0, 0.0), 8, 0.2, 0.6, 0.2, new Particle.DustOptions(WHITE, 1.0F));
+                return false;
+            } else {
+                body.remove();
+                return true;
+            }
+        });
+    }
+
+    @Override
+    public void shutdown() {
+        this.hidden.keySet().forEach(id -> {
+            Player p = this.plugin.getServer().getPlayer(id);
+            if (p != null) {
+                this.reappear(p);
+            }
+        });
+        this.hidden.clear();
+        this.ghosts.forEach(ghost -> ghost.body.remove());
+        this.ghosts.clear();
+    }
+
     @Override
     public void reset(Player p) {
+        if (hidden.remove(p.getUniqueId()) != null) reappear(p);
         Rider rider = riders.remove(p.getUniqueId());
         AttributeInstance speed = p.getAttribute(Attribute.MOVEMENT_SPEED);
         if (speed != null) speed.removeModifier(speedKey);
@@ -384,10 +473,8 @@ public class VelocityStar implements Star {
         int level = (int) Math.round(rider.meter.value() * LEVELS);
         return Component.empty()
                 .append(Glyphs.image(Glyphs.VELOCITY_BAR + look * Sweep.STEPS + (dead ? 0 : Sweep.step(now))))
-                .append(Glyphs.shift(METER_LEFT - Glyphs.BAR_WIDTH))
-                .append(Glyphs.image(Glyphs.VELOCITY_METER + (flow ? LEVELS + 1 : 0) + level))
-                .append(Glyphs.shift(GAUGE_LEFT - METER_LEFT - METER_WIDTH))
-                .append(Glyphs.image(Glyphs.VELOCITY_GAUGE + level))
+                .append(Glyphs.shift(GAUGE_LEFT - Glyphs.BAR_WIDTH))
+                .append(Glyphs.image(Glyphs.VELOCITY_GAUGE + (flow ? LEVELS + 1 : 0) + level))
                 .append(Glyphs.shift(Glyphs.BAR_WIDTH - GAUGE_LEFT - GAUGE_WIDTH));
     }
 

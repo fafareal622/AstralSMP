@@ -1,5 +1,6 @@
 package apieced.astralsmp;
 
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.Sound;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Item;
@@ -28,6 +29,11 @@ public class StarListener implements Listener {
 
     public StarListener(AstralPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPreAttack(PrePlayerAttackEntityEvent event) {
+        plugin.stars().attacking(event.getPlayer(), event.getPlayer().getAttackCooldown());
     }
 
     @EventHandler
@@ -63,7 +69,8 @@ public class StarListener implements Listener {
     public void onHit(EntityDamageByEntityEvent event) {
         if (!isRealHit(event.getCause())) return;
         if (!(event.getDamageSource().getCausingEntity() instanceof Player p)) return;
-        if (!(event.getEntity() instanceof LivingEntity victim) || victim instanceof ArmorStand || victim == p) return;
+        if (!(event.getEntity() instanceof LivingEntity victim) || victim instanceof ArmorStand || victim == p
+                || victim.getScoreboardTags().contains(Combat.GHOST)) return;
         // Fully blocked by a shield
         if (victim instanceof Player v && v.isBlocking() && event.getFinalDamage() == 0) return;
         plugin.stars().hit(p, victim);
@@ -153,7 +160,7 @@ public class StarListener implements Listener {
     }
 
     private boolean isOurs(ItemStack item) {
-        return plugin.stardust().is(item) || plugin.starItem().is(item);
+        return plugin.stardust().is(item) || plugin.starItem().is(item) || plugin.relics().read(item) != null;
     }
 
     @EventHandler

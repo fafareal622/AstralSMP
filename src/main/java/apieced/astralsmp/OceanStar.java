@@ -21,7 +21,7 @@ import java.util.function.Predicate;
 
 /** Ocean star: combos into a flow state that drowns, Water Vortex and Hot Bath. */
 public class OceanStar implements Star {
-    private static final int MOB_STAGES = 1, PLAYER_STAGES = 2;
+    private static final int MOB_STAGES = 2, PLAYER_STAGES = 3; // half stages
     private static final int DROWN_TICKS = 60, VORTEX_TICKS = 60;
     private static final double VORTEX_RADIUS = 2.5, VORTEX_HEIGHT = 7, BATH_RADIUS = 3.5;
     private static final Color DEEP = Color.fromRGB(0x12477F), SEA = Color.fromRGB(0x2E8FE0),
@@ -87,7 +87,7 @@ public class OceanStar implements Star {
         // The hit that starts flow doesn't drown too
         if (combo.inFlow()) {
             drowning.computeIfAbsent(victim.getUniqueId(), k -> new Drown()).left = DROWN_TICKS;
-        } else if (combo.hit(victim.getUniqueId(), victim instanceof Player ? PLAYER_STAGES : MOB_STAGES,
+        } else if (combat.charged(p, now) && combo.hit(victim.getUniqueId(), victim instanceof Player ? PLAYER_STAGES : MOB_STAGES,
                 now, plugin.settings().oceanFlowTicks())) {
             p.sendMessage(Text.star(StarType.OCEAN, "≈", "You are in flow state"));
             p.playSound(p.getLocation(), Sound.ITEM_TRIDENT_RIPTIDE_1, 1f, 1.2f);
@@ -144,7 +144,7 @@ public class OceanStar implements Star {
     public String plainBar(UUID id, int now) {
         Combo combo = combo(id);
         return combo.inFlow() ? "≈ " + Text.smallCaps("flow") + " ≈"
-                : "▬".repeat(combo.stage()) + "▭".repeat(Combo.STAGES - combo.stage());
+                : "▬".repeat(combo.stage() / 2) + "▭".repeat(Combo.STAGES - combo.stage() / 2);
     }
 
     @Override
@@ -167,7 +167,7 @@ public class OceanStar implements Star {
     private void flow(Player p, int now) {
         if (now % 10 == 0) {
             Combat.effect(p, PotionEffectType.DOLPHINS_GRACE, 40, 0);
-            Combat.effect(p, PotionEffectType.SPEED, 40, 1);
+            Combat.effect(p, PotionEffectType.SPEED, 40, 0);
             Combat.effect(p, PotionEffectType.WEAVING, 40, 0);
             Combat.effect(p, PotionEffectType.CONDUIT_POWER, 40, 0);
         }
@@ -348,6 +348,16 @@ public class OceanStar implements Star {
         Player owner = Bukkit.getPlayer(b.owner);
         if (owner == null || b.age >= plugin.settings().bathTicks()) return true;
         if (b.age % 2 == 0) drawBath(b);
+        // Fire immunity for the owner and trusted players while they stand in the water
+        if (b.age % 4 == 0) {
+            Set<UUID> friends = plugin.data().trusted(b.owner);
+            for (Player p : b.center.getWorld().getPlayers()) {
+                boolean friend = p.getUniqueId().equals(b.owner) || friends.contains(p.getUniqueId());
+                if (!friend || !inBath(b, p.getLocation()) || !Combat.targetable(p)) continue;
+                Combat.effect(p, PotionEffectType.FIRE_RESISTANCE, 20, 0);
+                p.setFireTicks(0);
+            }
+        }
         if (b.age % 20 == 0) {
             Set<UUID> trusted = plugin.data().trusted(b.owner);
             for (Player p : List.copyOf(b.center.getWorld().getPlayers())) {

@@ -35,7 +35,7 @@ public class StarAnimation {
         List<ItemDisplay> list = new ArrayList<>();
         for (StarType type : StarType.values()) {
             list.add(p.getWorld().spawn(p.getLocation().add(0, 1, 0), ItemDisplay.class, d -> {
-                d.setItemStack(new ItemStack(Material.NETHER_STAR));
+                d.setItemStack(plugin.starItem().create(type));
                 d.setBillboard(Display.Billboard.CENTER);
                 d.setGlowing(true);
                 d.setGlowColorOverride(type.color);

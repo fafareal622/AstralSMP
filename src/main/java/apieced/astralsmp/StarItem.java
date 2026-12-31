@@ -11,8 +11,10 @@ import java.util.List;
 /** The physical star, seen when it is in the star slot or unequipped. */
 public class StarItem {
     private final NamespacedKey key;
+    private final Plugin plugin;
 
     public StarItem(Plugin plugin) {
+        this.plugin = plugin;
         key = new NamespacedKey(plugin, "star");
     }
 
@@ -23,8 +25,10 @@ public class StarItem {
         meta.lore(List.of(
                 Text.grey("Primary: " + type.abilityName(Ability.PRIMARY)),
                 Text.grey("Secondary: " + type.abilityName(Ability.SECONDARY)),
+                Text.grey(type.has(Ability.TERTIARY) ? "Tertiary: " + type.abilityName(Ability.TERTIARY) : " "),
                 Text.grey("Equip it in your star slot")));
         meta.setMaxStackSize(1);
+        Models.apply(plugin, meta, type.name().toLowerCase(java.util.Locale.ROOT) + "_star");
         meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, type.name());
         item.setItemMeta(meta);
         return item;

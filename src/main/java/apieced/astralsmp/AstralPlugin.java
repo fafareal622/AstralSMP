@@ -11,6 +11,10 @@ public class AstralPlugin extends JavaPlugin {
     private Combat combat;
     private Stars stars;
     private StarMenu menu;
+    private Halo halo;
+    private Relics relics;
+    private Ritual ritual;
+    private RecipeMenu recipes;
 
     @Override
     public void onEnable() {
@@ -23,6 +27,18 @@ public class AstralPlugin extends JavaPlugin {
         combat = new Combat();
         stars = new Stars(this);
         menu = new StarMenu(this);
+        halo = new Halo(this);
+        relics = new Relics(this);
+        ritual = new Ritual(this);
+        recipes = new RecipeMenu(this);
+        getServer().getPluginManager().registerEvents(recipes, this);
+        relics.registerRecipes();
+        getServer().getPluginManager().registerEvents(relics, this);
+        getServer().getPluginManager().registerEvents(ritual, this);
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            halo.tick();
+            ritual.tick();
+        }, 1, 1);
         getServer().getPluginManager().registerEvents(menu, this);
         getServer().getPluginManager().registerEvents(new StarListener(this), this);
         AstralCommand command = new AstralCommand(this);
@@ -34,6 +50,8 @@ public class AstralPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (halo != null) halo.shutdown();
+        if (ritual != null) ritual.shutdown();
         if (animation != null) animation.cancelAll();
         if (stars != null) stars.shutdown();
         if (data != null) data.saveNow();
@@ -46,5 +64,7 @@ public class AstralPlugin extends JavaPlugin {
     public StarAnimation animation() { return animation; }
     public Combat combat() { return combat; }
     public Stars stars() { return stars; }
+    public RecipeMenu recipes() { return recipes; }
+    public Relics relics() { return relics; }
     public StarMenu menu() { return menu; }
 }

@@ -5,13 +5,15 @@ public final class Sweep {
     // These must match velocity.rs in pack-builder
     public static final int STEPS = 16;
     private static final int TRACK_LEFT = 10, TRACK_WIDTH = 162, SEGMENT = 32, LINE_LEFT = 90, LINE_RIGHT = 92;
-    private static final int THERE_AND_BACK = (STEPS - 1) * 2; // 1.5 seconds
+    /** Ticks for the segment to cross once. Lower is faster. */
+    private static final int CROSS_TICKS = 12;
 
     private Sweep() {}
 
     public static int step(int tick) {
-        int phase = Math.floorMod(tick, THERE_AND_BACK);
-        return phase < STEPS ? phase : THERE_AND_BACK - phase;
+        int phase = Math.floorMod(tick, CROSS_TICKS * 2);
+        int along = phase <= CROSS_TICKS ? phase : CROSS_TICKS * 2 - phase;
+        return (int) Math.round(along * (STEPS - 1) / (double) CROSS_TICKS);
     }
 
     /** Whether the segment is over the line in the middle. */

@@ -10,8 +10,8 @@ import org.bukkit.entity.Player;
 import java.util.*;
 
 public class AstralCommand implements TabExecutor {
-    private static final List<String> PLAYER_COMMANDS = List.of("star", "info", "trust", "withdraw", "ability");
-    private static final List<String> ADMIN_COMMANDS = List.of("start", "set", "give");
+    private static final List<String> PLAYER_COMMANDS = List.of("star", "info", "trust", "withdraw", "ability", "recipe");
+    private static final List<String> ADMIN_COMMANDS = List.of("start", "set", "give", "rcd");
     private final AstralPlugin plugin;
 
     public AstralCommand(AstralPlugin plugin) {
@@ -23,11 +23,12 @@ public class AstralCommand implements TabExecutor {
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         Component reply;
         if (ADMIN_COMMANDS.contains(sub)) {
+            if (sub.equals("rcd") && args.length < 2 && sender instanceof Player self) args = new String[]{sub, self.getName()};
             reply = sender.hasPermission("astral.admin") ? admin(sub, args) : Text.error("You don't have permission");
         } else if (PLAYER_COMMANDS.contains(sub)) {
             reply = sender instanceof Player p ? player(p, sub, args) : Text.error("Only players can do that");
         } else {
-            reply = usage("<star|info|trust|withdraw|ability|start|set|give>");
+            reply = usage("<star|info|trust|withdraw|ability|recipe|start|set|give|rcd>");
         }
         if (reply != null) sender.sendMessage(reply);
         return true;
@@ -37,6 +38,7 @@ public class AstralCommand implements TabExecutor {
         return switch (sub) {
             case "start" -> start();
             case "set" -> set(args);
+            case "rcd" -> resetCooldowns(args);
             default -> give(args);
         };
     }
@@ -45,9 +47,10 @@ public class AstralCommand implements TabExecutor {
     private Component player(Player p, String sub, String[] args) {
         switch (sub) {
             case "star" -> plugin.menu().open(p);
+            case "recipe" -> plugin.recipes().open(p);
             case "ability" -> {
                 Ability ability = args.length > 1 ? Ability.parse(args[1]) : null;
-                if (ability == null) return usage("ability <primary|secondary>");
+                if (ability == null) return usage("ability <primary|secondary|tertiary>");
                 plugin.stars().use(p, ability);
             }
             case "info" -> {
@@ -61,6 +64,14 @@ public class AstralCommand implements TabExecutor {
             }
         }
         return null;
+    }
+
+    private Component resetCooldowns(String[] args) {
+        if (args.length != 2) return usage("rcd <player>");
+        Player p = Bukkit.getPlayerExact(args[1]);
+        if (p == null) return Text.error("That player isn't online");
+        plugin.stars().clearCooldowns(p);
+        return Text.info("Reset `" + p.getName() + "`'s ability cooldowns");
     }
 
     private Component start() {
@@ -92,8 +103,15 @@ public class AstralCommand implements TabExecutor {
     }
 
     private Component give(String[] args) {
-        if (args.length < 2) return usage("give <player> [amount]");
+        if (args.length < 2) return usage("give <player> [amount|reroll|summoner]");
         Player p = Bukkit.getPlayerExact(args[1]);
+        for (Relics.Relic relic : Relics.Relic.values()) {
+            if (p != null && args.length > 2 && args[2].equalsIgnoreCase(relic.name())) {
+                p.getInventory().addItem(plugin.relics().create(relic)).values()
+                        .forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
+                return Text.info("Gave `" + p.getName() + "` a " + relic.display);
+            }
+        }
         int amount = args.length > 2 ? number(args[2]) : 1;
         if (p == null) return Text.error("That player isn't online");
         if (amount < 1 || amount > 64) return Text.error("The amount has to be 1 to 64");
@@ -180,6 +198,8 @@ public class AstralCommand implements TabExecutor {
             };
         }
         if (args.length == 3 && sub.equals("trust")) return onlineNames();
+        if (args.length == 2 && sub.equals("rcd") && admin) return onlineNames();
+        if (args.length == 3 && sub.equals("give") && admin) return List.of("1", "reroll", "summoner");
         if (args.length == 3 && sub.equals("set") && admin) return names(StarType.values());
         return List.of();
     }

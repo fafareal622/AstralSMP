@@ -1,6 +1,6 @@
 # AstralSMP
 
-A Paper plugin for an SMP where every player is given a star. Stars are powered by stardust, which you lose when you die. Each star has its own bar, a flow state to fight your way into, and two abilities.
+A Paper plugin for an SMP where every player is given a star. Stars are powered by stardust, which you lose when you die. Each star has its own bar, a flow state to fight your way into, and its own abilities.
 
 ## Stars
 
@@ -9,15 +9,15 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 ### Ocean
 
 - **Passives:** water breathing and faster underwater mining.
-- **Bar:** fill 5 stages by hitting the same target. A mob is worth 1 stage and a player 2. Being hit by your target resets it.
-- **Flow state:** a full bar gives you 15 seconds of Speed II, Dolphin's Grace, Weaving and Conduit Power. Your hits drown the target for 3 seconds and cooldowns run 25% faster.
+- **Bar:** fill 5 stages by hitting the same target. Only hits made with your attack cooldown recovered count. A mob is worth 1 stage and a player 1½. Being hit by your target resets it.
+- **Flow state:** a full bar gives you 15 seconds of Speed I, Dolphin's Grace, Weaving and Conduit Power. Your hits drown the target for 3 seconds and cooldowns run 25% faster.
 - **Primary, Water Vortex:** a 7 block tall water tornado in front of you that pulls in, damages and slows anything inside for 3 seconds.
-- **Secondary, Hot Bath:** a pool around you for 10 seconds. It heals you and players you trust, and damages other players through armour.
+- **Secondary, Hot Bath:** a pool around you for 10 seconds. It heals you and players you trust and makes you all fire immune, and damages other players through armour.
 
 ### Velocity
 
 - **Passives:** Speed I and Haste I.
-- **Bar:** a segment sweeps back and forth. Hit something while it touches the line in the middle and the bar flashes and the speed meter goes up by a third. The meter waits 2 seconds, then drains. Your speed follows it smoothly, from Speed I when empty to Speed III when full.
+- **Bar:** a segment sweeps back and forth. Hit something while it touches the line in the middle and the bar flashes and the speed meter goes up by a fifth, as long as your attack cooldown had recovered. The meter waits 2 seconds, then drains. From a third you have Speed II, and in flow state Speed III.
 
 | Speed meter | What you get |
 | --- | --- |
@@ -26,7 +26,25 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 | Full | Flow state: the meter can't go up, drains much more slowly, and you keep everything above until it is empty. Every hit also strikes the target with lightning and resets Sonic Dash |
 
 - **Primary, Sonic Dash:** dash 5 blocks. Anything you pass through is hit by an explosion of sparks.
-- **Secondary, Supersonic Instinct:** a yellow ring surrounds you for 5 seconds and you dodge every hit. Falling, drowning and the void still hurt.
+- **Secondary, Supersonic Instinct:** a yellow ring surrounds you for 5 seconds, you dodge every hit and leave yellow, orange and white afterimages. Falling, drowning and the void still hurt.
+
+### Void
+
+- **Passive:** every third hit (attack cooldown recovered, no damage taken in between) withers the target for 2 seconds and closes darkness over their screen. It fills your bar by 10% for a player, 2% for a mob.
+- **Primary, Shadow Swarm:** three wisps haunt the player within 10 blocks nearest your crosshair for 15 seconds, with glowing and a darkened screen. They drift behind their target. Whoever destroys one takes 1.5 hearts, and you gain 10%.
+- **Secondary, Gravitational Burst:** depends on your bar.
+
+| Bar | Effect | Uses | Cooldown (shining / lighted / dying) |
+| --- | --- | --- | --- |
+| 30-64% | A 3x3 force field and shadow afterimages for 4 seconds | 30% | 70s / 90s / 120s |
+| 65-99% | A 6 block sphere: everything in it takes 2.5 hearts and is frozen as a black figure for 5 seconds | 65% | 110s / 140s / 170s |
+| 100% | A black hole above you for 6 seconds that drags in players within 8 blocks | 100% | 150s / 190s / 230s |
+
+- **Tertiary, Domain** (`/astral ability tertiary`, full bar): a sealed black sphere with an End sky for a floor for 20 seconds. Nothing gets in or out, and you have Speed III. Cooldown 5m / 6m 30s / 10m. The blocks it replaces are saved in `domains.yml` until they are put back.
+
+## Crafting and the ritual
+
+`/astral recipe` shows both recipes. Right-click a **Star Reroll** to change stars. To summon stardust, put a beacon on a 3x3 of gold, iron, diamond, redstone, lapis, coal, copper, emerald and netherite blocks and drop 3 player heads on it. During the next 10 minutes, one player dropping a **Stardust Summoner** and a **Star Reroll** on the beacon summons 1 stardust only they can pick up.
 
 ### Cooldowns
 
@@ -53,10 +71,12 @@ Abilities recharge faster with more stardust:
 | `/astral info` | Show your star and stardust |
 | `/astral withdraw [amount]` | Turn stored stardust into items |
 | `/astral trust <add\|remove\|list> [player]` | Choose who your Hot Bath heals |
-| `/astral ability <primary\|secondary>` | Use an ability without the keybind |
+| `/astral ability <primary\|secondary\|tertiary>` | Use an ability without the keybind |
+| `/astral recipe` | Look at the crafting recipes |
 | `/astral start` | Admin: give a star to everyone online without one. Later joiners get theirs automatically |
-| `/astral set <player> <star>` | Admin: set an online player's star to `ocean` or `velocity` |
-| `/astral give <player> [amount]` | Admin: give 1-64 stardust items |
+| `/astral set <player> <star>` | Admin: set an online player's star to `ocean`, `velocity` or `void` |
+| `/astral rcd [player]` | Admin: reset a player's ability cooldowns |
+| `/astral give <player> [amount\|reroll\|summoner]` | Admin: give stardust or a special item |
 
 Admin commands need the `astral.admin` permission, which operators have by default.
 
@@ -126,7 +146,9 @@ Then run this from the project folder. It's the same on every system:
 cargo run --release --manifest-path pack-builder/Cargo.toml
 ```
 
-This creates `target/AstralPack.zip` for players to install, plus `preview.png`, `ocean.gif` and `velocity.gif` to look at the bars without opening the game.
+This creates `target/AstralPack.zip` for players to install.
+
+The bars, screen overlays and item textures are drawn by `pack-builder/art.py` and committed under `pack-builder/assets/generated`. After changing it, run `python3 pack-builder/art.py` (needs Pillow) and commit the results.
 
 Update the plugin and pack together. Replace any older Astral pack in the client and reload resources with F3+T.
 

@@ -12,6 +12,31 @@ import org.bukkit.util.Vector;
 
 /** Damage and effects shared by the stars. */
 public class Combat {
+    public static final String GHOST = "astral_ghost";
+    private final java.util.Map<java.util.UUID, float[]> swings = new java.util.HashMap<>(); // {charge, tick}
+    private final java.util.Map<java.util.UUID, Float> sampled = new java.util.HashMap<>();
+
+    /** Called just before a swing lands, while the cooldown still shows its true value. */
+    public void swing(Player p, float charge, int now) {
+        this.swings.put(p.getUniqueId(), new float[]{charge, now});
+    }
+
+    /** Called every tick, for attacks that skip the swing event (such as a spear jab). */
+    public void sample(Player p) {
+        this.sampled.put(p.getUniqueId(), p.getAttackCooldown());
+    }
+
+    /** True if the attack cooldown had recovered when this hit landed. */
+    public boolean charged(Player p, int now) {
+        float[] swing = this.swings.get(p.getUniqueId());
+        if (swing != null && (int) swing[1] == now) {
+            return swing[0] >= 0.95F;
+        }
+
+        var rate = p.getAttribute(org.bukkit.attribute.Attribute.ATTACK_SPEED);
+        double period = 20.0 / Math.max(0.1, rate == null ? 4.0 : rate.getValue());
+        return this.sampled.getOrDefault(p.getUniqueId(), 0.0F) >= 0.95 - 1.5 / period;
+    }
     private boolean abilityDamage;
 
     /** True while an ability is dealing damage, so it isn't counted as a hit by the player. */
@@ -20,7 +45,7 @@ public class Combat {
     }
 
     public static boolean targetable(LivingEntity e) {
-        return e.isValid() && !e.isDead() && !(e instanceof ArmorStand) && !(e instanceof Player p
+        return e.isValid() && !e.isDead() && !(e instanceof ArmorStand) && !e.getScoreboardTags().contains(GHOST) && !(e instanceof Player p
                 && (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR));
     }
 

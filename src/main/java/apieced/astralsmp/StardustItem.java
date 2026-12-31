@@ -10,8 +10,10 @@ import java.util.List;
 
 public class StardustItem {
     private final NamespacedKey key;
+    private final Plugin plugin;
 
     public StardustItem(Plugin plugin) {
+        this.plugin = plugin;
         key = new NamespacedKey(plugin, "stardust");
     }
 
@@ -20,7 +22,7 @@ public class StardustItem {
         ItemMeta meta = item.getItemMeta();
         meta.displayName(Text.fade("✦ Stardust", 0xE3B5FF, 0x8F8BFF));
         meta.lore(List.of(Text.grey("Right-click to feed your star")));
-        meta.setEnchantmentGlintOverride(true);
+        Models.apply(plugin, meta, "stardust");
         meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
         item.setItemMeta(meta);
         return item;

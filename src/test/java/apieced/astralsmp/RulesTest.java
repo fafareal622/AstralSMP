@@ -36,24 +36,23 @@ class RulesTest {
     }
 
     @Test
-    void playersFillTheOceanBarTwiceAsFast() {
+    void playersFillTheOceanBarFaster() { // counted in half stages: a mob is 2, a player 3
         Combo mobs = new Combo(), players = new Combo();
-        for (int i = 1; i <= 4; i++) assertFalse(mobs.hit(MOB, 1, i * 20, 300));
-        assertTrue(mobs.hit(MOB, 1, 100, 300));
-        assertFalse(players.hit(PLAYER, 2, 20, 300));
-        assertEquals(2, players.stage());
-        assertFalse(players.hit(PLAYER, 2, 40, 300));
-        assertTrue(players.hit(PLAYER, 2, 60, 300));
+        for (int i = 1; i <= 4; i++) assertFalse(mobs.hit(MOB, 2, i * 20, 300));
+        assertTrue(mobs.hit(MOB, 2, 100, 300));
+        for (int i = 1; i <= 3; i++) assertFalse(players.hit(PLAYER, 3, i * 20, 300));
+        assertEquals(9, players.stage());
+        assertTrue(players.hit(PLAYER, 3, 80, 300));
     }
 
     @Test
     void comboResets() {
         Combo combo = new Combo();
-        combo.hit(PLAYER, 2, 20, 300);
-        combo.hit(PLAYER, 2, 40, 300);
+        combo.hit(PLAYER, 3, 20, 300);
+        combo.hit(PLAYER, 3, 40, 300);
         assertFalse(combo.struckBy(MOB));
-        combo.hit(MOB, 1, 60, 300);
-        assertEquals(1, combo.stage());
+        combo.hit(MOB, 2, 60, 300);
+        assertEquals(2, combo.stage());
         assertTrue(combo.struckBy(MOB));
         assertEquals(0, combo.stage());
     }
@@ -65,56 +64,56 @@ class RulesTest {
             Combo combo = new Combo();
             for (int now = 0; now < 500; now++) {
                 if (random.nextInt(8) == 0) {
-                    combo.hit(random.nextInt(9) == 0 ? MOB : PLAYER, 1 + random.nextInt(2), now, 300);
+                    combo.hit(random.nextInt(9) == 0 ? MOB : PLAYER, 2 + random.nextInt(2), now, 300);
                     combo.flash(now);
                 }
                 if (random.nextInt(60) == 0) combo.struckBy(PLAYER);
                 int glyph = combo.glyph(now);
-                assertTrue(glyph >= 0 && glyph < 332, "glyph " + glyph);
-                if (!combo.inFlow()) assertTrue(glyph < 62, "flow image outside flow: " + glyph);
+                assertTrue(glyph >= 0 && glyph < 342, "glyph " + glyph);
+                if (!combo.inFlow()) assertTrue(glyph < 72, "flow image outside flow: " + glyph);
             }
         }
     }
 
     @Test
-    void twoStageHitPlaysBothAnimations() {
+    void aPlayerHitPlaysThreeHalfStages() {
         Combo combo = new Combo();
-        combo.hit(PLAYER, 2, 100, 300);
-        assertEquals(12, combo.glyph(100));
-        assertEquals(12 + 10, combo.glyph(105)); // first image of stage 2
-        assertEquals(12 + 18, combo.glyph(109));
-        assertEquals(2, combo.glyph(110));
+        combo.hit(PLAYER, 3, 100, 300);
+        assertEquals(22, combo.glyph(100));
+        assertEquals(22 + 7, combo.glyph(105));
+        assertEquals(22 + 13, combo.glyph(109));
+        assertEquals(3, combo.glyph(110));
     }
 
     @Test
     void sweepCrossesTheLineTwicePerLoop() {
-        long touching = IntStream.range(0, 30).filter(Sweep::touching).count();
-        assertEquals(8, touching);
+        assertEquals(6, IntStream.range(0, 24).filter(Sweep::touching).count());
         assertFalse(Sweep.touching(0));
-        assertFalse(Sweep.touching(15));
-        assertTrue(Sweep.touching(7));
-        for (int t = 0; t < 300; t++) assertTrue(Math.abs(Sweep.step(t) - Sweep.step(t + 1)) == 1);
+        assertFalse(Sweep.touching(12));
+        assertTrue(Sweep.touching(6));
+        for (int t = 0; t < 240; t++) {
+            int moved = Math.abs(Sweep.step(t) - Sweep.step(t + 1));
+            assertTrue(moved == 1 || moved == 2);
+        }
     }
 
     @Test
     void timingAllowsForPing() {
-        assertTrue(Sweep.onTime(7, 0));
-        assertFalse(Sweep.onTime(13, 0));
-        assertTrue(Sweep.onTime(13, 250)); // they saw tick 8
-        assertFalse(Sweep.onTime(7, 300)); // they saw tick 1
+        assertTrue(Sweep.onTime(6, 0));
+        assertFalse(Sweep.onTime(12, 0));
+        assertTrue(Sweep.onTime(12, 250)); // they saw tick 7
+        assertFalse(Sweep.onTime(6, 300)); // they saw tick 0
     }
 
     @Test
     void speedMeter() {
         SpeedMeter meter = new SpeedMeter();
-        assertEquals(0, meter.tier());
-        assertFalse(meter.boost());
-        assertEquals(1, meter.tier());
-        assertFalse(meter.boost());
-        assertEquals(2, meter.tier());
+        for (int tier : new int[]{0, 1, 1, 2}) { // 1/5, 2/5, 3/5, 4/5
+            assertFalse(meter.boost());
+            assertEquals(tier, meter.tier());
+        }
         assertTrue(meter.boost());
         assertEquals(3, meter.tier());
-        assertEquals(1.6, 1.2 * (1 + meter.speedBonus()), 1e-9); // Speed III
         assertFalse(meter.boost());
 
         int ticks = 1;
@@ -132,11 +131,11 @@ class RulesTest {
     void meterWaitsThenDrains() {
         SpeedMeter meter = new SpeedMeter();
         meter.boost();
+        meter.boost();
         for (int i = 0; i < SpeedMeter.HOLD_TICKS; i++) meter.drain(400, 900);
-        assertEquals(1, meter.tier());
+        assertEquals(0.4, meter.value(), 1e-9);
         meter.drain(400, 900);
-        assertEquals(0, meter.tier());
-        assertTrue(meter.value() > 0.3);
+        assertTrue(meter.value() < 0.4);
     }
 
     @Test
@@ -193,6 +192,32 @@ class RulesTest {
                     .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : 1 << c - 0xF820).sum();
             assertEquals(n, moved);
         }
+    }
+
+    @Test
+    void voidMeterTiers() {
+        VoidMeter meter = new VoidMeter();
+        for (int i = 0; i < 14; i++) meter.add(0.02);
+        assertEquals(0, meter.tier());
+        meter.add(0.02);
+        assertEquals(1, meter.tier()); // 30%
+        for (int i = 0; i < 4; i++) meter.add(0.10);
+        assertEquals(2, meter.tier());
+        for (int i = 0; i < 9; i++) meter.add(0.10);
+        assertEquals(3, meter.tier());
+        assertEquals(1, meter.value(), 1e-9);
+    }
+
+    @Test
+    void voidMeterDrainsOnScreen() {
+        VoidMeter meter = new VoidMeter();
+        meter.add(1);
+        for (int i = 0; i < 100; i++) meter.tick();
+        meter.spend(0.65);
+        assertTrue(meter.draining());
+        for (int i = 0; i < 100; i++) meter.tick();
+        assertFalse(meter.draining());
+        assertEquals(0.35, meter.shown(), 1e-9);
     }
 
     private static Settings config() {

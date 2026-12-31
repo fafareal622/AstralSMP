@@ -28,3 +28,8 @@ lightning-damage: 5
 flashbang-damage: 4
 # Time the screen stays fully white. It then fades out. 0 turns the white screen off
 flashbang-seconds: 1.5
+
+# Stars circling above each player's head
+halo: true
+# How long a stardust summoning ritual stays open
+ritual-minutes: 10

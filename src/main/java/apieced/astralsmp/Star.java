@@ -12,6 +12,11 @@ import java.util.UUID;
 public interface Star {
     void use(Player p, Ability ability);
 
+    /** Why the ability can't be used right now, or null if it can. */
+    default String blocked(Player p, Ability ability) { return null; }
+
+    default int cooldownSeconds(Player p, Ability ability, int normal) { return normal; }
+
     /** The player landed a hit. This runs before the damage is applied. */
     void hit(Player p, LivingEntity victim, int now);
 
