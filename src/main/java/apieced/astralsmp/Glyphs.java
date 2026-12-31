@@ -57,7 +57,7 @@ public final class Glyphs {
 
     /** Lays a star's two or three cooldowns over a finished bar, spread evenly, without changing the total width. */
     public static Component cooldowns(StarType star, int... states) {
-        int edge = 6;
+        int edge = states.length > 2 ? 18 : 6; // three stand between the flames of the Fire bar
         TextComponent.Builder out = Component.text().append(shift(-BAR_WIDTH));
         int at = 0;
         for (int i = 0; i < states.length; i++) {
@@ -97,7 +97,7 @@ public final class Glyphs {
     }
 
     /**
-     * The Fire bar: both empty bars, the main bar in the colour of the moment, its flash, the frame over it,
+     * The Fire bar: flames and both empty bars, the main bar in the colour of the moment, its flash, the frame over it,
      * then the small bar.
      *
      * @param level how full the small bar is, from 0 to 50

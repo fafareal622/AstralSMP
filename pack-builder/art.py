@@ -540,21 +540,39 @@ def glow():
     return img
 
 # ---- Fire star ----
-# The Ocean bar's shape in fire colours, filled with one colour, which the plugin tints.
-FTOP = 24                  # how far these images reach above the middle of the bar
-FHALF, FTALL = 80.5, 3.5   # half the size of the main bar's filling
+# The Ocean bar's shape in fire colours, a little shorter, filled with one colour, which the plugin tints.
+# It is wrapped in fire drawn like in an anime: spiky tongues in flat layers of colour with a dark outline.
+FTOP = 24                  # the flames reach this far above the middle of the bar
+INSET = 16                 # how much shorter than the Ocean bar the main bar is at each end
+FHALF, FTALL = 64.5, 3.5   # half the size of the main bar's filling
 MW, MHALF = 104, 42        # width of the small bar's glyph, and half its length
 SLIDE = 20                 # ticks a colour takes to slide in; matches Heat.java
 EMBER, FLARE, HOT, DEEPRED = (255,122,24), (255,196,60), (255,246,206), (196,30,14)
 GOLD, CRIMSON = (255,206,92), (206,44,14)   # the frame's light and deep colours
 SHEEN = ((2,(255,196,96),110), (3,(255,196,96),50), (5,(120,14,0),34), (6,(120,14,0),60), (7,(120,14,0),30), (8,(255,150,60),60))   # row, colour, opacity
 
+# The layers of the flames, from the dark outline inwards: how hot each starts, and its colour
+CELS = ((.10,(96,10,12)), (.19,(232,52,18)), (.38,(255,132,24)), (.60,(255,214,72)), (.84,(255,250,224)))
+# How far the flames reach from the neck along its length, above it and below it
+ABOVE = ((-91,0), (-88,7), (-83,18), (-76,20), (-70,11), (-58,8), (-44,6), (-34,2.5), (-31,0), (62,0), (69,5), (77,11), (83,18), (87,15), (91,3))
+BELOW = ((-91,0), (-87,5), (-79,11), (-70,9), (-58,7), (-47,6), (-38,3), (-28,5), (-10,9), (18,10), (38,9), (48,4), (54,0),
+         (62,0), (69,3), (79,9), (86,11), (91,4))
+# Flames beside the star in the middle, swept away from it: outline, red, orange, yellow, white
+SPURT = ["...........###.....","......#####rr##....","....##rrrroooor##..","......##rrooyyyoo##",
+         "..#####rrooyyywwwww","##rrrrroooyyywwwwww","..###rrrooyyyywwwww",".....##rrooyyyyoo##",
+         "..###rrroooooor##..","...###rrrrrr##.....",".....#######......."]
+
 def heat_colour(t):
     """0 is the coolest part of a flame, 1 the hottest."""
     return mix(DEEPRED, EMBER, t/.35) if t < .35 else mix(EMBER, FLARE, (t-.35)/.3) if t < .65 else mix(FLARE, HOT, (t-.65)/.35)
 
+def along(points, x):
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        if x0 <= x <= x1: return y0 + (y1-y0)*(x-x0)/(x1-x0)
+    return 0
+
 def fire_gap(x, y):
-    """How far this is outside the main bar's filling, which has the Ocean bar's size and place."""
+    """How far this is outside the main bar's filling."""
     return math.hypot(max(0, abs(x-.5)-FHALF), max(0, abs(y-.5)-FTALL))
 
 def fire_canvas(draw):
@@ -565,29 +583,53 @@ def fire_canvas(draw):
     return big
 
 def fire_back():
-    """The empty main bar, and the empty small bar underneath."""
-    def draw(img):
-        ImageDraw.Draw(img).polygon([(2,Y+5),(8,Y+2),(173,Y+2),(179,Y+5),(173,Y+8),(8,Y+8)], fill=(34,12,9,235))
-    def small(x, y):
-        y -= 11
-        if abs(x) > MHALF+1 or abs(y) > 2: return []
-        return [(GOLD if abs(x) > MHALF or abs(y) > 1.5 else (26,8,7), 1)]
-    img = fire_canvas(draw); img.alpha_composite(layer(182, FTOP, VLOW, small))
-    return img
+    """The fire around the bar, which stands still, and both empty bars."""
+    big, small, rise = cloud(21, 4), cloud(5, 8), .75
+    def flame(x, y):
+        """How hot the fire is here, swept back towards the right. Below 0 there is none."""
+        h = max(0, abs(y) - 4)
+        root = x - h*.55
+        reach = along(ABOVE if y < 0 else BELOW, root if abs(root) < 91 else x)
+        if reach < .5: return -1
+        n = big(root/3 + 9, y/11 + rise*4)*.65 + small(root/1.5 + 4, y/6 + rise*8)*.35
+        tongue = 1 - abs(math.sin(root*.62 + 1.5*math.sin(rise*2*math.pi + root*.25)))   # sharp tips, side by side
+        heat = .80 - h/reach*(.95 - .45*tongue) + (n-.5)*1.25
+        if -76 < x < 74 and y < 0:                              # keeps clear of the cooldowns above
+            heat = min(heat, .1 + (9.4 + max(0, -71-x)*2.2 + max(0, x-71)*3 + y)/2.5)
+        if y > 0 and -30 < root < 50: heat = min(heat, .5)      # calmer around the small bar
+        return heat*clamp((90.8-abs(x))/2.5)*clamp((VLOW-y)/2)
+    def paint(x, y):
+        out = []
+        gap = math.hypot(max(0, abs(x)-75), max(0, abs(y-.5)-5.5))
+        if gap > 0:
+            # a glowing rim hugs the whole bar, and the flames grow out of it without a seam
+            heat, join = flame(x, y), clamp(gap/3.2)
+            heat = max(.80 - gap*.32, heat*join + min(heat, .74)*(1-join))
+        else: heat = -1
+        for start, colour in CELS:                              # flat colours with hard edges
+            if heat > start: out = [(colour, 1)]
+        if gap == 0: out = [(CELS[0][1], 1)]                    # the bar's own outline, as dark as the flames'
+        my = y - 11                                             # the small bar underneath
+        if abs(x) <= MHALF+1 and abs(my) <= 2:
+            edge = abs(x) > MHALF or abs(my) > 1.5
+            out.append(((255,170,70) if edge else (26,8,7), 1))
+        return out
+    return layer(182, FTOP, VLOW, paint)
 
 def fire_frame():
-    """What lies over the filling: its light and shade, then the Ocean bar's trim, curls, wings and star."""
+    """What lies over the filling: its light and shade, then the Ocean bar's trim, curls and star, with flames for wings."""
     def draw(img):
-        for x in range(11, 172):
+        for x in range(11+INSET, 172-INSET):
             dist = abs(x-91)
             for row, col, a in SHEEN: put(img, x, Y+row, col, a)
             put(img, x, Y + 4 + round(math.sin(dist/4)), (255,214,130), 90)     # ripple
-        for x in (11, 171): ImageDraw.Draw(img).line((x,Y+1,x,Y+9), fill=(255,240,200,255))
-        for x in range(9, 173):
+        for x in (11+INSET, 171-INSET): ImageDraw.Draw(img).line((x,Y+1,x,Y+9), fill=(255,240,200,255))
+        for x in range(9+INSET, 173-INSET):
             put(img, x, Y+1, GOLD); put(img, x, Y+9, CRIMSON)
             if (x-91) % 16 == 8: put(img, x, Y, HOT); put(img, x, Y+10, EMBER)
-        colours = {"#": GOLD, "o": CRIMSON}
-        for rows, left, right in ((CURL, 0, W-9), (WING, 77, 96)):
+        curl = {"#": GOLD, "o": CRIMSON}
+        spurt = dict(zip("#royw", (colour for _, colour in CELS)))
+        for rows, left, right, colours in ((CURL, INSET, W-9-INSET, curl), (SPURT, 72, 92, spurt)):
             pixel_art(img, rows, left, Y, colours); pixel_art(img, rows, right, Y, colours, True)
         star(img, GOLD, False)
     return fire_canvas(draw)

@@ -44,7 +44,7 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 
 - **Passives:** endless fire resistance, and Fire Aspect II on any weapon you hold for as long as you hold it. Lava and fire placed with a bucket or flint and steel you own (see `/astral own`) deal double fire damage to others.
 - **Bar:** goes from white to orange to red and round again, each colour sliding in from the left and flashing as it reaches each colour. The colour nearest to when you use an ability decides what it does.
-- The bar has the same shape as the Ocean bar, in gold, orange and red.
+- The bar is shaped like the Ocean bar, in gold, orange and red, and wrapped in flames.
 - **Small bar:** a full one is this star's flow state and unlocks Fireball, which uses all of it.
 - **Primary, Ember Wave:** a wave of fire. Its damage can't be reduced, and its fire ignores Fire Resistance.
 - **Secondary, Ignition Burst:** three abilities in one.
