@@ -108,8 +108,12 @@ public final class Glyphs {
         int meter = 39, width = 105, flash = Heat.flash(now), slide = Heat.slide(now); // where the small bar starts, and its width
         TextComponent.Builder bar = Component.text().append(halves(FIRE_BACK + 2 * (now / 2 % 16)))
                 .append(shift(-BAR_WIDTH)).append(halves(FIRE_FILL, color));
-        if (slide > 0) {
-            bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_SLIDE + 2 * (slide - 1), heat.next().color()));
+        if (heat == Heat.RED) {
+            // back to white by way of orange, so that the bar always reads white, orange, red
+            slideIn(bar, slide * 20 / 17, Heat.ORANGE);
+            slideIn(bar, (slide - 3) * 20 / 17, Heat.WHITE);
+        } else {
+            slideIn(bar, slide, heat.next());
         }
         if (flash >= 0) {
             // brighter than the colour, but still telling which one it is
@@ -117,6 +121,13 @@ public final class Glyphs {
         }
         return bar.append(shift(meter - BAR_WIDTH)).append(image(FIRE_METER + (blazing ? 51 + now / 3 % 4 : level)))
                 .append(shift(BAR_WIDTH - meter - width)).build();
+    }
+
+    /** Lays a colour over the bar that has been coming in from the left for this many of its 20 steps. */
+    private static void slideIn(TextComponent.Builder bar, int step, Heat heat) {
+        if (step <= 0) return;
+        int image = step < 20 ? FIRE_SLIDE + 2 * (step - 1) : FIRE_FILL;
+        bar.append(shift(-BAR_WIDTH)).append(halves(image, heat.color()));
     }
 
     /** An image as wide as the bar, which is too wide for Minecraft in one piece. */
