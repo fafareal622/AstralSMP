@@ -30,6 +30,7 @@ import org.bukkit.event.entity.ItemMergeEvent;
 import org.bukkit.event.inventory.InventoryPickupItemEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
@@ -54,6 +55,13 @@ public class Ritual implements Listener {
    private static final DustOptions WISP = new DustOptions(Color.fromRGB(0xD9A8FF), 1.2F);
    private static final DustOptions GLINT = new DustOptions(Color.fromRGB(0xFFFFFF), 0.8F);
 
+   /** As far as a real beacon's beam goes. */
+   private static final float SKY = 2048.0F;
+   /** Draws from 64 times the normal distance, so flying up doesn't make the light disappear. */
+   private static final float ENDLESS = 64.0F;
+   /** The spiral is stacked from copies of one turn: blocks for each turn near the ground, and how many. */
+   private static final int TURN = 24, TURNS = 16, FAR_TURNS = 4;
+
    private final AstralPlugin plugin;
    private final NamespacedKey reward;
    private final Map<Block, Session> sessions = new HashMap<>();
@@ -74,6 +82,7 @@ public class Ritual implements Listener {
       int left;
       int age;
       final List<BlockDisplay> beam = new ArrayList<>();
+      final List<ItemDisplay> spiral = new ArrayList<>();
       Summon summon;
    }
 
@@ -305,20 +314,60 @@ public class Ritual implements Listener {
    }
 
    private void buildBeam(Session s) {
-      float height = Math.max(8, Math.min(96, s.beacon.getWorld().getMaxHeight() - s.beacon.getY() - 1));
-
       for (int i = 0; i < GLASS.length; i++) {
          Material glass = GLASS[i];
          s.beam.add(s.beacon.getWorld().spawn(this.beamSpot(s, i), BlockDisplay.class, d -> {
             d.setBlock(glass.createBlockData());
             d.setPersistent(false);
             d.setTeleportDuration(4);
-            d.setViewRange(6.0F);
+            d.setViewRange(ENDLESS);
             d.setBrightness(new Display.Brightness(15, 15));
             d.setTransformation(new Transformation(new Vector3f(-0.08F, 0.0F, -0.08F), new AxisAngle4f(),
-                  new Vector3f(0.16F, height, 0.16F), new AxisAngle4f()));
+                  new Vector3f(0.16F, SKY, 0.16F), new AxisAngle4f()));
          }));
       }
+
+      this.buildSpiral(s);
+   }
+
+   /**
+    * Nine coloured strands winding up around the beam. Every piece is one full turn, so they join up
+    * whatever their height: the few above the clouds are stretched to reach as far as the beam.
+    */
+   private void buildSpiral(Session s) {
+      if (!this.plugin.settings().resourcePack()) {
+         return; // the shape is a model in the pack; without it there are only the sparks
+      }
+
+      ItemStack strands = new ItemStack(Material.PURPLE_STAINED_GLASS);
+      ItemMeta meta = strands.getItemMeta();
+      Models.apply(this.plugin, meta, "ritual_spiral");
+      strands.setItemMeta(meta);
+      float far = (SKY - TURN * TURNS) / FAR_TURNS;
+      float bottom = 0.0F;
+
+      for (int i = 0; i < TURNS + FAR_TURNS; i++) {
+         float height = i < TURNS ? TURN : far;
+         float middle = bottom + height / 2.0F;
+         bottom += height;
+         s.spiral.add(s.beacon.getWorld().spawn(this.spiralSpot(s), ItemDisplay.class, d -> {
+            d.setItemStack(strands);
+            d.setPersistent(false);
+            d.setTeleportDuration(4);
+            d.setViewRange(ENDLESS);
+            d.setBrightness(new Display.Brightness(15, 15));
+            // the model is 3 blocks tall
+            d.setTransformation(new Transformation(new Vector3f(0.0F, middle, 0.0F), new AxisAngle4f(),
+                  new Vector3f(1.0F, height / 3.0F, 1.0F), new AxisAngle4f()));
+         }));
+      }
+   }
+
+   /** Every piece stands on the beacon and turns together, which makes the strands climb. */
+   private Location spiralSpot(Session s) {
+      Location at = s.beacon.getLocation().add(0.5, 1.0, 0.5);
+      at.setYaw(-(s.age * 5.0F % 360.0F));
+      return at;
    }
 
    private void beam(Session s) {
@@ -326,6 +375,9 @@ public class Ritual implements Listener {
          for (int i = 0; i < s.beam.size(); i++) {
             s.beam.get(i).teleport(this.beamSpot(s, i));
          }
+
+         Location turned = this.spiralSpot(s);
+         s.spiral.forEach(d -> d.teleport(turned));
       }
 
       if (s.age % 2 == 0) {
@@ -562,6 +614,7 @@ public class Ritual implements Listener {
    private void end(Session s, String message) {
       this.cancelSummon(s);
       s.beam.forEach(Entity::remove);
+      s.spiral.forEach(Entity::remove);
       this.sessions.remove(s.beacon);
       World world = s.beacon.getWorld();
       int x = s.beacon.getX() >> 4;

@@ -190,6 +190,19 @@ class RulesTest {
     }
 
     @Test
+    void voidBarIsAsWideAsEveryOtherBar() {
+        for (double filled : new double[]{0, 0.35, 1}) {
+            for (boolean draining : new boolean[]{false, true}) {
+                String bar = PlainTextComponentSerializer.plainText().serialize(Glyphs.voidBar(filled, draining, 3));
+                assertEquals(Glyphs.BAR_WIDTH, bar.chars().map(c -> c >= 0xF830 ? -(1 << c - 0xF830)
+                        : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xE480 || c <= 0xE401 ? 92 : c >= 0xE410 ? 29 : 35).sum());
+                assertTrue(bar.indexOf(0xE410 + (int) Math.round(filled * 100)) >= 0);
+                assertTrue(bar.chars().allMatch(c -> c <= 0xE54B || c >= 0xF820));
+            }
+        }
+    }
+
+    @Test
     void heartbeatIsTwoBeatsAndAPause() {
         assertEquals(1, Heartbeat.strength(0));
         assertEquals(0, Heartbeat.strength(5));

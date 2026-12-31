@@ -10,8 +10,6 @@ import java.util.*;
 
 /** Void star: every third clean hit curses, and the bar it fills pays for the abilities. */
 public class VoidStar implements Star {
-    // These must match art.py in pack-builder
-    static final int BAR = 0xE400, LEVELS = 50, PHASES = 4;
     private static final double SWARM_RANGE = 10;
     private static final int[] FIELD = {120, 90, 70}, COSMIC = {170, 140, 110}, BLACK_HOLE = {230, 190, 150};
 
@@ -197,9 +195,7 @@ public class VoidStar implements Star {
     @Override
     public Component bar(UUID id, int now) {
         VoidMeter meter = rider(id).meter;
-        int level = (int) Math.round(meter.shown() * LEVELS);
-        int index = meter.draining() ? (LEVELS + 1) * PHASES + level : level * PHASES + now / 3 % PHASES;
-        return Glyphs.image(BAR + index);
+        return Glyphs.voidBar(meter.shown(), meter.draining(), now / 3 % Glyphs.VOID_PHASES);
     }
 
     @Override

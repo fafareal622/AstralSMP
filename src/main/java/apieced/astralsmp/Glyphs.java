@@ -4,6 +4,7 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.ShadowColor;
+import net.kyori.adventure.text.format.TextColor;
 
 /** Characters from the resource pack. The numbers here must match main.rs in pack-builder. */
 public final class Glyphs {
@@ -13,6 +14,11 @@ public final class Glyphs {
     /** Two icons per star, in the order of StarType. */
     private static final int ICONS = 0xE900;
     private static final int VOID_ICONS = 0xE940;
+    // The Void bar's layers. Each segment is a left and a right half; the draining ones come second.
+    static final int VOID_LEVELS = 50, VOID_PHASES = 4;
+    private static final int VOID_BACK = 0xE400, VOID_CORE = 0xE402, VOID_PERCENT = 0xE410, VOID_SEGMENT = 0xE480;
+    /** Copies of the Void star's middle icon and of the timers that sit higher, clear of the ring. */
+    private static final int RAISED_ICON = 0xE943, RAISED_TIMER = 0xEC60;
     private static final int TIMER = 0xEA00, FLASHBANG = 0xE910;
     /** The longest cooldown the pack can show, in seconds. The labels for no dust and in use follow it. */
     static final int TIMER_LIMIT = 600;
@@ -63,21 +69,48 @@ public final class Glyphs {
         return star == StarType.VOID ? VOID_ICONS : ICONS + star.ordinal() * 2;
     }
 
-    /** Three cooldowns, for a star with a tertiary ability: left, middle and right. */
+    /**
+     * The Void bar: ring and empty track, the lit segment, the sparkle, then how full it is in words.
+     *
+     * @param filled from 0 to 1
+     */
+    static Component voidBar(double filled, boolean draining, int phase) {
+        int segment = VOID_SEGMENT + 2 * ((int) Math.round(filled * VOID_LEVELS) + (draining ? VOID_LEVELS + 1 : 0));
+        int percent = (int) Math.round(filled * 100);
+        int core = 74, number = 77; // where these start, so that both are centred
+        return Component.empty().append(halves(VOID_BACK))
+                .append(shift(-BAR_WIDTH)).append(halves(segment))
+                .append(shift(core - BAR_WIDTH)).append(image(VOID_CORE + phase))
+                .append(shift(number - core - 35)) // 35 and 29 are how wide the two are
+                .append(image(VOID_PERCENT + percent).color(TextColor.lerp((float) filled,
+                        TextColor.color(0xE3B5FF), TextColor.color(0xECD65C))))
+                .append(shift(BAR_WIDTH - number - 29));
+    }
+
+    /** An image as wide as the bar, which is too wide for Minecraft in one piece. */
+    private static Component halves(int left) {
+        return Component.empty().append(image(left)).append(shift(-1)).append(image(left + 1));
+    }
+
+    /** The Void star's three cooldowns: left, above the middle, and right. */
     public static Component cooldowns(StarType star, int primary, int secondary, int tertiary) {
         int icon = icon(star), width = LABEL, middle = (BAR_WIDTH - width) / 2, right = BAR_WIDTH - 6 - width;
         return Component.empty().append(shift(-BAR_WIDTH + 6))
                 .append(cooldown(icon, primary))
                 .append(shift(middle - 6 - width))
-                .append(cooldown(icon + 1, secondary))
+                .append(cooldown(RAISED_ICON, RAISED_TIMER, secondary))
                 .append(shift(right - middle - width))
                 .append(cooldown(icon + 2, tertiary))
                 .append(shift(6));
     }
 
     private static Component cooldown(int icon, int state) {
+        return cooldown(icon, TIMER, state);
+    }
+
+    private static Component cooldown(int icon, int timers, int state) {
         int label = state == ACTIVE ? TIMER_LIMIT + 2 : state < 0 ? TIMER_LIMIT + 1 : state;
-        return Component.empty().append(image(icon)).append(shift(1)).append(image(TIMER + label).color(color(state)));
+        return Component.empty().append(image(icon)).append(shift(1)).append(image(timers + label).color(color(state)));
     }
 
     /** Green when ready, yellow while in use, red while recharging. */

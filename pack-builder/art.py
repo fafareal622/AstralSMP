@@ -363,61 +363,110 @@ def item(name, frames, frametime=4):
 
 
 # ---- Void star ----
-VBH = 26  # Void bar height; the frame sits on rows 10-20, like the Ocean bar
 LILAC, VIOLET, GOLD, INK = (199,155,255), (106,43,217), (232,196,104), (8,5,15)
 
-def void_bar(level, phase=0, drain=False):
-    """Level 0-50. A purple segment grows from a black hole in the middle."""
-    img = Image.new("RGBA", (W, VBH), (0,0,0,0)); d = ImageDraw.Draw(img)
-    f = level/50
-    for i in range(120):  # the faint ring behind the bar, gold above and violet below
-        a = i*math.pi/60
-        over(img, round(91+math.cos(a)*13), round(15+math.sin(a)*11), mix(GOLD, VIOLET, (math.sin(a)+1)/2), 120)
-    d.rectangle((8,11,173,19), fill=(30,18,46,225), outline=(92,66,120,255))
-    for x0, way in ((1,1), (180,-1)):  # the little arrows at each end
-        for i in range(4):
-            for y in range(12+i, 19-i): over(img, x0+i*way, y, (150,100,80))
-    half = 0 if level == 0 else round(9 + f*72)
-    for dist in range(half):
-        t = dist/81
-        for y in range(10, 21):
-            shade = abs(y-15)/5
-            c = mix((42,18,70), mix((112,62,190), LILAC, t*.5), shade*.8 + .1)
-            if drain and (dist*3 + y*5 + phase*7 + level) % 9 < 3: c = mix(c, INK, .8)
-            elif (dist - phase*3) % 12 < 2: c = mix(c, LILAC, .35)
-            for x in (90-dist, 92+dist): over(img, x, y, c)
-    if half:
-        edge = (255,255,255) if level == 50 else GOLD
-        d.line((91-half,10,91+half,10), fill=mix(GOLD, LILAC, .5)+(255,))
-        d.line((91-half,20,91+half,20), fill=VIOLET+(255,))
-        d.line((91-half,10,91-half,20), fill=edge+(255,)); d.line((91+half,10,91+half,20), fill=LILAC+(255,))
-        if half > 22:  # the < inside the segment
-            for k in range(3):
-                for y in (15-k, 15+k): over(img, 94-half+k, y, GOLD); over(img, 95-half+k, y, GOLD)
-    if drain:  # shadows peeling off as it empties
-        rnd = random.Random(level*17 + phase)
-        for _ in range(30):
-            side = rnd.choice((-1,1))
-            x, y = 91 + side*(half + rnd.randrange(0,14)), rnd.randrange(7,22)
-            over(img, x, y, INK if rnd.random() < .7 else VIOLET, 230)
-    # the black hole: accretion disc, then the event horizon on top
-    for y in range(6, 25):
-        for x in range(76, 107):
-            flat = math.hypot((x-91)/13.0, (y-15)/4.0)
-            if .55 < flat <= 1.05:
-                swirl = (math.atan2((y-15)*3, x-91)*3/math.pi + flat*4 - phase/2) % 2
-                over(img, x, y, mix((255,236,255), VIOLET, min(1, swirl/1.4)), int(235 - abs(flat-.8)*380) if flat > .9 else 235)
-            r = math.hypot(x-91, y-15)
-            if r <= 5.2: over(img, x, y, INK)
-            elif r <= 6.6 and not (abs(y-15) < 2 and .55 < flat <= 1.05):
-                over(img, x, y, (255,240,255) if level == 50 else LILAC, 255 if r <= 6 else 130)
-    for x in range(84, 99): over(img, x, 17, (232,206,255), 210 - abs(x-91)*22)  # the disc passing in front
-    over(img, 91, 8, mix(GOLD, (255,255,255), phase/4)); over(img, 90, 8, GOLD, 120); over(img, 92, 8, GOLD, 120)
-    d.rectangle((40,22,142,25), fill=(20,12,30,235), outline=(150,110,200,255))  # progress strip
-    for x in range(41, 41 + round(101*f)):
-        for y in (23,24): over(img, x, y, mix(GOLD, (150,90,255), (x-41)/100))
-    over(img, W-1, 0, (0,0,0), 1)
+# The Void bar is drawn in layers, with twice the detail of Minecraft's interface. A glyph can't be
+# more than 256 pixels wide, so anything as wide as the bar is cut into a left and a right half.
+VD = 2                     # pixels of the image for each pixel of the interface
+VTOP, VLOW = 35, 22        # how far the drawing reaches above and below the middle of the bar
+VMID = 11                  # the middle of the bar, above the line text stands on
+SEG = 8                    # the same reach for the glowing segment
+CORE_W, CORE_UP, CORE_LOW = 34, 21, 9   # the sparkle, the marker and the orb over it
+TRACK = 85                 # half the length of the track
+PALE_GOLD, MAUVE, FLARE = (236,214,92), (158,110,170), (250,232,255)
+
+def clamp(t): return min(1, max(0, t))
+def near(distance, width, soft=.5):
+    """1 on a line this wide, fading to 0 at its edges."""
+    return clamp((width/2 + soft - abs(distance)) / soft)
+
+def layer(width, up, low, paint):
+    """paint(x, y) gets interface pixels from the middle of the bar, y pointing down, and gives a
+    list of (colour, opacity) to lay on top of each other."""
+    img = Image.new("RGBA", (width*VD, (up+low)*VD)); px = img.load()
+    for i in range(width*VD):
+        for j in range((up+low)*VD):
+            r = g = b = a = 0.0
+            for col, o in paint((i+.5)/VD - width/2, (j+.5)/VD - up):
+                o = clamp(o)
+                if o <= 0: continue
+                out = o + a*(1-o)
+                r, g, b = ((c*o + old*a*(1-o))/out for c, old in zip(col, (r, g, b)))
+                a = out
+            if a < .1: a = 0   # Minecraft doesn't draw anything this faint
+            px[i,j] = (round(r), round(g), round(b), round(a*255))
     return img
+
+def halves(img):
+    middle = img.width//2
+    return [wide(img.crop((0,0,middle,img.height))), wide(img.crop((middle,0,img.width,img.height)))]
+
+def wide(img):
+    """Keeps the glyph's full width, which Minecraft would otherwise trim."""
+    if img.getpixel((img.width-1, 0))[3] == 0: img.putpixel((img.width-1, 0), (0,0,0,1))
+    return img
+
+def void_back(x, y):
+    """Everything that doesn't move: the ring, the slanted lines, the haze and the empty track."""
+    r, high = math.hypot(x, y), clamp((14 - y)/40)     # high: 1 at the top of the ring, 0 at the bottom
+    fade = clamp((VLOW - 1 - y)/12)
+    tint = mix(VIOLET, PALE_GOLD, high)
+    out = [(mix((44,18,72), (128,102,40), high), near(r - 29.2, 4.2, .8)*(.20 + .22*high)*fade),
+           (tint, near(r - 33.6, .8)*(.45 + .5*high)*fade)]
+    slant = abs(x) - (71.7 - (y+32)*.37)
+    dim = .3 if -18 < y < -6 else 1                    # behind the cooldown labels
+    out.append((mix(PALE_GOLD, LILAC, clamp((y+32)/44)), near(slant, .7)*.75*dim*fade*clamp((y+33)/3)))
+    ends = clamp((TRACK + 4 - abs(x))/22)
+    out.append((mix((70,40,96), (120,98,60), clamp(-y/9)), .34*ends*clamp(1 - (abs(y)-3)/6)))   # haze
+    if abs(x) <= TRACK and abs(y) <= 3.5:
+        edge = abs(x) > TRACK-.5 or abs(y) > 3
+        out.append((MAUVE, .75) if edge else ((34,22,46), .88))
+    tip = abs(x) - (TRACK + 1.6)                       # the arrowheads pointing in at each end
+    if 0 <= tip <= 3.4 and abs(y) <= tip*.55: out.append(((150,104,92), .85))
+    return out
+
+def void_segment(level, drain):
+    """The lit part of the track, growing out from the middle. Level 0-50."""
+    half = 0 if level == 0 else 6 + (TRACK-6)*level/50
+    rnd = random.Random(level*17)
+    flecks = [(rnd.choice((-1,1))*(half + rnd.uniform(-6,9)), rnd.uniform(-7,7), rnd.uniform(.5,1.5),
+               INK if rnd.random() < .65 else VIOLET) for _ in range(46)] if drain else []
+    def paint(x, y):
+        out = []
+        if half and abs(x) <= half + 3:                # a soft glow outside the frame
+            gap = math.hypot(max(0, abs(x)-half), max(0, abs(y)-5))
+            if gap > 0: out.append((mix(PALE_GOLD, VIOLET, (x/half+1)/2), .42*clamp(1 - gap/3)))
+        if half and abs(x) <= half and abs(y) <= 5:
+            across = (x/half + 1)/2
+            if abs(x) > half-.75 or abs(y) > 4.25:
+                # gold on the left, turning violet to the right and towards the bottom
+                col = mix(PALE_GOLD, (140,84,240), clamp(across*.8 + (y+5)/10*.35))
+                out.append((mix(col, WHITE, .35) if level == 50 else col, 1))   # brighter once it is full
+            else:
+                glow = clamp(1 - abs(x)/(half*.95))*clamp(1 - abs(y)/7)
+                out.append((mix((34,20,50), (118,66,150), glow), .96))
+            if half > 14:                              # the < near the left end
+                k = x + half - 4
+                if 0 <= k <= 5 and abs(y) <= 3.2: out.append((PALE_GOLD, near(k - abs(y)*1.45, 1.1)))
+        for fx, fy, size, col in flecks:               # shadows peeling off as it empties
+            if abs(x-fx) < size and abs(y-fy) < size*.7: out.append((col, .85))
+        return out
+    return layer(182, SEG, SEG, paint)
+
+def void_core(phase):
+    """The sparkle, the marker in the middle and the orb above it, breathing over four frames."""
+    breath = (0, .5, 1, .5)[phase]
+    def paint(x, y):
+        length = 8 + 2.5*breath
+        out = [(LILAC, .55*clamp(1 - math.hypot(x/length, y/2.6))),
+               (FLARE, clamp(1.25*(1 - abs(x)/length) - abs(y)/(1.25*clamp(1 - abs(x)/length) + .05)) )]
+        if abs(y) <= 7 and abs(x) <= 1.25 and math.hypot(x, max(0, abs(y)-5.9)) <= 1.25:
+            inside = abs(x) < .6 and abs(y) < 6.5
+            out.append(((38,28,46), 1) if inside else ((176,158,178), .9))
+        r = math.hypot(x, y+14.8)
+        out += [((206,190,60), .5*clamp(1 - r/(5 + breath))), (PALE_GOLD, clamp((2.1 - r)/.5))]
+        return out
+    return wide(layer(CORE_W, CORE_UP, CORE_LOW, paint))
 
 def vignette(frame):
     """Soft darkness at the edges of the screen only; frame 0 is a hint of it and 5 is the strongest.
@@ -491,16 +540,37 @@ def black_hole():
               open(f"{ITEMS}/models/item/black_hole.json","w"))
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
 
+def ritual_spiral():
+    """One turn of nine coloured strands, for the summoning ritual. The plugin stacks copies of it into
+    the sky and turns them. Colours are in the order of BEAM in Ritual.java."""
+    colours = (0xFFD83D, 0xF2F2F2, 0x5CF4F0, 0xFF2A1F, 0x2F5BFF, 0x3A3A40, 0xF07A3C, 0x2CE86B, 0x7A4A8C)
+    tex = Image.new("RGBA", (16,16)); d = ImageDraw.Draw(tex)
+    for i, c in enumerate(colours): d.rectangle((i,0,i,15), fill=(c >> 16, c >> 8 & 255, c & 255, 255))
+    steps, elements = 48, []
+    for i in range(len(colours)):
+        for k in range(steps):
+            a = 2*math.pi*(i/len(colours) + (k+.5)/steps)
+            x, z = 8 + math.cos(a)*13.6, 8 + math.sin(a)*13.6
+            face = {"uv":[i,0,i+1,1],"texture":"#s"}
+            elements.append({"from":[round(x-1,2), k-16, round(z-1,2)], "to":[round(x+1,2), k-15, round(z+1,2)],
+                             "shade":False, "light_emission":15,
+                             "faces":{side:face for side in ("north","south","east","west")}})
+    tex.save(f"{ITEMS}/textures/item/ritual_spiral.png")
+    json.dump({"textures":{"s":"astral:item/ritual_spiral","particle":"astral:item/ritual_spiral"},"elements":elements},
+              open(f"{ITEMS}/models/item/ritual_spiral.json","w"))
+    json.dump({"model":{"type":"minecraft:model","model":"astral:item/ritual_spiral"}}, open(f"{ITEMS}/items/ritual_spiral.json","w"))
+
 # ---- write everything ----
 providers = []
-def add(name, images, per, ascent, base):
+def add(name, images, per, ascent, base, detail=1):
+    """detail is how many pixels of the image fit in one pixel of the interface."""
     w, h = images[0].size
     rows = (len(images)+per-1)//per
     sheet = Image.new("RGBA", (w*per, h*rows))
     for i, im in enumerate(images): sheet.paste(im, (i % per*w, i//per*h))
     sheet.save(f"{TEX}/{name}.png", optimize=True)
     codes = "".join(chr(base+i) for i in range(len(images))).ljust(rows*per, "\0")
-    providers.append({"type":"bitmap","file":f"astral:font/{name}.png","height":h,"ascent":ascent,
+    providers.append({"type":"bitmap","file":f"astral:font/{name}.png","height":h//detail,"ascent":ascent,
                       "chars":[codes[i:i+per] for i in range(0,len(codes),per)]})
 
 def padded(img, height):
@@ -518,7 +588,9 @@ for folder in ("textures/font", "textures/item", "items", "models/item"): os.mak
 add("ocean", [padded(i.crop((0,0,W,26)) if i.height >= 26 else i, 26) for i in ocean_glyphs()], 4, 26, 0xE000)
 add("speed_bar", [speed_bar(p, m) for m in ("normal","flow","flash") for p in range(16)], 4, 19, 0xE200)
 add("speedometer", [gauge(l, f) for f in (False, True) for l in range(49)], 7, 44, 0xE2B0)
-add("void_bar", [void_bar(l, p) for l in range(51) for p in range(4)] + [void_bar(l, l % 4, True) for l in range(51)], 5, 26, 0xE400)
+add("void_back", halves(layer(182, VTOP, VLOW, void_back)), 1, VMID+VTOP, 0xE400, VD)
+add("void_core", [void_core(p) for p in range(4)], 4, VMID+CORE_UP, 0xE402, VD)
+add("void_segment", [h for d in (False, True) for l in range(51) for h in halves(void_segment(l, d))], 4, VMID+SEG, 0xE480, VD)
 for i, rows in enumerate((
         ["..#.#...",".#...#..","#.###.#.","..#o#...","..#oo#..",".#.##.#.","#......#","........"],
         ["...##...",".#.##.#.","..#oo#..","##o..o##","##o..o##","..#oo#..",".#.##.#.","...##..."],
@@ -531,11 +603,12 @@ for i, rows in enumerate((
     if img.getpixel((7,0))[3] == 0: img.putpixel((7,0), (0,0,0,1))
     # Minecraft needs height >= ascent, so pad below, as the other cooldown symbols are
     resized(padded(img, 28), 28, 28, f"void_icon{i}", 0xE940+i)
+    if i == 1: resized(padded(img, 58), 58, 58, "void_icon_raised", 0xE943)   # above the ring
 for i in range(6): resized(vignette(i), 144, 69, f"vignette{i}", 0xE920+i)       # drawn as a title
 
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)
 item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()])
 item("stardust", [stardust(f) for f in range(4)], 5); item("stardust_summoner", [summoner(f) for f in range(4)], 5)
-item("wisp", [wisp(f) for f in range(4)], 4); black_hole()
+item("wisp", [wisp(f) for f in range(4)], 4); black_hole(); ritual_spiral()
 json.dump(providers, open(os.path.join(OUT, "providers.json"), "w"))
 print("wrote", len(providers), "font providers")

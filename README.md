@@ -30,7 +30,7 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 
 ### Void
 
-- **Passive:** every third hit (attack cooldown recovered, no damage taken in between) withers the target for 2 seconds and darkens the edges of their screen. It fills your bar by 10% for a player, 2% for a mob.
+- **Passive:** every third hit (attack cooldown recovered, no damage taken in between) withers the target for 2 seconds and darkens the edges of their screen. It fills your bar by 10% for a player, 2% for a mob. The number under the bar shows how full it is.
 - **Primary, Shadow Swarm:** three wisps haunt the player within 10 blocks nearest your crosshair for 15 seconds. The target glows, and their whole view throbs in time with a heartbeat. They drift behind their target. Whoever destroys one takes 1.5 hearts, and you gain 10%.
 - **Secondary, Gravitational Burst:** depends on your bar.
 
@@ -44,7 +44,7 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 
 ## Crafting and the ritual
 
-`/astral recipe` shows both recipes. Right-click a **Star Reroll** to change stars. To summon stardust, put a beacon on a 3x3 of gold, iron, diamond, redstone, lapis, coal, copper, emerald and netherite blocks and drop 3 player heads on it. During the next 10 minutes, one player dropping a **Stardust Summoner** and a **Star Reroll** on the beacon summons 1 stardust only they can pick up.
+`/astral recipe` shows both recipes. Right-click a **Star Reroll** to change stars. To summon stardust, put a beacon on a 3x3 of gold, iron, diamond, redstone, lapis, coal, copper, emerald and netherite blocks and drop 3 player heads on it. Its light and a nine-coloured spiral rise into the sky for as long as the ritual lasts. During the next 10 minutes, one player dropping a **Stardust Summoner** and a **Star Reroll** on the beacon summons 1 stardust only they can pick up.
 
 ### Cooldowns
 

@@ -141,8 +141,12 @@ fn build() -> Result<Pack> {
         let chars = [symbol(ICONS + i as u32)?.to_string()];
         pack.add_glyphs(name, image, symbols::HEIGHT, symbol_ascent, &chars)?;
     }
-    let timers: Vec<_> = (0..=symbols::ACTIVE).map(symbols::timer).collect();
-    pack.add_sheet("timers", &timers, 16, 0xEA00, symbol_ascent, symbols::DETAIL)?;
+    let timers = |height| (0..=symbols::ACTIVE).map(|state| symbols::timer(state, height)).collect::<Vec<_>>();
+    pack.add_sheet("timers", &timers(symbols::HEIGHT), 16, 0xEA00, symbol_ascent, symbols::DETAIL)?;
+    // The Void bar's middle cooldown sits above its ring, and its percentage below the bar
+    pack.add_sheet("timers_raised", &timers(symbols::RAISED), 16, 0xEC60, symbols::RAISED as i32, symbols::DETAIL)?;
+    let percents: Vec<_> = (0..=100).map(symbols::percent).collect();
+    pack.add_sheet("percent", &percents, 16, 0xE410, 4, symbols::DETAIL)?;
 
     // Earlier servers emit READY as U+E904 and send the time as individual characters.
     pack.add_glyphs("ready", &symbols::legacy_ready(), symbols::HEIGHT, symbol_ascent, &["\u{E904}".into()])?;
@@ -170,12 +174,17 @@ fn cooldown_font_supports_both_plugin_formats() {
             let chars = chars.as_str().unwrap();
             let w = sheet.width() / chars.chars().count() as u32;
             for (column, ch) in chars.chars().enumerate() {
-                if !(matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{EA00}'..='\u{EC5A}')) {
+                let label = matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{EA00}'..='\u{EC5A}');
+                let void = matches!(ch, '\u{E400}'..='\u{E405}' | '\u{E410}'..='\u{E474}'
+                    | '\u{E480}'..='\u{E54B}' | '\u{E943}' | '\u{EC60}'..='\u{EEBA}');
+                if !label && !void {
                     continue;
                 }
-                assert_eq!(provider["ascent"], 28);
                 let detail = h / provider["height"].as_u64().unwrap() as u32;
-                assert_eq!(h, symbols::HEIGHT * detail);
+                if label {
+                    assert_eq!(provider["ascent"], 28);
+                    assert_eq!(h, symbols::HEIGHT * detail);
+                }
                 // Minecraft trims transparent columns, then adds a one-pixel gap.
                 let right = (0..w).rev().find(|x| (0..h).any(|y| {
                     sheet.get_pixel(column as u32 * w + x, row as u32 * h + y)[3] != 0
@@ -190,6 +199,12 @@ fn cooldown_font_supports_both_plugin_formats() {
     assert_eq!(advances[&'\u{E904}'], 25);
     for ch in '\u{E900}'..='\u{E903}' { assert_eq!(advances[&ch], 9); }
     for ch in '\u{EA00}'..='\u{EC5A}' { assert_eq!(advances[&ch], 32); }
+    // The widths Glyphs.voidBar and the raised cooldown rely on
+    for ch in ['\u{E400}', '\u{E401}'].into_iter().chain('\u{E480}'..='\u{E54B}') { assert_eq!(advances[&ch], 92); }
+    for ch in '\u{E402}'..='\u{E405}' { assert_eq!(advances[&ch], 35); }
+    for ch in '\u{E410}'..='\u{E474}' { assert_eq!(advances[&ch], 29); }
+    for ch in '\u{EC60}'..='\u{EEBA}' { assert_eq!(advances[&ch], 32); }
+    assert_eq!(advances[&'\u{E943}'], 9);
 }
 
 fn main() -> Result<()> {

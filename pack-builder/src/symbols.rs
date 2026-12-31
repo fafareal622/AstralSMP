@@ -6,6 +6,8 @@ pub const HEIGHT: u32 = 28;
 /// Labels 0 to 600 are seconds. These two follow them.
 pub const DISABLED: u32 = 601;
 pub const ACTIVE: u32 = 602;
+/// Height of the labels that sit above the Void bar's ring instead of beside it.
+pub const RAISED: u32 = 58;
 /// Labels are drawn with twice the detail, so their corners can be rounded.
 pub const DETAIL: u32 = 2;
 
@@ -54,6 +56,7 @@ fn letter(ch: char) -> [&'static str; 8] {
         'd' => ["....#", "....#", ".##.#", "#..##", "#...#", "#...#", ".####", "....."],
         'e' => [".....", ".....", ".###.", "#...#", "#####", "#....", ".####", "....."],
         'i' => ["#", ".", "#", "#", "#", "#", "#", "."],
+        '%' => ["#...#", "#..#.", "...#.", "..#..", ".#...", ".#..#", "#...#", "....."],
         's' => [".....", ".....", ".####", "#....", ".###.", "....#", "####.", "....."],
         't' => [".#.", ".#.", "###", ".#.", ".#.", ".#.", "..#", "..."],
         'v' => [".....", ".....", "#...#", "#...#", "#...#", ".#.#.", "..#..", "....."],
@@ -122,20 +125,14 @@ fn smooth(small: &[Vec<bool>]) -> Vec<Vec<bool>> {
     big
 }
 
-/// "Ready", "45s", "Active" or "---" as plain white text for the plugin to colour. The shadow is a
-/// quarter as bright, which is how Minecraft shades its own. Every label has the same width.
-pub fn timer(state: u32) -> RgbaImage {
-    const WIDTH: usize = 31;
-    let label = match state {
-        0 => "Ready".to_string(),
-        DISABLED => "---".to_string(),
-        ACTIVE => "Active".to_string(),
-        seconds => format!("{seconds}s"),
-    };
-    let mut small = vec![vec![false; WIDTH]; 9];
-    let mut x = 0;
-    for ch in label.chars() {
-        let rows = letter(ch);
+/// Plain white text for the plugin to colour. The shadow is a quarter as bright, which is how
+/// Minecraft shades its own.
+fn text(label: &str, width: usize, height: u32, centred: bool) -> RgbaImage {
+    let letters: Vec<_> = label.chars().map(letter).collect();
+    let length = letters.iter().map(|rows| rows[0].len() + 1).sum::<usize>() - 1;
+    let mut x = if centred { (width - length) / 2 } else { 0 };
+    let mut small = vec![vec![false; width]; 9];
+    for rows in &letters {
         for (y, row) in rows.iter().enumerate() {
             for (i, _) in row.chars().enumerate().filter(|(_, c)| *c == '#') {
                 small[y + 1][x + i] = true;
@@ -143,7 +140,7 @@ pub fn timer(state: u32) -> RgbaImage {
         }
         x += rows[0].len() + 1;
     }
-    let mut c = Canvas::new(WIDTH as u32 * DETAIL, HEIGHT * DETAIL);
+    let mut c = Canvas::new(width as u32 * DETAIL, height * DETAIL);
     let big = smooth(&small);
     for (offset, colour) in [(DETAIL as i32, (63, 63, 63)), (0, WHITE)] {
         for (y, row) in big.iter().enumerate() {
@@ -153,4 +150,20 @@ pub fn timer(state: u32) -> RgbaImage {
         }
     }
     c.fix_width()
+}
+
+/// "Ready", "45s", "Active" or "---". Every label has the same width.
+pub fn timer(state: u32, height: u32) -> RgbaImage {
+    let label = match state {
+        0 => "Ready".to_string(),
+        DISABLED => "---".to_string(),
+        ACTIVE => "Active".to_string(),
+        seconds => format!("{seconds}s"),
+    };
+    text(&label, 31, height, false)
+}
+
+/// How full the Void bar is, written under it.
+pub fn percent(value: u32) -> RgbaImage {
+    text(&format!("{value}%"), 28, 10, true)
 }
