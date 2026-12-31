@@ -97,7 +97,7 @@ public final class Glyphs {
     }
 
     /**
-     * The Fire bar: flames, the neck and both empty bars, the glow along the neck in the colour of the moment, its flash,
+     * The Fire bar: flames and both empty bars, the main bar in the colour of the moment, its flash,
      * then the small bar.
      *
      * @param level how full the small bar is, from 0 to 50
@@ -106,7 +106,7 @@ public final class Glyphs {
         TextColor color = Heat.color(now);
         int meter = 39, width = 105, flash = Heat.flash(now); // where the small bar starts, and its width
         TextComponent.Builder bar = Component.text().append(halves(FIRE_BACK + 2 * (now / 2 % 8)))
-                .append(shift(-BAR_WIDTH)).append(halves(FIRE_FILL + 2 * (now / 3 % 4), color));
+                .append(shift(-BAR_WIDTH)).append(halves(FIRE_FILL, color));
         if (flash >= 0) {
             // brighter than the colour, but still telling which one it is
             bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_FLASH + 2 * flash, TextColor.lerp(0.35f, color, NamedTextColor.WHITE)));
