@@ -186,6 +186,12 @@ public class VoidStar implements Star {
         return false;
     }
 
+    /** The Void star has no flow state, so this fills the bar. */
+    @Override
+    public void enterFlow(Player p, int now) {
+        fill(p.getUniqueId(), 1);
+    }
+
     @Override
     public boolean barChanged(UUID id, int now) {
         Rider rider = riders.get(id);

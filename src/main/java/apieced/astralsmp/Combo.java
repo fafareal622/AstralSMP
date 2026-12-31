@@ -28,6 +28,20 @@ public class Combo {
         return true;
     }
 
+    /** Goes straight to flow state, or starts its time again. */
+    public void startFlow(int now, int flowTicks) {
+        this.flowTicks = flowTicks;
+        if (flow) {
+            flowEnd = now + flowTicks;
+            return;
+        }
+        risenFrom = stage;
+        stage = FULL;
+        riseStart = now;
+        flow = true;
+        flowEnd = now + FRAMES + flowTicks;
+    }
+
     /** Being hit by your target ends the combo, unless you're in flow. Returns true if it did. */
     public boolean struckBy(UUID attacker) {
         if (flow || stage == 0 || !attacker.equals(target)) return false;

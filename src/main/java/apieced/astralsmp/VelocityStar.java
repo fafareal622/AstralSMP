@@ -114,12 +114,7 @@ public class VelocityStar implements Star {
         if (charged && Sweep.onTime(now, p.getPing())) {
             rider.flashUntil = now + FLASH_TICKS;
             p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, (float) (1 + rider.meter.value()));
-            if (rider.meter.boost()) {
-                p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "You are in flow state"));
-                p.playSound(p.getLocation(), Sound.ITEM_TRIDENT_THUNDER, 0.7f, 1.6f);
-                p.getWorld().playSound(p.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 1f, 1.6f);
-                p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BREEZE_CHARGE, 1f, 1.3f);
-            }
+            if (rider.meter.boost()) announceFlow(p);
         }
 
         if (rider.meter.tier() < 2) {
@@ -146,6 +141,19 @@ public class VelocityStar implements Star {
                 combat.hurt(victim, p, plugin.settings().lightningDamage(), DamageType.LIGHTNING_BOLT);
             });
         }
+    }
+
+    @Override
+    public void enterFlow(Player p, int now) {
+        rider(p.getUniqueId()).meter.fill();
+        announceFlow(p);
+    }
+
+    private static void announceFlow(Player p) {
+        p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "You are in flow state"));
+        p.playSound(p.getLocation(), Sound.ITEM_TRIDENT_THUNDER, 0.7f, 1.6f);
+        p.getWorld().playSound(p.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 1f, 1.6f);
+        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BREEZE_CHARGE, 1f, 1.3f);
     }
 
     /** Extra damage has to wait until the hit that caused it has been dealt. */

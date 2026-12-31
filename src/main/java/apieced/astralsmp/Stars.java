@@ -154,6 +154,20 @@ public class Stars {
         }
     }
 
+    /** For /astral flowstate. Returns why it didn't work, or null if it did. */
+    public String enterFlow(Player p) {
+        StarType type = plugin.data().type(p.getUniqueId());
+        if (type == null) return "`" + p.getName() + "` doesn't have a star equipped";
+        Star star = active(p);
+        if (star == null) return "`" + p.getName() + "`'s star is dead. It needs stardust";
+        if (p.isDead() || p.getGameMode() == GameMode.SPECTATOR || plugin.animation().isRunning(p.getUniqueId())) {
+            return "`" + p.getName() + "` can't do that right now";
+        }
+        star.enterFlow(p, now());
+        show(p);
+        return null;
+    }
+
     /** For /astral rcd: every ability is ready again. */
     public void clearCooldowns(Player p) {
         cooldowns.clear(p.getUniqueId());

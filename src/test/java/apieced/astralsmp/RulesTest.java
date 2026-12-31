@@ -231,6 +231,31 @@ class RulesTest {
     }
 
     @Test
+    void flowStateCommand() {
+        Combo combo = new Combo();
+        combo.hit(PLAYER, 3, 100, 300);
+        combo.startFlow(110, 300);
+        assertTrue(combo.inFlow());
+        assertFalse(combo.struckBy(PLAYER)); // being hit doesn't end flow
+        int rising = 2 * (Combo.FULL + 1);
+        for (int now = 110; now < 120; now++) { // the bar fills from where it was
+            int glyph = combo.glyph(now);
+            assertTrue(glyph >= rising + 3 * Combo.HALF_FRAMES && glyph < rising + Combo.FULL * Combo.HALF_FRAMES);
+        }
+        assertFalse(combo.flowOver(419));
+        combo.startFlow(400, 300); // again during flow starts the time over
+        assertFalse(combo.flowOver(699));
+        assertTrue(combo.flowOver(700));
+
+        SpeedMeter meter = new SpeedMeter();
+        meter.fill();
+        assertEquals(3, meter.tier());
+        for (int i = 0; i < 899; i++) assertFalse(meter.drain(400, 900));
+        assertTrue(meter.drain(400, 900));
+        assertFalse(meter.inFlow());
+    }
+
+    @Test
     void voidMeterTiers() {
         VoidMeter meter = new VoidMeter();
         for (int i = 0; i < 14; i++) meter.add(0.02);

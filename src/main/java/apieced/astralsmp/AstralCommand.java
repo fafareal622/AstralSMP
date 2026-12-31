@@ -11,7 +11,7 @@ import java.util.*;
 
 public class AstralCommand implements TabExecutor {
     private static final List<String> PLAYER_COMMANDS = List.of("star", "info", "trust", "withdraw", "ability", "recipe");
-    private static final List<String> ADMIN_COMMANDS = List.of("start", "set", "give", "rcd");
+    private static final List<String> ADMIN_COMMANDS = List.of("start", "set", "give", "rcd", "flowstate");
     private final AstralPlugin plugin;
 
     public AstralCommand(AstralPlugin plugin) {
@@ -23,12 +23,13 @@ public class AstralCommand implements TabExecutor {
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         Component reply;
         if (ADMIN_COMMANDS.contains(sub)) {
-            if (sub.equals("rcd") && args.length < 2 && sender instanceof Player self) args = new String[]{sub, self.getName()};
+            boolean selfByDefault = sub.equals("rcd") || sub.equals("flowstate");
+            if (selfByDefault && args.length < 2 && sender instanceof Player self) args = new String[]{sub, self.getName()};
             reply = sender.hasPermission("astral.admin") ? admin(sub, args) : Text.error("You don't have permission");
         } else if (PLAYER_COMMANDS.contains(sub)) {
             reply = sender instanceof Player p ? player(p, sub, args) : Text.error("Only players can do that");
         } else {
-            reply = usage("<star|info|trust|withdraw|ability|recipe|start|set|give|rcd>");
+            reply = usage("<star|info|trust|withdraw|ability|recipe|start|set|give|rcd|flowstate>");
         }
         if (reply != null) sender.sendMessage(reply);
         return true;
@@ -39,6 +40,7 @@ public class AstralCommand implements TabExecutor {
             case "start" -> start();
             case "set" -> set(args);
             case "rcd" -> resetCooldowns(args);
+            case "flowstate" -> flowState(args);
             default -> give(args);
         };
     }
@@ -72,6 +74,16 @@ public class AstralCommand implements TabExecutor {
         if (p == null) return Text.error("That player isn't online");
         plugin.stars().clearCooldowns(p);
         return Text.info("Reset `" + p.getName() + "`'s ability cooldowns");
+    }
+
+    private Component flowState(String[] args) {
+        if (args.length != 2) return usage("flowstate <player>");
+        Player p = Bukkit.getPlayerExact(args[1]);
+        if (p == null) return Text.error("That player isn't online");
+        String problem = plugin.stars().enterFlow(p);
+        if (problem != null) return Text.error(problem);
+        return Text.info(plugin.data().type(p.getUniqueId()) == StarType.VOID
+                ? "Filled `" + p.getName() + "`'s Void bar" : "Put `" + p.getName() + "` in flow state");
     }
 
     private Component start() {
@@ -191,14 +203,13 @@ public class AstralCommand implements TabExecutor {
         }
         if (args.length == 2) {
             return switch (sub) {
-                case "set", "give" -> admin ? onlineNames() : List.of();
+                case "set", "give", "rcd", "flowstate" -> admin ? onlineNames() : List.of();
                 case "trust" -> List.of("add", "remove", "list");
                 case "ability" -> names(Ability.values());
                 default -> List.of();
             };
         }
         if (args.length == 3 && sub.equals("trust")) return onlineNames();
-        if (args.length == 2 && sub.equals("rcd") && admin) return onlineNames();
         if (args.length == 3 && sub.equals("give") && admin) return List.of("1", "reroll", "summoner");
         if (args.length == 3 && sub.equals("set") && admin) return names(StarType.values());
         return List.of();

@@ -101,10 +101,7 @@ public class OceanStar implements Star {
             drown.left = DROWN_TICKS;
         } else if (combat.charged(p, now) && combo.hit(victim.getUniqueId(), victim instanceof Player ? PLAYER_STAGES : MOB_STAGES,
                 now, plugin.settings().oceanFlowTicks())) {
-            p.sendMessage(Text.star(StarType.OCEAN, "≈", "You are in flow state"));
-            p.playSound(p.getLocation(), Sound.ITEM_TRIDENT_RIPTIDE_1, 1f, 1.2f);
-            p.getWorld().playSound(p.getLocation(), Sound.BLOCK_CONDUIT_ACTIVATE, 1f, 1.4f);
-            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_DOLPHIN_PLAY, 0.7f, 1f);
+            announceFlow(p);
         } else if (combo.stage() > before) {
             // the fuller the bar, the higher the note
             float pitch = 0.8f + combo.stage() * 0.1f;
@@ -112,6 +109,19 @@ public class OceanStar implements Star {
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.35f, pitch);
         }
         combo.flash(now);
+    }
+
+    @Override
+    public void enterFlow(Player p, int now) {
+        combo(p.getUniqueId()).startFlow(now, plugin.settings().oceanFlowTicks());
+        announceFlow(p);
+    }
+
+    private static void announceFlow(Player p) {
+        p.sendMessage(Text.star(StarType.OCEAN, "≈", "You are in flow state"));
+        p.playSound(p.getLocation(), Sound.ITEM_TRIDENT_RIPTIDE_1, 1f, 1.2f);
+        p.getWorld().playSound(p.getLocation(), Sound.BLOCK_CONDUIT_ACTIVATE, 1f, 1.4f);
+        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_DOLPHIN_PLAY, 0.7f, 1f);
     }
 
     @Override

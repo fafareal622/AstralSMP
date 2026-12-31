@@ -37,6 +37,9 @@ public interface Star {
 
     boolean inFlow(UUID id);
 
+    /** Puts the player in flow state at once. A star without one fills its bar instead. */
+    void enterFlow(Player p, int now);
+
     /** Whether the bar has to be sent again this tick. */
     boolean barChanged(UUID id, int now);
 

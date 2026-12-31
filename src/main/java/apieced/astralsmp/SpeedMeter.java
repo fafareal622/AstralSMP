@@ -19,6 +19,12 @@ public class SpeedMeter {
         return flow;
     }
 
+    /** Fills the meter and starts flow state, or fills it up again. */
+    public void fill() {
+        value = 1;
+        flow = true;
+    }
+
     /** Drains one tick. The arguments are how long a full meter lasts. Returns true if flow state just ended. */
     public boolean drain(int normalTicks, int flowTicks) {
         if (!flow && hold > 0) {

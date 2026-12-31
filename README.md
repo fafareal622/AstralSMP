@@ -78,6 +78,7 @@ Abilities recharge faster with more stardust:
 | `/astral start` | Admin: give a star to everyone online without one. Later joiners get theirs automatically |
 | `/astral set <player> <star>` | Admin: set an online player's star to `ocean`, `velocity` or `void` |
 | `/astral rcd [player]` | Admin: reset a player's ability cooldowns |
+| `/astral flowstate [player]` | Admin: put a player in their star's flow state. The Void star has none, so its bar fills instead |
 | `/astral give <player> [amount\|reroll\|summoner]` | Admin: give stardust or a special item |
 
 Admin commands need the `astral.admin` permission, which operators have by default.
