@@ -20,7 +20,7 @@ public final class Glyphs {
     static final int VOID_LEVELS = 50, VOID_FRAMES = 16;
     private static final int VOID_BACK = 0xE550, VOID_CORE = 0xE402, VOID_PERCENT = 0xE410, VOID_SEGMENT = 0xE480;
     // The Fire bar's layers, as halves like the Void bar's apart from the small bar. Its last four are for a full one
-    private static final int FIRE_BACK = 0xE580, FIRE_FILL = 0xE590, FIRE_FLASH = 0xE598, FIRE_METER = 0xE5A0;
+    private static final int FIRE_BACK = 0xE610, FIRE_SLIDE = 0xE5E0, FIRE_FILL = 0xE590, FIRE_FLASH = 0xE598, FIRE_METER = 0xE5A0;
     private static final int TIMER = 0xEA00, FLASHBANG = 0xE910;
     /** The longest cooldown the pack can show, in seconds. The labels for no dust and in use follow it. */
     static final int TIMER_LIMIT = 600;
@@ -103,10 +103,14 @@ public final class Glyphs {
      * @param level how full the small bar is, from 0 to 50
      */
     static Component fireBar(int level, boolean blazing, int now) {
-        TextColor color = Heat.color(now);
-        int meter = 39, width = 105, flash = Heat.flash(now); // where the small bar starts, and its width
-        TextComponent.Builder bar = Component.text().append(halves(FIRE_BACK + 2 * (now / 2 % 8)))
+        Heat heat = Heat.last(now);
+        TextColor color = heat.color();
+        int meter = 39, width = 105, flash = Heat.flash(now), slide = Heat.slide(now); // where the small bar starts, and its width
+        TextComponent.Builder bar = Component.text().append(halves(FIRE_BACK + 2 * (now / 2 % 16)))
                 .append(shift(-BAR_WIDTH)).append(halves(FIRE_FILL, color));
+        if (slide > 0) {
+            bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_SLIDE + 2 * (slide - 1), heat.next().color()));
+        }
         if (flash >= 0) {
             // brighter than the colour, but still telling which one it is
             bar.append(shift(-BAR_WIDTH)).append(halves(FIRE_FLASH + 2 * flash, TextColor.lerp(0.35f, color, NamedTextColor.WHITE)));

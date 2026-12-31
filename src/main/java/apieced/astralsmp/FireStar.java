@@ -138,7 +138,7 @@ public class FireStar implements Star, Listener {
 
     @Override
     public boolean barChanged(UUID id, int now) {
-        return now % 2 == 0 && plugin.data().powered(id) != null; // the colours never stop
+        return plugin.data().powered(id) != null; // the colours never stop
     }
 
     @Override

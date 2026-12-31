@@ -184,7 +184,9 @@ class RulesTest {
     void fireBarRunsThroughItsColours() {
         for (Heat heat : Heat.values()) {
             int flash = heat.ordinal() * Heat.STAGE;
-            assertEquals(heat.rgb, Heat.color(flash).value());
+            assertEquals(heat, Heat.last(flash));
+            assertEquals(0, Heat.slide(flash + Heat.HOLD));
+            assertEquals(19, Heat.slide(flash + Heat.STAGE - 1)); // the last image the pack has
             assertEquals(0, Heat.flash(flash));
             // an ability used a little early or late still gets the colour that flashed
             for (int off = -9; off <= 15; off++) assertEquals(heat, Heat.at(flash + off));
@@ -219,7 +221,7 @@ class RulesTest {
             for (int level = 0; level <= 50; level += 25) {
                 String bar = PlainTextComponentSerializer.plainText().serialize(Glyphs.fireBar(level, level == 50, now));
                 assertEquals(Glyphs.BAR_WIDTH, bar.chars().map(c -> c >= 0xF830 ? -(1 << c - 0xF830)
-                        : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xE5A0 ? 105 : 92).sum());
+                        : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xE5A0 && c <= 0xE5D6 ? 105 : 92).sum());
             }
         }
     }

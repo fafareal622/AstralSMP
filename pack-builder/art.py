@@ -552,7 +552,8 @@ def glow(frame):
 FTOP = 24                  # the flames reach this far above the middle of the bar
 FHALF, FTALL = 75, 5       # half the size of the main bar
 MW, MHALF = 104, 42        # width of the small bar's glyph, and half its length
-FLAMES = 8                 # frames before the flames repeat
+FLAMES = 16                # frames before the flames repeat
+SLIDE = 20                 # ticks a colour takes to slide in; matches Heat.java
 EMBER, FLARE, HOT, DEEPRED = (255,122,24), (255,196,60), (255,246,206), (196,30,14)
 # The layers of the flames, from the dark outline inwards: how hot each starts, and its colour
 CELS = ((.10,(96,10,12)), (.19,(232,52,18)), (.38,(255,132,24)), (.60,(255,214,72)), (.84,(255,250,224)))
@@ -572,19 +573,25 @@ def along(points, x):
 
 def fire_back(frame):
     big, small, rise = cloud(21, 4), cloud(5, 8), frame/FLAMES
+    turn = rise*2*math.pi
     def flame(x, y):
         """How hot the fire is here, swept back towards the right. Below 0 there is none."""
-        h = max(0, abs(y) - FTALL + 1)
+        h, past = max(0, abs(y) - FTALL + 1), max(0, abs(x) - FHALF)    # how far out from the bar
         root = x - h*.55
         reach = along(ABOVE if y < 0 else BELOW, root if abs(root) < 91 else x)
         if reach < .5: return -1
-        n = big(root/3 + 9, y/11 + rise*4)*.65 + small(root/1.5 + 4, y/6 + rise*8)*.35
-        tongue = 1 - abs(math.sin(root*.62 + 1.5*math.sin(rise*2*math.pi + root*.25)))   # sharp tips, side by side
-        heat = .80 - h/reach*(.95 - .45*tongue) + (n-.5)*1.25
+        side = root + y*.3*clamp(past/5)                        # keeps the ends from looking striped
+        reach *= 1 + .16*math.sin(turn + side*.35)              # each tongue swells and shrinks in turn
+        out = h + past*.7
+        n = big(side/3 + 9, out/11 - rise*4)*.65 + small(side/1.5 + 4, out/6 - rise*8)*.35    # flows outwards
+        tongue = 1 - abs(math.sin(side*.62 + 1.2*math.sin(turn + side*.25)))   # sharp tips, side by side
+        spread = math.hypot(h/reach, past/(18 + 2*math.sin(turn + y*.4)))
+        solid = clamp(past/3)*clamp(1.6 - h/5)                  # the heart of each end stays in one piece
+        heat = .84 + .06*solid - spread*(.95 - .45*tongue*(1-solid)) + (n-.5)*(1.2 - .6*solid)
         if -76 < x < 74 and y < 0:                              # keeps clear of the cooldowns above
             heat = min(heat, .1 + (9.4 + max(0, -71-x)*2.2 + max(0, x-71)*3 + y)/2.5)
         if y > 0 and -30 < root < 50: heat = min(heat, .5)      # calmer around the small bar
-        return heat*clamp((90.8-abs(x))/2.5)*clamp((VLOW-y)/2)
+        return min(heat, .1 + (90.9 - abs(x) - .35*abs(y+1))/4, .1 + (VLOW-y)/2.5, .1 + (FTOP+y)/3)
     def paint(x, y):
         out = []
         heat = flame(x, y)
@@ -602,6 +609,19 @@ def fire_back(frame):
 
 def fire_fill():
     return layer(182, FTOP, VLOW, lambda x, y: [(WHITE, 1)] if abs(x) <= FHALF and abs(y) <= FTALL else [])
+
+def fire_slide(step):
+    """The next colour coming in from the left, behind a soft edge. It lies over the colour from before."""
+    soft = 75
+    front = -FHALF + (2*FHALF + soft)*step/SLIDE
+    def paint(x, y):
+        t = clamp((front - x)/soft)
+        t = t*t*(3-2*t)
+        if t < .11:                                             # too faint to be drawn, so scatter dots instead
+            i, j = math.floor(x*VD), math.floor(y*VD)
+            t = .11 if (i*7 + j*13 + i*j*3) % 16 < t/.11*16 else 0
+        return [(WHITE, t)] if abs(x) <= FHALF and abs(y) <= FTALL else []
+    return layer(182, FTOP, VLOW, paint)
 
 def fire_flash(frame):
     strength = (.95, .6, .3)[frame]
@@ -727,7 +747,8 @@ add("speedometer", [gauge(l, f) for f in (False, True) for l in range(49)], 7, 4
 add("void_back", list(void_backs()), 4, VMID+VTOP, 0xE550, VD)
 add("void_core", [void_core(p, full) for full in (False, True) for p in range(4)], 4, VMID+CORE_UP, 0xE402, VD)
 add("void_segment", [h for d in (False, True) for l in range(51) for h in halves(void_segment(l, d))], 4, VMID+SEG, 0xE480, VD)
-add("fire_back", [h for f in range(FLAMES) for h in halves(fire_back(f))], 4, VMID+FTOP, 0xE580, VD)
+add("fire_back", [h for f in range(FLAMES) for h in halves(fire_back(f))], 4, VMID+FTOP, 0xE610, VD)
+add("fire_slide", [h for k in range(1, SLIDE) for h in halves(fire_slide(k))], 4, VMID+FTOP, 0xE5E0, VD)
 add("fire_fill", halves(fire_fill()), 2, VMID+FTOP, 0xE590, VD)
 add("fire_flash", [h for f in range(3) for h in halves(fire_flash(f))], 4, VMID+FTOP, 0xE598, VD)
 add("fire_meter", [fire_meter(l) for l in range(51)] + [fire_meter(50, f) for f in range(4)], 4, 4, 0xE5A0, VD)
