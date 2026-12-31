@@ -32,7 +32,8 @@ class RulesTest {
 
     @Test
     void removedStarsAreGone() {
-        for (String name : List.of("earth", "fire", "air", "")) assertNull(StarType.parse(name));
+        for (String name : List.of("earth", "air", "")) assertNull(StarType.parse(name));
+        assertEquals(StarType.FIRE, StarType.parse("fire"));
         assertEquals(StarType.OCEAN, StarType.parse("water"));
     }
 
