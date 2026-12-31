@@ -1,0 +1,4 @@
+version=1.0.8
+commit=59de763b871691faaabb0ea4a66fd8beacdc06dd
+jar_sha256=0cc3533c80e3e28ccc3ddb7a016d567fa600a979861baeead1c614c74c876a53
+pack_sha1=72bedc53ac6745c79529d4264f90e856a60de4ec
