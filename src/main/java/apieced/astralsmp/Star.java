@@ -12,6 +12,9 @@ import java.util.UUID;
 public interface Star {
     void use(Player p, Ability ability);
 
+    /** Another use of an ability that is still going or on cooldown. Returns true if it did something. */
+    default boolean useAgain(Player p, Ability ability, int now) { return false; }
+
     /** Why the ability can't be used right now, or null if it can. */
     default String blocked(Player p, Ability ability) { return null; }
 

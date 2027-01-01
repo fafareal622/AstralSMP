@@ -2,6 +2,7 @@ package apieced.astralsmp;
 
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.Sound;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.AbstractWindCharge;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Item;
@@ -52,13 +53,19 @@ public class StarListener implements Listener {
     public void onIncoming(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player p)) return;
         boolean isHit = event instanceof EntityDamageByEntityEvent || DODGEABLE.contains(event.getCause());
-        if (isHit && !plugin.stars().isAfterburn() && plugin.stars().dodge(p)) event.setCancelled(true);
+        if (!isHit || plugin.stars().isAfterburn()) return;
+        LivingEntity attacker = event.getDamageSource().getCausingEntity() instanceof LivingEntity e ? e : null;
+        if (plugin.stars().dodge(p, attacker, event.getDamage())) event.setCancelled(true);
     }
 
     /** Lets arrows fly past a dodging player instead of bouncing off. */
     @EventHandler(ignoreCancelled = true)
     public void onProjectile(ProjectileHitEvent event) {
-        if (event.getHitEntity() instanceof Player p && plugin.stars().dodge(p)) event.setCancelled(true);
+        if (!(event.getHitEntity() instanceof Player p)) return;
+        LivingEntity shooter = event.getEntity().getShooter() instanceof LivingEntity e ? e : null;
+        // an arrow hits harder the faster it flies
+        double damage = event.getEntity() instanceof AbstractArrow arrow ? arrow.getDamage() * arrow.getVelocity().length() : 0;
+        if (plugin.stars().dodge(p, shooter, damage)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

@@ -32,6 +32,11 @@ public class VelocityStar implements Star {
     private static final double RING_RADIUS = 1.5;
     /** How long a dodge hides the player, and the least time between two, so they can't stay hidden. */
     private static final int HIDDEN_TICKS = 6, DODGE_GAP = 12;
+    /** How long after a dodge the player can counter it, and how far away the attacker can be. */
+    private static final int PARRY_TICKS = 20;
+    private static final double PARRY_RANGE = 32;
+    /** A counter gives back the damage that was dodged, within these limits. Before armour. */
+    private static final double PARRY_LEAST = 4, PARRY_MOST = 20;
     private static final Color GOLD = Color.fromRGB(0xFFB81F), YELLOW = Color.fromRGB(0xFFE95C), WHITE = Color.WHITE;
 
     private final AstralPlugin plugin;
@@ -51,6 +56,9 @@ public class VelocityStar implements Star {
         int focusHits;
         Dash dash;
         int instinctUntil, lastDodge, lastTier;
+        UUID attacker; // who the player can counter until parryUntil
+        double dodged;
+        int parryUntil, lastParry;
         Location trail, image;
     }
 
@@ -270,7 +278,9 @@ public class VelocityStar implements Star {
             return;
         }
         int now = plugin.getServer().getCurrentTick();
-        rider(p.getUniqueId()).instinctUntil = now + plugin.settings().instinctTicks();
+        int ticks = plugin.settings().instinctTicks();
+        rider(p.getUniqueId()).instinctUntil = now + ticks;
+        Combat.effect(p, PotionEffectType.SPEED, ticks, 2);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1f, 1.8f);
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BREEZE_INHALE, 1f, 1.5f);
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_ILLUSIONER_PREPARE_MIRROR, 0.8f, 1.6f);
@@ -408,12 +418,61 @@ public class VelocityStar implements Star {
     }
 
     /** Returns true if Supersonic Instinct is active, and makes the player blink out of sight. */
-    public boolean dodge(Player p, int now) {
+    public boolean dodge(Player p, LivingEntity attacker, double damage, int now) {
         if (!isDodging(p)) return false;
         Rider rider = rider(p.getUniqueId());
+        openParry(p, rider, attacker, damage, now);
         if (now - rider.lastDodge < DODGE_GAP) return true;
         rider.lastDodge = now;
         vanish(p, now);
+        return true;
+    }
+
+    /** Gives the player a second to counter whoever they just dodged. */
+    private void openParry(Player p, Rider rider, LivingEntity attacker, double damage, int now) {
+        if (attacker == null || attacker.equals(p) || !Combat.targetable(attacker)) return;
+        if (now - rider.lastParry < DODGE_GAP) return; // still the hit that was just countered
+        boolean open = now < rider.parryUntil, same = open && attacker.getUniqueId().equals(rider.attacker);
+        rider.dodged = same ? Math.max(rider.dodged, damage) : damage;
+        rider.attacker = attacker.getUniqueId();
+        rider.parryUntil = now + PARRY_TICKS;
+        if (!open) p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 1.2f, 1.6f);
+    }
+
+    /** The counter: using Supersonic Instinct again just after a dodge sends the hit back. */
+    @Override
+    public boolean useAgain(Player p, Ability ability, int now) {
+        Rider rider = riders.get(p.getUniqueId());
+        if (ability != Ability.SECONDARY || rider == null || now >= rider.parryUntil) return false;
+        rider.parryUntil = 0;
+        if (!(plugin.getServer().getEntity(rider.attacker) instanceof LivingEntity attacker) || !Combat.targetable(attacker)
+                || attacker.getWorld() != p.getWorld()
+                || attacker.getLocation().distanceSquared(p.getLocation()) > PARRY_RANGE * PARRY_RANGE) return false;
+        rider.lastParry = now;
+        if (hidden.remove(p.getUniqueId()) != null) reappear(p);
+
+        Location from = p.getLocation().add(0, p.getHeight() * 0.6, 0);
+        Location to = attacker.getLocation().add(0, attacker.getHeight() / 2, 0);
+        World world = p.getWorld();
+        // The sounds of the Auratus gem's parry
+        world.playSound(from, Sound.ITEM_SHIELD_BLOCK, 1.4f, 1.3f);
+        world.playSound(from, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1.4f, 0.8f);
+        world.playSound(to, Sound.BLOCK_CHAIN_PLACE, 1.4f, 0.5f);
+        int pieces = Math.clamp((int) Math.ceil(from.distance(to) / 2), 1, 8);
+        Vector step = to.toVector().subtract(from.toVector()).multiply(1.0 / pieces);
+        for (int i = 0; i < pieces; i++) {
+            lightning(from.clone().add(step.clone().multiply(i)), from.clone().add(step.clone().multiply(i + 1)));
+        }
+        world.spawnParticle(Particle.FLASH, to, 1, YELLOW);
+        world.spawnParticle(Particle.ELECTRIC_SPARK, to, 50, 0.3, 0.4, 0.3, 1);
+
+        boolean dodges = isDodging(attacker);
+        combat.hurt(attacker, p, Math.clamp(rider.dodged, PARRY_LEAST, PARRY_MOST), DamageType.PLAYER_ATTACK);
+        if (!dodges && !attacker.isDead()) {
+            Vector away = attacker.getLocation().toVector().subtract(p.getLocation().toVector()).setY(0);
+            if (away.lengthSquared() > 0.0001) attacker.setVelocity(away.normalize().multiply(0.9).setY(0.4));
+        }
+        p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "Attack countered"));
         return true;
     }
 

@@ -26,7 +26,8 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 | Full | Flow state: the meter can't go up, drains much more slowly, and you keep everything above until it is empty. You leave white and yellow afterimages, and every hit also strikes the target with lightning and resets Sonic Dash |
 
 - **Primary, Sonic Dash:** dash 5 blocks. Anything you pass through is hit by an explosion of sparks.
-- **Secondary, Supersonic Instinct:** a yellow ring surrounds you for 5 seconds, sparks crackle over you and you leave yellow, orange and white afterimages. You dodge every hit, blinking out of sight for a moment. Falling, drowning and the void still hurt.
+- **Secondary, Supersonic Instinct:** a yellow ring surrounds you for 5 seconds, sparks crackle over you and you leave yellow, orange and white afterimages. You have Speed III and dodge every hit, blinking out of sight for a moment. Falling, drowning and the void still hurt.
+- **Parry:** you have 1 second after each dodge to use Supersonic Instinct again and counter. The attacker takes the damage you dodged (2 to 10 hearts, before their armour) and is knocked back.
 
 ### Void
 

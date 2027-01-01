@@ -75,6 +75,10 @@ public class Stars {
             return;
         }
         if (isFrozen(p) || stun.isHeld(p)) return;
+        if (stars.get(type).useAgain(p, ability, now())) {
+            show(p);
+            return;
+        }
         if (cooldowns.secondsLeft(id, type, ability) > 0) {
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.7f);
             p.playSound(p.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 0.2f, 1.8f);
@@ -122,9 +126,9 @@ public class Stars {
         return scorch.isAfterburn();
     }
 
-    /** Supersonic Instinct: whether this player just avoided a hit. */
-    public boolean dodge(Player p) {
-        return velocity.dodge(p, now());
+    /** Supersonic Instinct: whether this player just avoided a hit. The attacker is null if it wasn't a living thing. */
+    public boolean dodge(Player p, LivingEntity attacker, double damage) {
+        return velocity.dodge(p, attacker, damage, now());
     }
 
     /** Call when the player's star changes, or when they die or leave. */
