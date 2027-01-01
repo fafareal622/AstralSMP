@@ -254,7 +254,7 @@ class RulesTest {
                 Glyphs.cooldowns(StarType.VOID, Glyphs.ACTIVE, 300), Glyphs.cooldowns(StarType.FIRE, 0, 150, 420),
                 Glyphs.cooldowns(StarType.BLOOD, 0, 150, Glyphs.ACTIVE))) {
             int width = PlainTextComponentSerializer.plainText().serialize(overlay).chars()
-                    .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xEA00 ? 32 : 9).sum();
+                    .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xEA00 || c >= 0xE640 && c <= 0xE89A ? 32 : 9).sum();
             assertEquals(0, width);
         }
     }

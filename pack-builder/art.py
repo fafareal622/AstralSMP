@@ -2,7 +2,7 @@
 """Draws the art the Rust pack builder can't: run `python3 pack-builder/art.py` (needs Pillow),
 commit what changes under assets/generated, then build the pack as usual. Glyph codes must match the Java."""
 import json, math, os, random, shutil
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFilter
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "generated")
 W, H, Y = 182, 34, 10          # glyph size, and the row where the Ocean bar starts
@@ -726,164 +726,125 @@ def black_hole():
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
 
 # ---- Blood star ----
-# Two straight rails with blood winding along them, wings sweeping up from both ends and a four-pointed
-# star in the middle. Blood flows outwards from the star.
+# Pixel art with one image pixel for each interface pixel, like Minecraft's own: a few flat colours,
+# hard edges, light from the upper left. Two rails with blood winding along them, a wing at each end, the
+# left one upside down, and a four-pointed star in the middle that blood flows outwards from.
 BUP, BEND = 28, 58                 # reach above the middle, and how far the blood can flow to each side
-BAR_X, BAR_Y = 64, 5.5             # half the size of the bar between the wings
-GORE, CLOTTED, FRESH, PINK, IRON = (176,8,26), (84,0,12), (236,34,44), (255,150,150), (34,10,16)
+BAR_X, BAR_Y = 64, 5               # half the size of the bar between the wings
+GORE, CLOTTED, FRESH, PINK = (176,8,26), (84,0,12), (236,34,44), (255,150,150)
 HW, HUP, HLOW = 28, 13, 11         # the star's glyph
-REACH = 32                          # how far the wings and the glow can reach above and below the middle
-FLOWS = 12                          # frames of the flowing blood, one interface pixel apart
+REACH = 32                         # how far the wings and the glow can reach above and below the middle
+FLOWS = 12                         # frames of the flowing blood, one interface pixel apart
 BEATS, GLOWS = 8, 16               # sizes of the star in the middle, and strengths of the glow
-FINE = 12                          # shapes are drawn this many times bigger, then shrunk to smooth their edges
+# From shadow to light. Shadows lean to purple and lights to orange
+TONES = {"#": (24,6,16), "d": (70,10,30), "m": (126,16,34), "l": (190,26,38), "h": (236,70,62), "w": (255,186,160)}
 
-class Sketch:
-    """Smooth shapes in interface pixels from the middle of the bar."""
+class Canvas:
+    """Whole interface pixels, counted from the middle of the bar."""
     def __init__(self, width, up, low):
-        self.size, self.cx, self.cy = (width, up+low), width/2, up
-        self.img = Image.new("RGBA", (width*FINE, (up+low)*FINE)); self.d = ImageDraw.Draw(self.img)
-    def at(self, points): return [((x+self.cx)*FINE, (y+self.cy)*FINE) for x, y in points]
-    def shape(self, points, col, a=255): self.d.polygon(self.at(points), fill=col+(a,))
-    def line(self, points, col, width): self.d.line(self.at(points), fill=col+(255,), width=max(1, round(width*FINE)), joint="curve")
-    def done(self):
-        small = self.img.convert("RGBa").resize((self.size[0]*VD, self.size[1]*VD), Image.BOX).convert("RGBA")
-        small.putalpha(small.getchannel("A").point(lambda a: 0 if a < 40 else a))
-        return small
+        self.img = Image.new("RGBA", (width, up+low)); self.cx, self.cy = width//2, up
+    def dot(self, x, y, tone):
+        x += self.cx; y += self.cy
+        if 0 <= x < self.img.width and 0 <= y < self.img.height: self.img.putpixel((x, y), TONES[tone] + (255,))
+    def shape(self, pixels):
+        """Lays down a shape with a dark line around it."""
+        for x, y in pixels:
+            for near_ in ((x+1,y), (x-1,y), (x,y+1), (x,y-1)):
+                if near_ not in pixels: self.dot(*near_, "#")
+        for (x, y), tone in pixels.items(): self.dot(x, y, tone)
+    def done(self): return self.img.resize((self.img.width*VD, self.img.height*VD), Image.NEAREST)
 
-def smooth(points):
-    """A soft curve through every point."""
-    p = [points[0]] + points + [points[-1]]; out = []
-    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
-        for k in range(8):
-            t = k/8
-            out.append(tuple(.5*(2*b[i] + (c[i]-a[i])*t + (2*a[i]-5*b[i]+4*c[i]-d[i])*t*t + (3*b[i]-a[i]-3*c[i]+d[i])*t**3) for i in (0, 1)))
-    return out + [points[-1]]
+def curve(a, b, c, n=40):
+    return [tuple((1-t)**2*p + 2*t*(1-t)*q + t*t*r for p, q, r in zip(a, b, c)) for t in (i/n for i in range(n+1))]
 
-def bar_gap(x, y): return math.hypot(max(0, abs(x)-BAR_X), max(0, abs(y)-BAR_Y))
+def feather(path, width, tones, blunt=False):
+    """The pixels of one feather along a path. Its lit side faces the upper left."""
+    out = {}; xs, ys = zip(*path); n = len(path)-1
+    for x in range(math.floor(min(xs)-width-1), math.ceil(max(xs)+width+1)):
+        for y in range(math.floor(min(ys)-width-1), math.ceil(max(ys)+width+1)):
+            px, py = x+.5, y+.5
+            gap, i = min((math.hypot(px-a, py-b), i) for i, (a, b) in enumerate(path)); t = i/n
+            reach = width*((1-t**5)**.5 if blunt else max(.25, min(1, .7+t)*(1-t**2.6))) + (.3 if not blunt else 0)
+            if gap > reach or (i in (0, n) and gap > .8): continue
+            side = ((px-path[i][0])*-.5 + (py-path[i][1])*-.86)/max(.1, width)
+            out[x, y] = tones[2] if side > .22 else tones[1] if side > -.3 else tones[0]
+    return out
+
+def wing(c, put):
+    """One wing, drawn for the right end. `put` moves it into place, so that the light still falls from above."""
+    def add(a, b, d, width, tones, blunt=False): c.shape(feather([put(*p) for p in curve(a, b, d)], width, tones, blunt))
+    # long feathers, the longest first
+    add((58,6), (86,7), (87.5,-23.5), 2.9, "dml")
+    add((58,4), (80,3), (81.5,-20.5), 2.7, "dml")
+    add((58,2), (74,0), (74.5,-15.5), 2.5, "dml")
+    add((57,-1), (67,-2.5), (69.5,-10.5), 2.2, "dml")
+    # two reaching back into the bar
+    add((67,-1), (59,-2.5), (51,-.5), 1.7, "mlh"); add((67,4), (59,2.5), (52,4.5), 1.7, "mlh")
+    # short round ones over the shoulder
+    for a, b, d in (((76,3), (80.5,0), (82.5,-7.5)), ((69.5,5.5), (74.5,2.5), (76.5,-5)), ((62,7), (67.5,4), (70,-2))): add(a, b, d, 2.9, "mlh", True)
+    # the front edge
+    add((54,8), (74,10.5), (84.5,-3.5), 1.6, "mlh")
+
+# Where the blood winding along each rail turns, drawn by eye: how far along, and how far off the rail
+WINDING = (((-66,0),(-58,-1),(-51,1),(-42,-2),(-33,1),(-27,0),(-19,-2),(-10,1),(-3,0),(8,-1),(15,1),(22,-2),(32,-1),(38,1),(47,-2),(55,1),(66,0)),
+           ((-66,0),(-57,1),(-49,-1),(-43,1),(-32,2),(-24,-1),(-14,1),(-6,0),(5,1),(13,-1),(21,2),(29,1),(36,-1),(46,2),(54,-1),(60,1),(66,0)))
 
 def blood_back():
     """The black inside of the bar, with a faint red glow around it."""
     def paint(x, y):
-        gap = bar_gap(x, y)
+        gap = math.hypot(max(0, abs(x)-BAR_X), max(0, abs(y)-BAR_Y))
         if gap == 0: return [((0,0,0), 1)]
         return [((130,0,16), .28*clamp(1-gap/4)**1.6)] if gap < 4 else []
     return layer(182, BUP, VLOW, paint)
 
-# Each long feather as its outer and inner edge, both from the root to the tip
-PLUMES = (
-    ([(-52,7.3), (-57,9), (-66,8.5), (-75,4.6), (-82.5,-3.2), (-86.8,-14), (-87.6,-25.5)], [(-60,2), (-69,.6), (-75,-4.4), (-81,-13), (-87.6,-25.5)]),
-    ([(-64,5), (-72,2), (-79,-5), (-82.6,-12), (-83.2,-19.5)], [(-63,0), (-70,-2), (-75.6,-7.4), (-79.6,-13), (-83.2,-19.5)]),
-    ([(-63,2), (-70,-.6), (-76,-6.4), (-78.6,-12), (-78.4,-20)], [(-62,-3), (-69,-4.4), (-73.2,-9), (-75.8,-13.6), (-78.4,-20)]),
-    ([(-63,0), (-69,-2), (-73.6,-6.6), (-75.2,-11), (-74.8,-16)], [(-61,-4), (-67,-5.2), (-71,-8.6), (-73,-11.8), (-74.8,-16)]),
-    ([(-62,-2), (-68,-4), (-71.6,-7.6), (-72.2,-10.6), (-71,-14.4)], [(-57,-5.2), (-62.6,-5.6), (-67.4,-7.4), (-69.9,-10.4), (-71,-14.4)]))
-
-def plume(s, outer, inner, dark, lit):
-    """One feather: a dark and a lit half with fine barbs, either side of a pale quill."""
-    pick = lambda edge, t: edge[round(t*(len(edge)-1))]
-    mid = [tuple(p*.45 + q*.55 for p, q in zip(pick(outer, k/24), pick(inner, k/24))) for k in range(25)]
-    whole = outer + inner[::-1]
-    s.line(whole + whole[:1], (10,1,4), 1.3)
-    s.shape(outer + mid[::-1], dark); s.shape(inner + mid[::-1], lit)
-    for k in range(4, 22, 2):                                   # barbs lean towards the tip
-        s.line([mid[k], pick(outer, (k+2.4)/24)], mix(dark, (20,0,6), .5), .3)
-        s.line([mid[k], pick(inner, (k+2.4)/24)], mix(lit, dark, .6), .3)
-    s.line(mid[2:-1], (246,128,122), .35)
-
-def quill(s, x, y, angle, length, width, bend, dark, lit):
-    """A short feather from its root."""
-    outer, inner, a = [], [], math.radians(angle)
-    for i in range(13):
-        t = i/12; w = width*(.55 + .45*math.sin(min(1, t*1.8)*math.pi/2))*math.sqrt(max(0, 1-t**3))
-        outer.append((x - math.sin(a)*w, y + math.cos(a)*w)); inner.append((x + math.sin(a)*w, y - math.cos(a)*w))
-        x += math.cos(a)*length/12; y += math.sin(a)*length/12; a += math.radians(bend)/12
-    whole = outer + inner[::-1]; mid = [((p[0]+q[0])/2, (p[1]+q[1])/2) for p, q in zip(outer, inner)]
-    s.line(whole + whole[:1], (10,1,4), 1.1)
-    s.shape(outer + mid[::-1], dark); s.shape(inner + mid[::-1], lit); s.line(mid[1:-2], (236,110,108), .3)
-
-def wings(s):
-    """A feathered wing sweeping up from each end of the bar, with two feathers reaching back into it."""
-    s.shape([(-55,-5), (-54.6,-1.6), (-56,2), (-55,6), (-66,7), (-72,1), (-66,-5)], (58,3,12))
-    for n, (a, b) in enumerate(PLUMES):
-        light = (0, .2, .1, .3, .2)[n]
-        plume(s, smooth(a), smooth(b), mix((84,4,16), (122,10,26), light), mix((158,14,32), (196,26,42), light))
-    for f in ((-64,-2,12,13.5,1.7,6), (-64,2.4,12,13.5,1.7,10)): quill(s, *f, (122,8,26), (206,30,46))
-    # rows of short feathers over the shoulder, each overlapping the one further out
-    for f in ((-76.5,2.6,-112,9.5,1.7,26), (-72.5,5.2,-122,10.5,1.8,26), (-68,6.8,-132,11,1.9,28), (-63.6,7.4,-142,11,1.9,30)): quill(s, *f, (104,6,22), (180,20,38))
-    for f in ((-73.6,5.2,-128,6.4,1.5,24), (-70,6.8,-138,6.8,1.6,24), (-66,7.8,-148,7,1.6,24), (-61.6,8,-156,7.2,1.6,24), (-57,7.8,-164,7,1.5,20)): quill(s, *f, (140,10,30), (222,46,56))
-    # the front edge of the wing
-    front = smooth([(-52,7.3), (-57,8.8), (-66,8.2), (-75,4.4), (-82.2,-3.4)])
-    s.line(front, (10,1,4), 2.2); s.line(front, (176,20,38), 1.2); s.line([(x+.1, y-.3) for x, y in front], (250,120,114), .35)
-
-def winding(x, top):
-    """Where the blood winding along a rail is, above or below it."""
-    k = 0 if top else 2.1
-    return (1.25*math.sin(abs(x)/3.7 + k) + .5*math.sin(abs(x)/2.1 + 1 + k*2))*clamp((66-abs(x))/8)
-
 def blood_frame():
     """The rails, the blood winding along them, then the wings."""
-    s = Sketch(182, REACH, REACH)
-    for y in (-BAR_Y, BAR_Y):
-        s.line([(-BAR_X,y), (BAR_X,y)], (18,3,8), 1.9); s.line([(-BAR_X,y), (BAR_X,y)], (122,26,38), .9)
-        vein = [(x/2, y + winding(x/2, y < 0)) for x in range(-130, 131)]
-        s.line(vein, (18,2,7), 2.0); s.line(vein, GORE, 1.15); s.line([(x, v-.25) for x, v in vein], (246,70,74), .4)
-    wing = Sketch(182, REACH, REACH); wings(wing); wing = wing.done()
-    img = s.done()
-    img.alpha_composite(ImageOps.mirror(wing))
-    img.alpha_composite(ImageOps.flip(wing).crop((0, 0, wing.width, wing.height-VD)), (0, VD))   # upside down, clear of the cooldowns
-    return img
+    c = Canvas(182, REACH, REACH)
+    for rail, turns in zip((-6, 5), WINDING):
+        c.shape({(x, rail): "d" for x in range(-BAR_X, BAR_X)})
+        vein = {}
+        for x in range(-65, 65):
+            (x0, y0), (x1, y1) = next((a, b) for a, b in zip(turns, turns[1:]) if a[0] <= x < b[0])
+            y = rail + round(y0 + (y1-y0)*(.5 - .5*math.cos(math.pi*(x-x0)/(x1-x0))))
+            vein[x, y] = "h" if y < rail and x % 5 else "l"; vein.setdefault((x, y+1), "m")
+        c.shape(vein)
+    wing(c, lambda x, y: (x, y))
+    wing(c, lambda x, y: (-x, 1-y))                             # upside down, and a touch lower, clear of the cooldowns
+    return c.done()
 
-def blood_flow(frame):
-    """The full bar of blood. It flows outwards, and repeats after FLOWS frames."""
-    swirl = cloud(77, 4)
-    bands = ((-5,(120,4,18)), (-3.4,(196,16,32)), (-2.2,(244,84,84)), (-1,(222,36,46)), (1.6,(150,4,20)), (5,(70,0,10)))
-    def paint(x, y):
-        side = abs(x)
-        if abs(y) > BAR_Y-.4 or side > BEND+1: return []
-        y = min(4.99, max(-4.99, y))
-        c = next(mix(a, b, (y-y0)/(y1-y0)) for (y0,a), (y1,b) in zip(bands, bands[1:]) if y <= y1)
-        n = swirl(y/3 + 9, (side - frame)/3)*.6 + .4*(.5 + .5*math.sin((side - frame)/12*2*math.pi + y*.8))
-        c = mix(c, CLOTTED, .5*clamp((n-.55)*3)); c = mix(c, (255,130,122), .35*clamp((.34-n)*4))
-        return [(c, 1)]
-    return layer(182, 6, 11, paint)
-
-def blood_edge(y, frame):
-    """The blood ends in a round, uneven edge that ripples as it flows."""
-    return -2.6*(abs(y)/BAR_Y)**3 + .55*math.sin(y*1.7 + frame*2*math.pi/FLOWS)
+# Twelve pixels of blood, which repeat along the bar
+BLOOD = ("mmmmmmmmmmmm", "llllllmmllll", "lhhhhhllllll", "llllhhllllhl", "llllllllllll",
+         "llllllllllll", "lmmmllllllll", "mmmmmmllllmm", "mmmmmmmmmmmm", "ddddmmddmmdd")
+BLOOD_END = ((4,3,2,1,1,0,0,1,2,3), (4,2,1,1,0,0,1,1,1,3), (3,2,2,1,0,1,1,0,2,4))   # how ragged its end is, in turns
 
 def blood_fills():
-    """Each level is cut out of the full bar, with a bright edge where the blood ends."""
+    """Each level of blood in each frame. It flows outwards, with a bright edge where it ends."""
     for frame in range(FLOWS):
-        full = blood_flow(frame); w = full.width
         for level in range(101):
-            img = Image.new("RGBA", full.size)
-            reach = 5 + (BEND-5)*level/100 if level else -9
-            for j in range(VD, 11*VD):
-                end = reach + blood_edge((j+.5)/VD - 6, frame)
-                half = round(end*VD)
-                if half <= 0 or full.getpixel((w//2, j))[3] == 0: continue
-                img.paste(PINK + (255,), (w//2-half, j, w//2+half, j+1))
-                img.paste(full.crop((w//2-half+2, j, w//2+half-2, j+1)), (w//2-half+2, j))
-            yield from halves(img)
+            c = Canvas(182, 6, 11); reach = round(5 + (BEND-5)*level/100) if level else 0
+            for row, tones in enumerate(BLOOD):
+                end = reach - BLOOD_END[frame//4][row]
+                for side in range(max(0, end)):
+                    tone = "w" if side == end-1 and 0 < row < 9 else "h" if side == end-1 else tones[(side-frame) % 12]
+                    c.dot(side, row-5, tone); c.dot(-1-side, row-5, tone)
+            yield from halves(c.done())
 
 def blood_spark(beat, full):
     """The four-pointed star in the middle. It swells and glows with each heartbeat."""
-    t = beat/(BEATS-1); glow = .85*t; size = .88 + .12*t
-    def halo(x, y):
-        gap = math.hypot(x, y)
-        return [(FRESH, clamp(glow*.8 + (.35 if full else 0))*clamp(1 - gap/11)**1.5)]
-    img = layer(HW, HUP, HLOW, halo)
-    s = Sketch(HW, HUP, HLOW)
-    tips = [(0,-10.4*size), (11*size,0), (0,9.4*size), (-11*size,0)]
-    def side(a, b): return [tuple((1-t)**2*p + 2*t*(1-t)*(p+q)*.17 + t*t*q for p, q in zip(a, b)) for t in (k/12 for k in range(13))]
-    edges = [side(tips[k], tips[(k+1) % 4]) for k in range(4)]; whole = sum(edges, [])
-    s.line(whole + whole[:1], (14,1,6), 1.8)
-    lift = lambda c: mix(c, (255,120,112), glow*.3 + (.18 if full else 0))
-    for k, edge in enumerate(edges):                            # every point is cut like a gem: one face lit, one dark
-        s.shape(edge[:7] + [(0,0)], lift(((122,6,22), (214,26,42), (92,2,16), (255,104,100))[k]))
-        s.shape(edge[6:] + [(0,0)], lift(((150,10,28), (116,4,20), (176,14,32), (226,40,52))[k]))
-    core = [(0,-2.5), (2.5,0), (0,2.5), (-2.5,0)]
-    s.shape(core, lift((255,150,142))); s.shape([(0,-1.3), (1.3,0), (0,1.3), (-1.3,0)], (255,232,224))
-    img.alpha_composite(s.done())
+    t = beat/(BEATS-1); long = 7 + round(2*t)
+    img = layer(HW, HUP, HLOW, lambda x, y: [(FRESH, clamp(.7*t + (.35 if full else 0))*clamp(1 - math.hypot(x, y)/11)**1.5)])
+    c = Canvas(HW, HUP, HLOW); gem = {}
+    for x in range(-12, 12):
+        for y in range(-12, 11):
+            a, b = abs(x+.5), abs(y+.5)
+            if (a/(long+3.5))**.72 + (b/(long+2))**.72 > 1: continue
+            # every point is cut like a gem, with one face to the light and one away from it
+            flat, faces = a > b, {(True, True): "hl", (False, True): "ml", (True, False): "lm", (False, False): "dd"}
+            gem[x, y] = faces[x < 0, y < 0][0 if flat else 1]
+            if a+b < 4: gem[x, y] = "h"
+            if a+b < 2 or (x, y) in ((-2,-1), (-1,-2)): gem[x, y] = "w"
+    if full or t > .8: gem = {at: {"d":"m","m":"l","l":"h","h":"h","w":"w"}[tone] for at, tone in gem.items()}
+    c.shape(gem); img.alpha_composite(c.done())
     return wide(img)
 
 def blood_glows():
@@ -986,15 +947,15 @@ add("blood_glow", list(blood_glows()), 4, VMID+REACH, 0xED20, VD)
 add("bio_hearts", [bio_hearts(n) for n in range(21)], 3, -26, 0xED40)     # exactly over the player's own hearts
 add("blood_fill", list(blood_fills()), 16, VMID+6, 0xEE00, VD)
 
-def symbol(rows, colours, name, code):
-    """An 8x8 cooldown icon."""
+def symbol(rows, colours, name, code, lift=0):
+    """An 8x8 cooldown icon, which can be lifted above where the others are."""
     img = Image.new("RGBA", (8,8))
     for y, row in enumerate(rows):
         for x, c in enumerate(row):
             if c != ".": img.putpixel((x,y), colours[c]+(255,))
     if img.getpixel((7,0))[3] == 0: img.putpixel((7,0), (0,0,0,1))
     # Minecraft needs height >= ascent, so pad below, as the other cooldown symbols are
-    resized(padded(img, 28), 28, 28, name, code)
+    resized(padded(img, 28+lift), 28+lift, 28+lift, name, code)
 
 for i, rows in enumerate((
         ["..#.#...",".#...#..","#.###.#.","..#o#...","..#oo#..",".#.##.#.","#......#","........"],
@@ -1009,7 +970,7 @@ for i, rows in enumerate((                             # Heart Accumulation, Bio
         [".##.##..","#oo#oo#.","#ooooo#w",".#ooo#ww","..#o#www","...#..w.","......w.","......w."],
         ["#......o",".#....o.","..#wwo..","...oo...","..oww#..",".o....#.","o......#","........"],
         ["......ww",".....ww.","....ww..","o..ww...",".oww....","..oo....",".#.#o...","#...#..."])):
-    symbol(rows, {"#": GORE, "o": FRESH, "w": (226,150,255) if i == 1 else PINK}, f"blood_icon{i}", 0xE947+i)
+    symbol(rows, {"#": GORE, "o": FRESH, "w": (226,150,255) if i == 1 else PINK}, f"blood_icon{i}", 0xE947+i, 3)
 resized(edges(), 144, 69, "edges", 0xE920)             # drawn as a title
 
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)

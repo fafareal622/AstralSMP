@@ -27,6 +27,9 @@ const RAISE: i32 = 16;
 // First character of each set of images. These must match the plugin.
 const ICONS: u32 = 0xE900;
 const FLASHBANG: u32 = 0xE910;
+/// The Blood star's cooldowns are this many pixels higher than the others
+const LIFT: u32 = 3;
+const RAISED_TIMERS: u32 = 0xE640;
 const SPACES: u32 = 0xF820; // 8 positive powers of two, then 8 negative ones from 0xF830
 
 #[derive(Default)]
@@ -146,6 +149,13 @@ fn build() -> Result<Pack> {
     }
     let timers: Vec<_> = (0..=symbols::ACTIVE).map(symbols::timer).collect();
     pack.add_sheet("timers", &timers, 16, 0xEA00, symbol_ascent, symbols::DETAIL)?;
+    // The same a little higher, clear of the Blood bar. Minecraft needs height >= ascent, so these are padded below
+    let raised: Vec<_> = timers.iter().map(|timer| {
+        let mut image = RgbaImage::new(timer.width(), timer.height() + LIFT * symbols::DETAIL);
+        imageops::replace(&mut image, timer, 0, 0);
+        image
+    }).collect();
+    pack.add_sheet("timers_raised", &raised, 16, RAISED_TIMERS, symbol_ascent + LIFT as i32, symbols::DETAIL)?;
     // How full the Void bar is, written below it
     let percents: Vec<_> = (0..=100).map(symbols::percent).collect();
     pack.add_sheet("percent", &percents, 16, 0xE410, 4, symbols::DETAIL)?;
@@ -176,7 +186,8 @@ fn cooldown_font_supports_both_plugin_formats() {
             let chars = chars.as_str().unwrap();
             let w = sheet.width() / chars.chars().count() as u32;
             for (column, ch) in chars.chars().enumerate() {
-                let label = matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{E940}'..='\u{E949}' | '\u{EA00}'..='\u{EC5A}');
+                let label = matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{E940}'..='\u{E949}' | '\u{E640}'..='\u{E89A}' | '\u{EA00}'..='\u{EC5A}');
+                let lift = if matches!(ch, '\u{E947}'..='\u{E949}' | '\u{E640}'..='\u{E89A}') { LIFT } else { 0 };
                 let bar = matches!(ch, '\u{E402}'..='\u{E409}' | '\u{E410}'..='\u{E474}'
                     | '\u{E480}'..='\u{E54B}' | '\u{E550}'..='\u{E56F}' | '\u{E590}'..='\u{E591}' | '\u{E5E0}'..='\u{E605}' | '\u{E610}'..='\u{E611}' | '\u{E620}'..='\u{E621}' | '\u{E598}'..='\u{E59D}' | '\u{E5A0}'..='\u{E5D6}' | '\u{ED00}'..='\u{ED54}' | '\u{EE00}'..='\u{F777}');
                 if !label && !bar {
@@ -184,8 +195,8 @@ fn cooldown_font_supports_both_plugin_formats() {
                 }
                 let detail = h / provider["height"].as_u64().unwrap() as u32;
                 if label {
-                    assert_eq!(provider["ascent"], 28);
-                    assert_eq!(h, symbols::HEIGHT * detail);
+                    assert_eq!(provider["ascent"], 28 + lift);
+                    assert_eq!(h, (symbols::HEIGHT + lift) * detail);
                 }
                 // Minecraft trims transparent columns, then adds a one-pixel gap.
                 let right = (0..w).rev().find(|x| (0..h).any(|y| {
@@ -200,7 +211,7 @@ fn cooldown_font_supports_both_plugin_formats() {
     assert_eq!(advances[&'-'], 6);
     assert_eq!(advances[&'\u{E904}'], 25);
     for ch in '\u{E900}'..='\u{E903}' { assert_eq!(advances[&ch], 9); }
-    for ch in '\u{EA00}'..='\u{EC5A}' { assert_eq!(advances[&ch], 32); }
+    for ch in ('\u{EA00}'..='\u{EC5A}').chain('\u{E640}'..='\u{E89A}') { assert_eq!(advances[&ch], 32); }
     for ch in ('\u{E940}'..='\u{E941}').chain('\u{E944}'..='\u{E949}') { assert_eq!(advances[&ch], 9); }
     // The widths Glyphs.voidBar relies on
     for ch in ('\u{E550}'..='\u{E56F}').chain('\u{E480}'..='\u{E54B}') { assert_eq!(advances[&ch], 92); }
@@ -209,7 +220,7 @@ fn cooldown_font_supports_both_plugin_formats() {
     // And Glyphs.fireBar
     for ch in ('\u{E590}'..='\u{E591}').chain('\u{E598}'..='\u{E59D}').chain('\u{E5E0}'..='\u{E605}').chain('\u{E610}'..='\u{E611}').chain('\u{E620}'..='\u{E621}') { assert_eq!(advances[&ch], 92); }
     for ch in '\u{E5A0}'..='\u{E5D6}' { assert_eq!(advances[&ch], 105); }
-    // And Glyphs.bloodBar, bloodDrop and bioHearts
+    // And Glyphs.bloodBar and bioHearts
     for ch in ('\u{ED00}'..='\u{ED03}').chain('\u{ED20}'..='\u{ED3F}').chain('\u{EE00}'..='\u{F777}') { assert_eq!(advances[&ch], 92); }
     for ch in '\u{ED04}'..='\u{ED13}' { assert_eq!(advances[&ch], 29); }
     for ch in '\u{ED40}'..='\u{ED54}' { assert_eq!(advances[&ch], 82); }
