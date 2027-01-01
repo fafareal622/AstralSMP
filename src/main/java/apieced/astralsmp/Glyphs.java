@@ -22,7 +22,7 @@ public final class Glyphs {
     // The Fire bar's layers, as halves like the Void bar's apart from the small bar. Its last four are for a full one
     private static final int FIRE_BACK = 0xE610, FIRE_FRAME = 0xE620, FIRE_SLIDE = 0xE5E0, FIRE_FILL = 0xE590, FIRE_FLASH = 0xE598, FIRE_METER = 0xE5A0;
     // The Blood bar's layers. The filling has 101 levels, four times over so that it flows, as halves
-    private static final int BLOOD_BACK = 0xED00, BLOOD_FRAME = 0xED02, BLOOD_BLADE = 0xED04, BLOOD_FLASH = 0xED10,
+    private static final int BLOOD_BACK = 0xED00, BLOOD_FRAME = 0xED02, BLOOD_HEART = 0xED04, BLOOD_FLASH = 0xED10,
             BLOOD_DROP = 0xED20, BIO_HEARTS = 0xED40, BLOOD_FILL = 0xEE00;
     private static final int TIMER = 0xEA00, FLASHBANG = 0xE910;
     /** The longest cooldown the pack can show, in seconds. The labels for no dust and in use follow it. */
@@ -60,7 +60,7 @@ public final class Glyphs {
 
     /** Lays a star's two or three cooldowns over a finished bar, spread evenly, without changing the total width. */
     public static Component cooldowns(StarType star, int... states) {
-        int edge = star == StarType.BLOOD ? 24 : states.length > 2 ? 18 : 6; // clear of the feathers and flames at the ends
+        int edge = star == StarType.BLOOD ? 24 : states.length > 2 ? 18 : 6; // clear of the wings and flames at the ends
         TextComponent.Builder out = Component.text().append(shift(-BAR_WIDTH));
         int at = 0;
         for (int i = 0; i < states.length; i++) {
@@ -129,26 +129,26 @@ public final class Glyphs {
     }
 
     /**
-     * The Blood bar: the empty capsule, the blood in it, its rim and feathers, the flash, the blade, then how full it is.
+     * The Blood bar: the empty capsule, the blood in it, its rim and wings, the flash, the heart, then how full it is.
      *
      * @param level from 0 to 100
-     * @param racing whether the blade pulses fast
+     * @param racing whether the heart beats fast
      * @param flash which frame of the flash to show, or -1
      */
     static Component bloodBar(int level, int now, boolean racing, int flash) {
-        int flow = now / 3 % 4, blade = 77, number = 77, width = 29; // both are as wide, and centred
+        int flow = now / 3 % 4, heart = 77, number = 77, width = 29; // both are as wide, and centred
         TextComponent.Builder bar = Component.text().append(halves(BLOOD_BACK))
                 .append(shift(-BAR_WIDTH)).append(halves(BLOOD_FILL + 202 * flow + 2 * level))
                 .append(shift(-BAR_WIDTH)).append(halves(BLOOD_FRAME));
         if (flash >= 0) bar.append(shift(-BAR_WIDTH)).append(halves(BLOOD_FLASH + 2 * flash));
-        return bar.append(shift(blade - BAR_WIDTH)).append(image(BLOOD_BLADE + heartbeat(now, racing) + (level == 100 ? 4 : 0)))
-                .append(shift(number - blade - width))
+        return bar.append(shift(heart - BAR_WIDTH)).append(image(BLOOD_HEART + heartbeat(now, racing) + (level == 100 ? 4 : 0)))
+                .append(shift(number - heart - width))
                 .append(image(VOID_PERCENT + level).color(TextColor.lerp(level / 100f,
                         TextColor.color(0xFFB3B3), TextColor.color(0xFF3B46))))
                 .append(shift(BAR_WIDTH - number - width)).build();
     }
 
-    /** How brightly the blade glows, from 0 to 3: two quick beats, then a rest. */
+    /** How big the heart is, from 0 to 3: two quick beats, then a rest. */
     static int heartbeat(int now, boolean racing) {
         int at = now % (racing ? 12 : 24);
         return switch (at) {
