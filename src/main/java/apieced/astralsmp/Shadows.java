@@ -390,6 +390,8 @@ public class Shadows implements Listener {
             d.setViewRange(4f);
             d.setInterpolationDuration(10);
             d.setTransformation(size(0.2f, 0));
+            // the pack draws a smooth ball on a square that has to face the camera, and turns its clouds itself
+            if (plugin.settings().resourcePack()) d.setBillboard(Display.Billboard.CENTER);
             d.addScoreboardTag(Combat.GHOST);
         });
         holes.add(hole);
@@ -408,7 +410,7 @@ public class Shadows implements Listener {
         if (h.age % 10 == 1) {
             // grows as it opens, and turns for as long as it lasts
             h.core.setInterpolationDelay(0);
-            h.core.setTransformation(size(3.2f, (h.age / 10 + 1) * 1.3f));
+            h.core.setTransformation(size(3.2f, plugin.settings().resourcePack() ? 0 : (h.age / 10 + 1) * 1.3f));
         }
         // An accretion disc spiralling inwards, tilted a little
         for (int arm = 0; arm < 4; arm++) {

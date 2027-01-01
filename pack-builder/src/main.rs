@@ -138,6 +138,9 @@ fn build() -> Result<Pack> {
     // Minecraft 26.3's own text shader, with a few lines that draw the dark screen edges
     pack.files.push(("assets/minecraft/shaders/core/text.vsh".into(), include_bytes!("../assets/text.vsh").to_vec()));
     pack.files.push(("assets/minecraft/shaders/core/text.fsh".into(), include_bytes!("../assets/text.fsh").to_vec()));
+    // And its item shader, with the smooth ball of the Void star's black hole
+    pack.files.push(("assets/minecraft/shaders/core/item.vsh".into(), include_bytes!("../assets/item.vsh").to_vec()));
+    pack.files.push(("assets/minecraft/shaders/core/item.fsh".into(), include_bytes!("../assets/item.fsh").to_vec()));
     add_generated(&mut pack, &Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/generated"))?;
 
     // An ascent of 10 puts the bar where the action bar text is

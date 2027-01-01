@@ -721,7 +721,15 @@ def black_hole():
             elements.append({"from":[x0,y0,z0], "to":[x1,y1,z1], "light_emission":15,
                              "faces":{k:{"uv":v,"texture":"#s"} for k,v in uv.items()}})
     tex.save(f"{ITEMS}/textures/item/black_hole.png")
-    json.dump({"textures":{"s":"astral:item/black_hole","particle":"astral:item/black_hole"},"elements":elements},
+    # item.fsh draws a smooth ball on this square, just big enough to cover the one above. The square itself is
+    # invisible, so that the plain ball is still there if something like Iris replaces the shader
+    mark = Image.new("RGBA", (16,16))
+    for x in range(16):
+        for y in range(16): mark.putpixel((x, y), (137, 42, 200 + x//8 + y//8*2, 0))   # must match item.vsh
+    mark.save(f"{ITEMS}/textures/item/black_hole_mark.png")
+    elements.append({"from":[-16,-16,8], "to":[32,32,8], "light_emission":15,
+                     "faces":{k:{"uv":[1,1,15,15],"texture":"#m"} for k in ("north","south")}})
+    json.dump({"textures":{"s":"astral:item/black_hole","m":"astral:item/black_hole_mark","particle":"astral:item/black_hole"},"elements":elements},
               open(f"{ITEMS}/models/item/black_hole.json","w"))
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
 

@@ -1,4 +1,6 @@
-# Smooth sphere effect (idea, not in the plugin yet)
+# Smooth sphere effect
+
+The Void star's black hole uses it: `item.vsh` and `item.fsh` in `pack-builder/assets`, and `black_hole` in `art.py`.
 
 The look: a perfectly round ball wrapped in soft, blurry teal and dark blue clouds, brighter towards its edge.
 
@@ -13,6 +15,7 @@ References, for reading how it works:
 - https://github.com/theDevJade/shadr (Apache-2.0, shaders on display entities, Paper 1.21.6 to 26.2)
 - https://github.com/Godlander/objmc (MIT, real 3D meshes stored in a texture)
 
-For this plugin: change `item.vsh` and `item.fsh` the way `pack-builder/assets/text.*` already is, mark the square with
-a tint nothing else uses, and draw our own clouds. First candidate: the Void star's `black_hole`, now made of voxels.
-Shaders like these have to be checked again with every Minecraft version, and may not show with Iris shader packs.
+How ours works: the model is a square whose texture is invisible, in a colour nothing else has. The item display turns it
+to the camera, the vertex shader recognises the colour, and the fragment shader draws the ball and its clouds. The plain
+ball of voxels is inside it, and is what you see if something like an Iris shader pack replaces the item shader.
+Both files are copies of Minecraft 26.3's own with parts added, so compare them again with every new Minecraft version.
