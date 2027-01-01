@@ -249,7 +249,7 @@ public class BloodStar implements Star, Listener {
 
     @Override
     public boolean barChanged(UUID id, int now) {
-        return plugin.data().powered(id) != null; // the heart never stops beating
+        return plugin.data().powered(id) != null; // the star in the bar never stops pulsing
     }
 
     @Override

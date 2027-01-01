@@ -726,12 +726,12 @@ def black_hole():
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
 
 # ---- Blood star ----
-# A long glass capsule with blood flowing out from a heart in the middle. Dark feathers hang over its
-# ends, with spikes around them and chains underneath.
-BUP, BEND, BTALL = 24, 62, 2.9     # reach above the middle, and half the length and height of the strip of blood
-CAP_X, CAP_Y = 77, 5.5             # half the size of the capsule around it
+# Two straight rails with blood winding along them, horns curling up from both ends and a four-pointed
+# star in the middle. Blood flows outwards from the star.
+BUP, BEND = 28, 58                 # reach above the middle, and how far the blood can flow to each side
+BAR_X, BAR_Y = 64, 5.5             # half the size of the bar between the horns
 GORE, CLOTTED, FRESH, PINK, IRON = (176,8,26), (84,0,12), (236,34,44), (255,150,150), (34,10,16)
-HW, HUP, HLOW = 28, 13, 11         # the heart's glyph
+HW, HUP, HLOW = 28, 13, 11         # the star's glyph
 DROP_W, DROP_UP, DROP_LOW = 40, 52, 11
 FINE = 12                          # shapes are drawn this many times bigger, then shrunk to smooth their edges
 
@@ -748,151 +748,122 @@ class Sketch:
         small.putalpha(small.getchannel("A").point(lambda a: 0 if a < 40 else a))
         return small
 
-def feather(s, x, y, angle, length, width, bend, shade):
-    """One curved feather from its root, with a dark outline, a lit edge and a quill."""
-    spine, left, right = [], [], []
-    a = math.radians(angle)
-    for i in range(15):
-        t = i/14; w = width*(math.sin(min(1, t*2.2)*math.pi/2)*.6 + .4)*(1-t**1.9)
-        spine.append((x, y)); n = (-math.sin(a), math.cos(a))
-        left.append((x+n[0]*w, y+n[1]*w)); right.append((x-n[0]*w, y-n[1]*w))
-        x += math.cos(a)*length/14; y += math.sin(a)*length/14; a += math.radians(bend)/14
-    whole = left + right[::-1]
-    s.line(whole + whole[:1], (6,1,3), .7)
-    s.shape(whole, mix((15,5,8), (40,7,13), shade))
-    s.shape(left + spine[::-1], mix((34,8,13), (92,13,24), shade))
-    s.line(spine[:12], mix((104,20,30), (190,38,48), shade), .3)
+def smooth(points):
+    """A soft curve through every point."""
+    p = [points[0]] + points + [points[-1]]; out = []
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
+        for k in range(8):
+            t = k/8
+            out.append(tuple(.5*(2*b[i] + (c[i]-a[i])*t + (2*a[i]-5*b[i]+4*c[i]-d[i])*t*t + (3*b[i]-a[i]-3*c[i]+d[i])*t**3) for i in (0, 1)))
+    return out + [points[-1]]
 
-def spike(s, x, y, angle, length, width):
-    """A steel spike, lit from one side, with blood on its tip."""
-    a = math.radians(angle); u, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
-    p = lambda along, out: (x + u[0]*along + n[0]*out, y + u[1]*along + n[1]*out)
-    s.line([p(0,width), p(length,0), p(0,-width), p(0,width)], (16,6,9), 1)
-    s.shape([p(0,width), p(length,0), p(0,0)], (112,92,98)); s.shape([p(0,-width), p(length,0), p(0,0)], (226,212,212))
-    s.shape([p(length*.52,width*.48), p(length,0), p(length*.62,-width*.38)], GORE)
-    s.shape([p(length*.66,0), p(length,0), p(length*.62,-width*.38)], FRESH)
-
-def chain(s, points):
-    """Links along a curve, seen from the front and from the side by turns."""
-    path = []
-    for (x0,y0), (x1,y1) in zip(points, points[1:]):
-        n = max(1, round(math.hypot(x1-x0, y1-y0)*8))
-        path += [(x0+(x1-x0)*i/n, y0+(y1-y0)*i/n) for i in range(n)]
-    step = 17
-    for k, i in enumerate(range(0, len(path)-step, step)):
-        (x0,y0), (x1,y1) = path[i], path[i+step]
-        a = math.atan2(y1-y0, x1-x0); cx, cy = (x0+x1)/2, (y0+y1)/2
-        turn = lambda u, v: (cx + u*math.cos(a) - v*math.sin(a), cy + u*math.sin(a) + v*math.cos(a))
-        if k % 2:
-            s.line([turn(-1.5,0), turn(1.5,0)], (14,6,9), 1.5); s.line([turn(-1.3,0), turn(1.3,0)], (178,120,124), .7)
-        else:
-            oval = [turn(1.55*math.cos(t*math.pi/9), 1.15*math.sin(t*math.pi/9)) for t in range(19)]
-            s.line(oval, (14,6,9), 1.25); s.line(oval, (150,92,98), .6)
-
-def sag(x0, y0, x1, y1, drop): return [(x0+(x1-x0)*t/16, y0+(y1-y0)*t/16 + drop*math.sin(math.pi*t/16)) for t in range(17)]
-
-def drip(s, x, y, long):
-    s.line([(x,y), (x,y+long)], GORE, .8)
-    s.shape([(x + .95*math.cos(t*math.pi/8), y+long + 1.15*math.sin(t*math.pi/8)) for t in range(16)], FRESH)
-
-def capsule_gap(x, y, grow=0):
-    """How far this is outside the capsule. Below 0 is inside it."""
-    return math.hypot(max(0, abs(x) - CAP_X + CAP_Y), y) - CAP_Y - grow
-
-def blood_gap(x, y): return math.hypot(max(0, abs(x)-BEND), max(0, abs(y)-BTALL))
+def bar_gap(x, y): return math.hypot(max(0, abs(x)-BAR_X), max(0, abs(y)-BAR_Y))
 
 def blood_back():
-    """Spikes and chains behind the capsule, and the black inside it."""
-    s = Sketch(182, BUP, VLOW)
-    for angle, long in ((-142,8.5), (-162,9.5), (179,10), (160,9.5), (140,9), (118,7)): spike(s, -75, 0, angle, 5+long, 2.1)
-    for angle, long in ((-74,6.5), (-48,8), (-22,9), (4,9.5), (30,9), (56,8), (82,6.5)): spike(s, 73, 0, angle, 4.5+long, 2.1)
-    chain(s, sag(-60, 5, -38, 5, 5.5)); chain(s, sag(-46, 5, -24, 5, 3.5))
-    chain(s, sag(28, 5, 52, 5, 4.5)); chain(s, sag(45, 5, 69, 6, 6)); chain(s, [(66,5), (66.5,10), (66,15.5)])
-    def inside(x, y):
-        gap = capsule_gap(x, y)
-        if gap > 0: return [((130,0,16), .28*clamp(1-gap/4)**1.6)] if gap < 4 else []
-        return [((0,0,0), 1)]
-    img = s.done(); img.alpha_composite(layer(182, BUP, VLOW, inside))
-    return img
+    """The black inside of the bar, with a faint red glow around it."""
+    def paint(x, y):
+        gap = bar_gap(x, y)
+        if gap == 0: return [((0,0,0), 1)]
+        return [((130,0,16), .28*clamp(1-gap/4)**1.6)] if gap < 4 else []
+    return layer(182, BUP, VLOW, paint)
+
+# Each horn as its outer and inner edge, both from the root to the tip
+HORNS = (
+    ([(-52,7.3), (-57,9), (-66,8.5), (-75,4.6), (-82.5,-3.2), (-86.8,-14), (-87.6,-25.5)], [(-60,2), (-69,.6), (-76.5,-5.4), (-82.6,-14), (-87.6,-25.5)]),
+    ([(-63,2), (-70,-.6), (-77,-7), (-79.4,-12), (-78.4,-19)], [(-62,-3), (-70,-4.4), (-74.6,-9.2), (-77,-13.6), (-78.4,-19)]),
+    ([(-64,-2), (-70,-4), (-74.2,-8), (-73.8,-11.6), (-71.2,-15.2)], [(-58,-5.2), (-63.6,-5.6), (-68.2,-7.8), (-70.4,-11), (-71.2,-15.2)]))
+THORNS = ([(-62,-5.4), (-57.4,-2.6), (-50.6,-.6), (-56,.3), (-61,-.6), (-66,-2)], [(-62,-1), (-58.4,2.6), (-51,5.2), (-57,5.8), (-64,5), (-66,1)])
+
+def horns(s, side):
+    """Three horns curling up from one end of the bar, and thorns reaching back into it."""
+    at = lambda pts: [(side*x, y) for x, y in pts]
+    root = at(smooth([(-60,-5.5), (-66,-4.4), (-71,-1), (-69,4), (-63,7), (-58,6.4), (-61,0), (-60,-5.5)]))
+    parts = [(at(smooth(a)), at(smooth(b))) for a, b in HORNS]; thorns = [at(t) for t in THORNS]
+    for whole in [a + b[::-1] for a, b in parts] + [root] + thorns: s.line(whole + whole[:1], (10,1,4), 1.7)
+    s.shape(root, (92,5,18))
+    for outer, inner in parts:
+        mid = [tuple((p+q)/2 for p, q in zip(outer[round(k*(len(outer)-1)/24)], inner[round(k*(len(inner)-1)/24)])) for k in range(25)]
+        s.shape(outer + inner[::-1], (150,12,30))               # lit on the inside, dark on the outside
+        s.shape(outer + mid[::-1], (84,4,16))
+        s.line(mid[4:-3], (196,32,46), .5); s.line(inner[len(inner)//3:-2], (255,120,116), .5)
+        tip = mid[-1]
+        s.shape([outer[-7], tip, inner[-7]], (232,70,72)); s.shape([mid[-4], tip, inner[-5]], (255,190,182))
+    for t in thorns:
+        s.shape(t, (150,12,30)); s.shape(t[1:4], (232,70,72)); s.line(t[:3], (255,120,116), .4)
+
+def winding(x, top):
+    """Where the blood winding along a rail is, above or below it."""
+    k = 0 if top else 2.1
+    return (1.25*math.sin(abs(x)/3.7 + k) + .5*math.sin(abs(x)/2.1 + 1 + k*2))*clamp((66-abs(x))/8)
 
 def blood_frame():
-    """The capsule's thin steel rim and its shine, then the feathers over both ends."""
-    def rim(x, y):
-        gap = capsule_gap(x, y); out = []
-        if -1.1 < gap <= .9: out.append(((18,5,9), 1))
-        if -.75 < gap <= .25: out.append((mix((250,214,210), (142,40,50), clamp((y+5)/9)), 1))
-        return out
-    img = layer(182, BUP, VLOW, rim)
+    """The rails, the blood winding along them, then the horns."""
     s = Sketch(182, BUP, VLOW)
-    # the left wing: long feathers falling past the end, short ones over its shoulder, and a crest
-    for f in ((-79,-9,128,23,1.7,-58,.1), (-77,-9,118,24.5,1.8,-46,.35), (-75,-8,110,23.5,1.8,-40,.1), (-73,-8,103,22,1.8,-34,.45),
-              (-71,-7,96,21,1.7,-28,.15), (-69,-7,88,17,1.6,-22,.5), (-67,-6,78,13,1.5,-16,.2),
-              (-79,-10,-172,8,1.3,58,.1), (-79,-11,-150,10,1.4,50,.4), (-78,-12,-128,11,1.4,40,.1), (-76,-12,-106,9.5,1.3,24,.45),
-              (-80,-12,118,13,1.6,-40,.75), (-78,-12,104,15,1.7,-34,.95), (-76,-11,92,14,1.7,-28,.7), (-74,-10,80,12,1.6,-22,.95),
-              (-72,-9,66,10,1.5,-14,.7), (-79,-13,70,8,1.5,-30,1), (-77,-13,50,8,1.4,-18,.85)): feather(s, *f)
-    # the right wing curls up and back over its end
-    for f in ((74,-5,-8,25,1.6,-128,.1), (74,-5,-14,22,1.6,-112,.4), (75,-5,-22,19,1.6,-92,.15), (75,-5,-34,16.5,1.5,-70,.5),
-              (76,-5,-50,14,1.5,-44,.2), (77,-5,-70,11,1.4,-14,.55), (73,-5,-4,12,1.6,-50,.8), (74,-4,-16,9,1.5,-36,1), (73,-5,-30,8,1.4,-30,.7)): feather(s, *f)
-    for x, y, long in ((-72,10,2.8), (-54,5.8,4.2), (-31,5.8,2.6), (33,5.8,3.4), (58,5.8,2.4), (73,5.6,4.5)): drip(s, x, y, long)
-    img.alpha_composite(s.done())
-    return img
+    for y in (-BAR_Y, BAR_Y):
+        s.line([(-BAR_X,y), (BAR_X,y)], (18,3,8), 1.9); s.line([(-BAR_X,y), (BAR_X,y)], (122,26,38), .9)
+        vein = [(x/2, y + winding(x/2, y < 0)) for x in range(-130, 131)]
+        s.line(vein, (18,2,7), 2.0); s.line(vein, GORE, 1.15); s.line([(x, v-.25) for x, v in vein], (246,70,74), .4)
+    for side in (-1, 1): horns(s, side)
+    return s.done()
 
 def blood_flow(frame):
-    """The full strip: blood with the sheen of polished metal. It flows outwards, and repeats after four frames."""
+    """The full bar of blood. It flows outwards, and repeats after four frames."""
     swirl = cloud(77, 4)
-    bands = ((-2.9,(96,2,14)), (-2.0,(190,14,30)), (-1.0,(255,128,122)), (-.2,(232,44,52)), (1.1,(150,4,20)), (2.9,(64,0,10)))
+    bands = ((-5,(120,4,18)), (-3.4,(196,16,32)), (-2.2,(244,84,84)), (-1,(222,36,46)), (1.6,(150,4,20)), (5,(70,0,10)))
     def paint(x, y):
-        if blood_gap(x, y): return []
-        side = abs(x); y = min(2.89, max(-2.89, y))
+        side = abs(x)
+        if abs(y) > BAR_Y-.4 or side > BEND+1: return []
+        y = min(4.99, max(-4.99, y))
         c = next(mix(a, b, (y-y0)/(y1-y0)) for (y0,a), (y1,b) in zip(bands, bands[1:]) if y <= y1)
         n = swirl(y/3 + 9, (side - frame*3)/3)*.6 + .4*(.5 + .5*math.sin((side - frame*3)/12*2*math.pi + y*.8))
-        c = mix(c, CLOTTED, .45*clamp((n-.55)*3)); c = mix(c, (255,150,140), .4*clamp((.34-n)*4))
+        c = mix(c, CLOTTED, .5*clamp((n-.55)*3)); c = mix(c, (255,130,122), .35*clamp((.34-n)*4))
         return [(c, 1)]
     return layer(182, BUP, VLOW, paint)
 
+def blood_edge(y, frame):
+    """The blood ends in a round, uneven edge that ripples as it flows."""
+    return -2.6*(abs(y)/BAR_Y)**3 + .55*math.sin(y*1.7 + frame*math.pi/2)
+
 def blood_fills():
-    """Each level is cut out of the full strip, with a bright edge where the blood ends."""
+    """Each level is cut out of the full bar, with a bright edge where the blood ends."""
     for frame in range(4):
         full = blood_flow(frame)
         for level in range(101):
             img = Image.new("RGBA", full.size); src, dst = full.load(), img.load()
-            reach = 3 + (BEND-3)*level/100 if level else 0
-            for i in range(img.width):
-                side = abs((i+.5)/VD - 91)
-                if side > reach: continue
-                for j in range((BUP-5)*VD, (BUP+5)*VD):
-                    if src[i,j][3]: dst[i,j] = PINK + (255,) if reach - side < 1 else src[i,j]
+            reach = 5 + (BEND-5)*level/100 if level else -9
+            for j in range((BUP-6)*VD, (BUP+6)*VD):
+                end = reach + blood_edge((j+.5)/VD - BUP, frame)
+                for i in range(img.width):
+                    left = end - abs((i+.5)/VD - 91)
+                    if left > 0 and src[i,j][3]: dst[i,j] = PINK + (255,) if left < .8 else src[i,j]
             yield from halves(img)
 
-def heart_shape(x, y, size):
-    """Below 1 inside a heart about 2 wide and 2 tall."""
-    x, y = x/size, -y/size + .12
-    return (x*x + (1.18*y - .62*math.sqrt(abs(x)))**2)
-
-def blood_heart(beat, full):
-    size = (6.3, 6.6, 7.0, 7.4)[beat]
-    def paint(x, y):
-        y += .5
-        out, d = [], heart_shape(x, y, size)
-        if full or beat > 1:                                    # a glow with each beat
-            out.append((FRESH, (.55 if full else .32)*clamp(1 - (math.sqrt(d)-1)/.75)**2 if d > 1 else 0))
-        if d < 1.32: out.append((IRON, 1))
-        if d < 1:
-            light = clamp(1 - math.hypot(x+size*.38, y+size*.42)/(size*1.25))
-            c = mix(CLOTTED, FRESH, clamp(.18 + light*1.15))
-            if abs(x - .8 - math.sin(y*.9)*.9) < .45 and -3.4 < y < 4.5: c = mix(c, CLOTTED, .6)   # a vein
-            if math.hypot(x+size*.44, (y+size*.42)*1.3) < 1.25: c = PINK
-            if full: c = mix(c, (255,96,90), .28)
-            out.append((c, 1))
-        return out
-    return wide(layer(HW, HUP, HLOW, paint))
+def blood_spark(beat, full):
+    """The four-pointed star in the middle. It swells and glows with each heartbeat."""
+    glow = (0, .3, .6, .85)[beat]; size = (.9, .93, .97, 1)[beat]
+    def halo(x, y):
+        gap = math.hypot(x, y)
+        return [(FRESH, clamp(glow*.8 + (.35 if full else 0))*clamp(1 - gap/11)**1.5)]
+    img = layer(HW, HUP, HLOW, halo)
+    s = Sketch(HW, HUP, HLOW)
+    tips = [(0,-10.4*size), (11*size,0), (0,9.4*size), (-11*size,0)]
+    def side(a, b): return [tuple((1-t)**2*p + 2*t*(1-t)*(p+q)*.17 + t*t*q for p, q in zip(a, b)) for t in (k/12 for k in range(13))]
+    edges = [side(tips[k], tips[(k+1) % 4]) for k in range(4)]; whole = sum(edges, [])
+    s.line(whole + whole[:1], (14,1,6), 1.8)
+    lift = lambda c: mix(c, (255,120,112), glow*.3 + (.18 if full else 0))
+    for k, edge in enumerate(edges):                            # every point is cut like a gem: one face lit, one dark
+        s.shape(edge[:7] + [(0,0)], lift(((122,6,22), (214,26,42), (92,2,16), (255,104,100))[k]))
+        s.shape(edge[6:] + [(0,0)], lift(((150,10,28), (116,4,20), (176,14,32), (226,40,52))[k]))
+    core = [(0,-2.5), (2.5,0), (0,2.5), (-2.5,0)]
+    s.shape(core, lift((255,150,142))); s.shape([(0,-1.3), (1.3,0), (0,1.3), (-1.3,0)], (255,232,224))
+    img.alpha_composite(s.done())
+    return wide(img)
 
 def blood_flash(frame):
     strength = (.95, .6, .28)[frame]
     def paint(x, y):
-        gap = capsule_gap(x, y)
-        if blood_gap(x, y) == 0: return [((255,214,210), strength)]
-        if gap <= 0: return [((255,110,106), strength*.7)]
+        gap = bar_gap(x, y)
+        if gap == 0: return [((255,200,196), strength*clamp((BAR_X+2-abs(x))/10))]
         return [((255,70,70), strength*.8*clamp(1 - gap/8)**1.6)] if gap < 8 else []
     return layer(182, BUP, VLOW, paint)
 
@@ -903,7 +874,7 @@ def droplet(x, y, cx, cy, size, stretch):
     return math.hypot(dx, dy)
 
 def target(x, y, radius, strength, colour):
-    """The ring that closes in on the heart. It is time to sneak when it touches."""
+    """The ring that closes in on the star. It is time to sneak when it touches."""
     return [(colour, strength*near(math.hypot(x, y+.5) - radius, 1.1))]
 
 def blood_drop(frame):
@@ -1021,7 +992,7 @@ add("fire_meter", [fire_meter(l) for l in range(51)] + [fire_meter(50, f) for f 
 
 add("blood_back", halves(blood_back()), 2, VMID+BUP, 0xED00, VD)
 add("blood_frame", halves(blood_frame()), 2, VMID+BUP, 0xED02, VD)
-add("blood_heart", [blood_heart(b, f) for f in (False, True) for b in range(4)], 4, VMID+HUP, 0xED04, VD)
+add("blood_spark", [blood_spark(b, f) for f in (False, True) for b in range(4)], 4, VMID+HUP, 0xED04, VD)
 add("blood_flash", [h for f in range(3) for h in halves(blood_flash(f))], 2, VMID+BUP, 0xED10, VD)
 add("blood_drop", [blood_drop(f) for f in range(28)], 7, VMID+DROP_UP, 0xED20, VD)
 add("bio_hearts", [bio_hearts(n) for n in range(21)], 3, -26, 0xED40)     # exactly over the player's own hearts
