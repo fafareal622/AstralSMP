@@ -286,7 +286,7 @@ class RulesTest {
     void voidBarIsAsWideAsEveryOtherBar() {
         for (double filled : new double[]{0, 0.35, 1}) {
             for (boolean draining : new boolean[]{false, true}) {
-                String bar = PlainTextComponentSerializer.plainText().serialize(Glyphs.voidBar(filled, draining, 15));
+                String bar = PlainTextComponentSerializer.plainText().serialize(Glyphs.voidBar(filled, draining, Glyphs.VOID_FRAMES - 1));
                 assertEquals(Glyphs.BAR_WIDTH, bar.chars().map(c -> c >= 0xF830 ? -(1 << c - 0xF830)
                         : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xE480 ? 92 : c >= 0xE410 ? 29 : 35).sum());
                 assertTrue(bar.indexOf(0xE410 + (int) Math.round(filled * 100)) >= 0);

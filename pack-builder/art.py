@@ -480,41 +480,6 @@ def void_hole(x, y):
         out.append((MAUVE, .75) if edge else ((34,22,46), .88))
     return out
 
-SMOKE = 16                 # frames before the smoke repeats
-
-def cloud(seed, period):
-    """Soft noise that repeats every `period` rows, so it can scroll for ever."""
-    rnd = random.Random(seed); grid = [[rnd.random() for _ in range(32)] for _ in range(period)]
-    ease = lambda t: t*t*(3-2*t)
-    def at(x, y):
-        i, j = math.floor(x), math.floor(y); a, b = ease(x-i), ease(y-j)
-        g = lambda k, l: grid[l % period][k % 32]
-        return (g(i,j)*(1-a) + g(i+1,j)*a)*(1-b) + (g(i,j+1)*(1-a) + g(i+1,j+1)*a)*b
-    return at
-
-def void_smoke(frame):
-    """Shadows rising off both sides of the bar."""
-    big, small = cloud(3, 4), cloud(8, 8)
-    rise = frame/SMOKE
-    def paint(x, y):
-        side = 1 if x > 0 else -1
-        up = clamp((9 - y)/42)                                  # 0 at the bottom of the smoke, 1 at the top
-        lean = 60 + math.sin(y/7 + rise*2*math.pi + side)*3*up*1.5 + 5*up
-        width = 21 - 7*up
-        body = clamp(1.15 - abs(abs(x)-lean)/width)*clamp(up*4)*clamp((1-up)*2 - .1)
-        if body <= 0: return []
-        n = big(x/8 + 9*side, y/8 + rise*4)*.62 + small(x/4 + 5*side, y/4 + rise*8)*.38
-        thick = clamp((n - .62 + body*.5)*3.2)*clamp(body*3)   # thins out to nothing at the edges
-        # black smoke with a violet edge, so that it shows up at night too
-        return [(mix((92,48,150), (12,6,22), clamp(thick*1.7 - .25)), thick*.86)]
-    return layer(182, VTOP, VLOW, paint)
-
-def void_backs():
-    hole = layer(182, VTOP, VLOW, void_hole)
-    for frame in range(SMOKE):
-        img = void_smoke(frame); img.alpha_composite(hole)
-        yield from halves(img)
-
 def void_segment(level, drain):
     """The lit part of the track, growing out from the middle. Level 0-50."""
     half = 0 if level == 0 else 6 + (TRACK-6)*level/50
@@ -1095,7 +1060,7 @@ for folder in ("textures/font", "textures/item", "items", "models/item"): os.mak
 add("ocean", [padded(i.crop((0,0,W,26)) if i.height >= 26 else i, 26) for i in ocean_glyphs()], 4, 26, 0xE000)
 add("speed_bar", [speed_bar(p, m) for m in ("normal","flow","flash") for p in range(16)], 4, 19, 0xE200)
 add("speedometer", [gauge(l, f) for f in (False, True) for l in range(49)], 7, 44, 0xE2B0)
-add("void_back", list(void_backs()), 4, VMID+VTOP, 0xE550, VD)
+add("void_back", halves(layer(182, VTOP, VLOW, void_hole)), 2, VMID+VTOP, 0xE550, VD)
 add("void_core", [void_core(p, full) for full in (False, True) for p in range(4)], 4, VMID+CORE_UP, 0xE402, VD)
 add("void_segment", [h for d in (False, True) for l in range(51) for h in halves(void_segment(l, d))], 4, VMID+SEG, 0xE480, VD)
 add("fire_frame", halves(fire_frame()), 2, VMID+FTOP, 0xE620, VD)

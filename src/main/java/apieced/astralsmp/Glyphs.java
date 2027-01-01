@@ -17,7 +17,7 @@ public final class Glyphs {
     private static final int VOID_ICONS = 0xE940, FISHIES_ICON = 0xE942, FIRE_ICONS = 0xE944, BLOOD_ICONS = 0xE947;
     // The Void bar's layers. Backs and segments come as a left and a right half, with the draining
     // segments second. The core has four frames, then four for a full bar.
-    static final int VOID_LEVELS = 50, VOID_FRAMES = 16;
+    static final int VOID_LEVELS = 50, VOID_FRAMES = 4;
     private static final int VOID_BACK = 0xE550, VOID_CORE = 0xE402, VOID_PERCENT = 0xE410, VOID_SEGMENT = 0xE480;
     // The Fire bar's layers, as halves like the Void bar's apart from the small bar. Its last four are for a full one
     private static final int FIRE_BACK = 0xE610, FIRE_FRAME = 0xE620, FIRE_SLIDE = 0xE5E0, FIRE_FILL = 0xE590, FIRE_FLASH = 0xE598, FIRE_METER = 0xE5A0;
@@ -88,18 +88,18 @@ public final class Glyphs {
     }
 
     /**
-     * The Void bar: smoke, black hole and empty track, the lit segment, the core, then how full it is in words.
+     * The Void bar: black hole and empty track, the lit segment, the core, then how full it is in words.
      *
      * @param filled from 0 to 1
-     * @param frame which of the {@link #VOID_FRAMES} to show
+     * @param frame which of the core's {@link #VOID_FRAMES} to show
      */
     static Component voidBar(double filled, boolean draining, int frame) {
         int segment = VOID_SEGMENT + 2 * ((int) Math.round(filled * VOID_LEVELS) + (draining ? VOID_LEVELS + 1 : 0));
         int percent = (int) Math.round(filled * 100);
         int core = 74, number = 77; // where these start, so that both are centred
-        return Component.empty().append(halves(VOID_BACK + 2 * frame))
+        return Component.empty().append(halves(VOID_BACK))
                 .append(shift(-BAR_WIDTH)).append(halves(segment))
-                .append(shift(core - BAR_WIDTH)).append(image(VOID_CORE + frame % 4 + (percent == 100 ? 4 : 0)))
+                .append(shift(core - BAR_WIDTH)).append(image(VOID_CORE + frame + (percent == 100 ? VOID_FRAMES : 0)))
                 .append(shift(number - core - 35)) // 35 and 29 are how wide the two are
                 .append(image(VOID_PERCENT + percent).color(TextColor.lerp((float) filled,
                         TextColor.color(0xE3B5FF), TextColor.color(0xECD65C))))
