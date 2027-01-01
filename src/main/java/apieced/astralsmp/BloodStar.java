@@ -29,13 +29,13 @@ import java.util.function.Predicate;
 import static apieced.astralsmp.BloodRules.*;
 
 /**
- * Blood star: every fifth hit draws blood, which falls into the Blood Meter if the player sneaks as it lands.
+ * Blood star: every third hit draws blood, which falls into the Blood Meter if the player sneaks as it lands.
  * Each ability lasts for as long as there is blood in the meter, so only one can be going at a time.
  */
 public class BloodStar implements Star, Listener {
-    private static final int HITS = 5, FROM_MOB = 5, FROM_PLAYER = 10, FULL = 100;
+    private static final int HITS = 3, FROM_MOB = 5, FROM_PLAYER = 10, FULL = 100;
     /** Ticks blood takes to fly over from whoever was hit. */
-    private static final int PULL = 14;
+    private static final int PULL = 8;
     private static final int RESULT_TICKS = 8, FLASH_TICKS = 6;
     private static final double REACH = 8;
 
@@ -127,10 +127,10 @@ public class BloodStar implements Star, Listener {
     public void hit(Player p, LivingEntity victim, int now) {
         Rider rider = rider(p.getUniqueId());
         if (!combat.charged(p, now)) return;
-        // one drop at a time: the fifth hit waits until the last one has landed
+        // one drop at a time: the third hit waits until the last one has landed
         if (++rider.hits < HITS || rider.pulling || rider.drop != null) {
             if (rider.hits <= HITS) {
-                p.playSound(p.getLocation(), Sound.BLOCK_HONEY_BLOCK_HIT, 0.7f, 0.6f + rider.hits * 0.15f);
+                p.playSound(p.getLocation(), Sound.BLOCK_HONEY_BLOCK_HIT, 0.7f, 0.6f + rider.hits * 0.25f);
             }
             return;
         }

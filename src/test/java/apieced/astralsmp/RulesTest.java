@@ -311,7 +311,7 @@ class RulesTest {
     @Test
     void bloodIsCaughtAsItLands() {
         assertEquals(BloodRules.Try.NOTHING, BloodRules.judge(5)); // long before it lands
-        assertEquals(BloodRules.Try.MISSED, BloodRules.judge(12));
+        assertEquals(BloodRules.Try.MISSED, BloodRules.judge(BloodRules.FALL - 4));
         assertEquals(BloodRules.Try.CAUGHT, BloodRules.judge(BloodRules.FALL));
         assertEquals(BloodRules.Try.CAUGHT, BloodRules.judge(BloodRules.FALL + 7));
         assertEquals(BloodRules.Try.MISSED, BloodRules.judge(BloodRules.FALL + 8));

@@ -5,9 +5,9 @@ final class BloodRules {
     /** An ability in use takes 1% every this many ticks, which is 5% a second. */
     static final int DRAIN_TICKS = 4;
     /** Ticks blood takes to fall onto the bar. */
-    static final int FALL = 20;
+    static final int FALL = 12;
     /** When sneaking catches the blood, in ticks since it began to fall, and when it is too early to count as a try. */
-    static final int CATCH_FROM = FALL - 3, CATCH_UNTIL = FALL + 7, TRY_FROM = FALL - 10;
+    static final int CATCH_FROM = FALL - 3, CATCH_UNTIL = FALL + 7, TRY_FROM = FALL - 6;
 
     enum Try { NOTHING, MISSED, CAUGHT }
 
