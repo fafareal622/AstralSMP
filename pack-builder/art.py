@@ -667,6 +667,13 @@ def fire_meter(level, blaze=None):
         return out
     return wide(layer(MW, 4, 5, paint))
 
+def mark(kind, alpha):
+    """An invisible texture that tells item.vsh what to draw here instead, and which corner is which."""
+    img = Image.new("RGBA", (16,16))
+    for x in range(16):
+        for y in range(16): img.putpixel((x, y), (137, kind, 200 + x//8 + y//8*2, alpha))
+    return img
+
 def black_hole():
     """A voxel sphere model with a spiral drawn on it, one pixel for each voxel."""
     tex = drawn(["KKKdddmmmmddKKKK","KKdmmmllllmmdKKK","KdmmllhhllllmdKK","KdmlllddddmllmdK","dmmlddKKKKddllmd","dmldKKKKKKKKdlmd",
@@ -688,15 +695,47 @@ def black_hole():
     tex.save(f"{ITEMS}/textures/item/black_hole.png")
     # item.fsh draws a smooth ball on this square, just big enough to cover the one above. The square itself is
     # invisible, so that the plain ball is still there if something like Iris replaces the shader
-    mark = Image.new("RGBA", (16,16))
-    for x in range(16):
-        for y in range(16): mark.putpixel((x, y), (137, 42, 200 + x//8 + y//8*2, 0))   # must match item.vsh
-    mark.save(f"{ITEMS}/textures/item/black_hole_mark.png")
+    mark(42, 0).save(f"{ITEMS}/textures/item/black_hole_mark.png")
     elements.append({"from":[-16,-16,8], "to":[32,32,8], "light_emission":15,
                      "faces":{k:{"uv":[1,1,15,15],"texture":"#m"} for k in ("north","south")}})
     json.dump({"textures":{"s":"astral:item/black_hole","m":"astral:item/black_hole_mark","particle":"astral:item/black_hole"},"elements":elements},
               open(f"{ITEMS}/models/item/black_hole.json","w"))
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
+
+# Gold, iron, diamond, redstone, lapis, coal, copper, emerald, netherite, as in Ore.java
+ORES = [(255,216,61), (242,242,242), (92,244,240), (255,42,31), (47,91,255), (43,43,48), (240,122,60), (44,232,107), (110,90,102)]
+
+def ritual():
+    """The light and the circle of the ritual beacon. item.fsh draws both; these are the shapes it draws them on."""
+    save = lambda name, model: (
+        json.dump(model, open(f"{ITEMS}/models/item/{name}.json","w"), separators=(",",":")),
+        # the plugin tells the shader what the ritual is doing through the tint
+        json.dump({"model":{"type":"minecraft:model","model":f"astral:item/{name}",
+                            "tints":[{"type":"minecraft:custom_model_data","index":0,"default":0x020000}]}}, open(f"{ITEMS}/items/{name}.json","w")))
+    full, flat = [1,1,15,15], {"texture":"#m", "tintindex":0}
+    # barely there instead of invisible, as Minecraft only blends textures that are partly see-through
+    mark(43, 3).save(f"{ITEMS}/textures/item/ritual_beam_mark.png")
+    mark(44, 3).save(f"{ITEMS}/textures/item/ritual_circle_mark.png")
+    # four walls that can only be seen from the inside, so that it is drawn once, even for someone standing in it
+    walls = [{"from":a, "to":b, "light_emission":15, "faces":{k:{"uv":full, **flat}}} for k, a, b in (
+        ("east", [-16,-16,-16], [-16,32,32]), ("west", [32,-16,-16], [32,32,32]),
+        ("south", [-16,-16,-16], [32,32,-16]), ("north", [-16,-16,32], [32,32,32]))]
+    # and a plain beam in the same colours for when Minecraft doesn't use the shader. Its corners tell the shader to hide it
+    rows, plain = 256, Image.new("RGBA", (16,256))
+    for y in range(rows):
+        for x in range(16):
+            t = ((rows - y)/4 + x/8) % 9; k = int(t)
+            plain.putpixel((x, y), mix(ORES[k], ORES[(k+1) % 9], clamp((t-k-.6)/.4)) + (210,))
+    for x in (0, 15):
+        for y in (0, rows-1): plain.putpixel((x, y), (137, 45, 200, 3))
+    plain.save(f"{ITEMS}/textures/item/ritual_beam.png")
+    a, b, foot = 8 - 5.7, 8 + 5.7, -14                          # .36 of a block each way, from the foot of the light up
+    uv = [.5, .5*16/rows, 15.5, 16 - .5*16/rows]
+    walls.append({"from":[a,foot,a], "to":[b,32,b], "light_emission":15,
+                  "faces":{k:{"uv":uv, "texture":"#p"} for k in ("north","east","south","west")}})
+    save("ritual_beam", {"textures":{"m":"astral:item/ritual_beam_mark","p":"astral:item/ritual_beam","particle":"astral:item/ritual_beam"}, "elements":walls})
+    save("ritual_circle", {"textures":{"m":"astral:item/ritual_circle_mark","particle":"astral:item/ritual_beam"}, "elements":[
+        {"from":[-16,8,-16], "to":[32,8,32], "light_emission":15, "faces":{"up":{"uv":full, **flat}}}]})
 
 # ---- Blood star ----
 # Pixel art with one image pixel for each interface pixel, like Minecraft's own: a few flat colours,
@@ -1109,6 +1148,7 @@ item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [ve
 item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()]); item("fire_star", [fire_star(f) for f in range(4)], 4)
 item("stardust", [stardust(f) for f in range(4)], 5); item("stardust_summoner", [summoner(f) for f in range(4)], 5)
 item("blood_star", [blood_star(f) for f in range(4)], 5); item("wisp", [wisp(f) for f in range(4)], 4); black_hole()
+ritual()
 
 # The mark starts level with the top of the hotbar, and the numbers stand in the middle of it
 add("combat_mark", [combat_mark(l) for l in range(MARK_LEVELS+1)], 7, -43, 0xED60)

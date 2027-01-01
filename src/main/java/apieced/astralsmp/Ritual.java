@@ -41,11 +41,7 @@ import org.joml.Vector3f;
  */
 public class Ritual implements Listener {
    private static final int SUMMON_TICKS = 300;
-   // Gold, iron, diamond, redstone, lapis, coal, copper, emerald, netherite
-   private static final int[] BEAM = {0xFFD83D, 0xF2F2F2, 0x5CF4F0, 0xFF2A1F, 0x2F5BFF, 0x3A3A40, 0xF07A3C, 0x2CE86B, 0x7A4A8C};
-   private static final Set<Material> COPPER = EnumSet.of(
-      Material.COPPER_BLOCK, Material.EXPOSED_COPPER, Material.WEATHERED_COPPER, Material.OXIDIZED_COPPER,
-      Material.WAXED_COPPER_BLOCK, Material.WAXED_EXPOSED_COPPER, Material.WAXED_WEATHERED_COPPER, Material.WAXED_OXIDIZED_COPPER);
+   private static final Ore[] ORES = Ore.values();
    private static final DustOptions WISP = new DustOptions(Color.fromRGB(0xD9A8FF), 1.2F);
    private static final DustOptions GLINT = new DustOptions(Color.fromRGB(0xFFFFFF), 0.8F);
 
@@ -57,6 +53,8 @@ public class Ritual implements Listener {
    private final NamespacedKey reward;
    private final Map<Block, Session> sessions = new HashMap<>();
    private final Map<UUID, Watched> thrown = new HashMap<>();
+   /** Lights of rituals that are over, while they go out. */
+   private final List<RitualLight> fading = new ArrayList<>();
 
    private static class Watched {
       final UUID thrower;
@@ -73,6 +71,7 @@ public class Ritual implements Listener {
       int left;
       int age;
       Summon summon;
+      RitualLight light;
       final List<BlockDisplay> covers = new ArrayList<>();
    }
 
@@ -132,6 +131,8 @@ public class Ritual implements Listener {
          this.checkThrown();
       }
 
+      this.fading.removeIf(light -> !light.tick());
+
       for (Session s : new ArrayList<>(this.sessions.values())) {
          s.age++;
          s.left--;
@@ -141,6 +142,7 @@ public class Ritual implements Listener {
          }
 
          this.beam(s);
+         s.light.tick();
          if (s.age % 20 == 10) {
             showBase(s, true);
          }
@@ -196,19 +198,19 @@ public class Ritual implements Listener {
          return false;
       }
 
-      Set<Material> found = EnumSet.noneOf(Material.class);
+      Set<Ore> found = EnumSet.noneOf(Ore.class);
       Block below = beacon.getRelative(BlockFace.DOWN);
 
       for (int x = -1; x <= 1; x++) {
          for (int z = -1; z <= 1; z++) {
-            Material m = below.getRelative(x, 0, z).getType();
-            found.add(COPPER.contains(m) ? Material.COPPER_BLOCK : m);
+            Ore ore = Ore.of(below.getRelative(x, 0, z).getType());
+            if (ore != null) {
+               found.add(ore);
+            }
          }
       }
 
-      return found.equals(EnumSet.of(Material.GOLD_BLOCK, Material.IRON_BLOCK, Material.DIAMOND_BLOCK,
-            Material.REDSTONE_BLOCK, Material.LAPIS_BLOCK, Material.COAL_BLOCK, Material.COPPER_BLOCK,
-            Material.EMERALD_BLOCK, Material.NETHERITE_BLOCK));
+      return found.size() == ORES.length;
    }
 
    private void take(Item item, int amount) {
@@ -245,6 +247,15 @@ public class Ritual implements Listener {
       world.addPluginChunkTicket(beacon.getX() >> 4, beacon.getZ() >> 4, this.plugin);
       this.sessions.put(beacon, s);
       this.lightBeacon(s);
+      this.fading.removeIf(light -> {
+         if (!light.isAt(beacon)) {
+            return false;
+         }
+
+         light.remove();
+         return true;
+      });
+      s.light = new RitualLight(this.plugin, beacon);
       Location top = beacon.getLocation().add(0.5, 1.2, 0.5);
       world.strikeLightningEffect(top);
       world.playSound(top, Sound.BLOCK_BEACON_ACTIVATE, 3.0F, 0.8F);
@@ -298,6 +309,7 @@ public class Ritual implements Listener {
       m.summoner = this.display(top.clone(), this.plugin.relics().create(Relics.Relic.SUMMONER), 0.7F);
       m.reroll = this.display(top.clone(), this.plugin.relics().create(Relics.Relic.REROLL), 0.7F);
       s.summon = m;
+      s.light.summon();
       top.getWorld().playSound(top, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 3.0F, 0.6F);
       top.getWorld().playSound(top, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 2.0F, 0.7F);
    }
@@ -311,14 +323,14 @@ public class Ritual implements Listener {
       int due = s.age % GLOW;
 
       for (int k = due; k < LIGHT.points(); k += GLOW) {
-         int color = k % BEAM.length;
-         double a = color * Math.PI * 2.0 / BEAM.length + s.age * 0.04;
-         glow(around(base, a, 0.25, LIGHT.height(k)), around(base, a + 1.2, 0.25, LIGHT.height(k + 4)), BEAM[color]);
+         int color = k % ORES.length;
+         double a = color * Math.PI * 2.0 / ORES.length + s.age * 0.04;
+         glow(around(base, a, 0.25, LIGHT.height(k)), around(base, a + 1.2, 0.25, LIGHT.height(k + 4)), ORES[color]);
       }
 
       for (int k = due; k < STRAND.points(); k += GLOW) {
-         for (int i = 0; i < BEAM.length; i++) {
-            glow(this.strandSpot(base, s, i, k), this.strandSpot(base, s, i, k + 2), BEAM[i]);
+         for (int i = 0; i < ORES.length; i++) {
+            glow(this.strandSpot(base, s, i, k), this.strandSpot(base, s, i, k + 2), ORES[i]);
          }
       }
 
@@ -364,9 +376,8 @@ public class Ritual implements Listener {
       for (int x = -1; x <= 1; x++) {
          for (int z = -1; z <= 1; z++) {
             Block block = below.getRelative(x, 0, z);
-            Material type = block.getType();
-            if (type == Material.REDSTONE_BLOCK || type == Material.LAPIS_BLOCK || type == Material.COAL_BLOCK
-                  || COPPER.contains(type)) {
+            Ore ore = Ore.of(block.getType());
+            if (ore == Ore.REDSTONE || ore == Ore.LAPIS || ore == Ore.COAL || ore == Ore.COPPER) {
                found.add(block);
             }
          }
@@ -377,7 +388,7 @@ public class Ritual implements Listener {
 
    private Location strandSpot(Location base, Session s, int strand, int point) {
       double up = STRAND.height(point);
-      double a = strand * Math.PI * 2.0 / BEAM.length + point * Math.PI * 2.0 / TURN + s.age * 0.004;
+      double a = strand * Math.PI * 2.0 / ORES.length + point * Math.PI * 2.0 / TURN + s.age * 0.004;
       return around(base, a, 1.5 + up * 0.01, up); // wider higher up, so it can still be made out
    }
 
@@ -386,9 +397,9 @@ public class Ritual implements Listener {
    }
 
    /** Trail particles shine in the dark and drift to a target. Forced, so they are seen from far away. */
-   private static void glow(Location from, Location to, int rgb) {
+   private static void glow(Location from, Location to, Ore ore) {
       from.getWorld().spawnParticle(Particle.TRAIL, from, 1, 0.0, 0.0, 0.0, 0.0,
-            new Particle.Trail(to, Color.fromRGB(rgb), GLOW), true);
+            new Particle.Trail(to, ore.color, GLOW), true);
    }
 
    private static void dust(World world, Location at, int rgb, float size) {
@@ -508,6 +519,7 @@ public class Ritual implements Listener {
 
       // The burst: a shell and a shockwave ring for each star colour
       if (t == 270) {
+         s.light.burst();
          world.spawnParticle(Particle.EXPLOSION_EMITTER, heart, 1);
          world.spawnParticle(Particle.FIREWORK, heart, 200, 0.2, 0.2, 0.2, 0.5);
          world.playSound(heart, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 4.0F, 0.8F);
@@ -594,6 +606,7 @@ public class Ritual implements Listener {
       }
 
       s.summon = null;
+      s.light.cancelSummon();
       m.stars.forEach(Entity::remove);
       for (ItemDisplay d : new ItemDisplay[]{m.summoner, m.reroll, m.wisp}) {
          if (d != null) {
@@ -615,6 +628,8 @@ public class Ritual implements Listener {
       this.sessions.remove(s.beacon);
       showBase(s, false);
       s.covers.forEach(Entity::remove);
+      s.light.close();
+      this.fading.add(s.light);
       World world = s.beacon.getWorld();
       int x = s.beacon.getX() >> 4;
       int z = s.beacon.getZ() >> 4;
@@ -630,5 +645,8 @@ public class Ritual implements Listener {
       for (Session s : new ArrayList<>(this.sessions.values())) {
          this.end(s, "The stardust summoning ritual has ended");
       }
+
+      this.fading.forEach(RitualLight::remove);
+      this.fading.clear();
    }
 }

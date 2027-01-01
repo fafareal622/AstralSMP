@@ -283,6 +283,22 @@ class RulesTest {
     }
 
     @Test
+    void ritualTintHoldsThePhaseAndWhenItBegan() {
+        assertEquals(0x010000, RitualLight.tint(1, 0));
+        assertEquals(0x02012C, RitualLight.tint(2, 7 * 24000L + 300));
+        assertEquals(5 << 16 | 23999, RitualLight.tint(5, 23999));
+        assertEquals(4 << 16 | 23990, RitualLight.tint(4, -10));
+    }
+
+    @Test
+    void ritualOres() {
+        assertEquals(9, Ore.values().length);
+        for (Ore ore : Ore.values()) assertEquals(ore, Ore.of(ore.block));
+        assertEquals(Ore.COPPER, Ore.of(Material.WAXED_OXIDIZED_COPPER));
+        assertNull(Ore.of(Material.DIRT));
+    }
+
+    @Test
     void voidBarIsAsWideAsEveryOtherBar() {
         for (double filled : new double[]{0, 0.35, 1}) {
             for (boolean draining : new boolean[]{false, true}) {
