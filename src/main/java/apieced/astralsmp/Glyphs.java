@@ -60,7 +60,7 @@ public final class Glyphs {
 
     /** Lays a star's two or three cooldowns over a finished bar, spread evenly, without changing the total width. */
     public static Component cooldowns(StarType star, int... states) {
-        int edge = star == StarType.BLOOD ? 24 : states.length > 2 ? 18 : 6; // clear of the wings and flames at the ends
+        int edge = star == StarType.BLOOD ? 24 : states.length > 2 ? 18 : 6; // clear of the feathers and flames at the ends
         TextComponent.Builder out = Component.text().append(shift(-BAR_WIDTH));
         int at = 0;
         for (int i = 0; i < states.length; i++) {

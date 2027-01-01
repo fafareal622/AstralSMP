@@ -726,7 +726,7 @@ def black_hole():
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
 
 # ---- Blood star ----
-# A long glass capsule with blood flowing out from a heart in the middle. Devil wings spread from its
+# A long glass capsule with blood flowing out from a heart in the middle. Dark feathers hang over its
 # ends, with spikes around them and chains underneath.
 BUP, BEND, BTALL = 24, 62, 2.9     # reach above the middle, and half the length and height of the strip of blood
 CAP_X, CAP_Y = 77, 5.5             # half the size of the capsule around it
@@ -748,37 +748,20 @@ class Sketch:
         small.putalpha(small.getchannel("A").point(lambda a: 0 if a < 40 else a))
         return small
 
-def scallop(a, b, towards, depth):
-    """The edge of skin hanging between two points, pulled in towards a third."""
-    mx, my = (a[0]+b[0])/2, (a[1]+b[1])/2
-    mx += (towards[0]-mx)*depth*2; my += (towards[1]-my)*depth*2
-    return [((1-t)**2*a[0] + 2*t*(1-t)*mx + t*t*b[0], (1-t)**2*a[1] + 2*t*(1-t)*my + t*t*b[1]) for t in (k/12 for k in range(13))]
-
-def devil_wing(s, side):
-    """A bat-like wing spread up and out from one end: dark red skin between bones, with claws on the tips."""
-    at = lambda pts: [(side*x, y) for x, y in pts]
-    root, wrist, low = (67,-4.5), (77,-20), (69,4.5)
-    tips = [(88.6,-16.5), (88.8,-6.5), (85.5,3), (78,7.5)]
-    hem = []
-    for a, b in zip(tips, tips[1:] + [low]): hem += scallop(a, b, wrist, .2)
-    arm = scallop(root, wrist, (69,-16), .3)
-    lead = scallop(wrist, tips[0], (85,-23), .25)
-    whole = at(arm + lead + hem)
-    s.line(whole + whole[:1], (8,1,4), 1.3)
-    s.shape(whole, (74,5,16))
-    edges = [lead] + [[wrist, t] for t in tips[1:]] + [[wrist, low]]
-    for k in range(4):                                          # each panel of skin is lit next to its upper bone
-        a, b = tips[k], (tips + [low])[k+1]
-        edge = scallop(a, b, wrist, .2)
-        s.shape(at([wrist] + edge[:7]), (122,11,26)); s.shape(at([wrist] + edge[:3]), (158,20,34))
-    s.shape(at([wrist] + arm[::-1] + [low]), (96,8,20))
-    for t in tips[1:] + [low]:
-        s.line(at([wrist, t]), (22,2,8), 1.15); s.line(at([wrist, t]), (196,40,50), .45)
-    for line, w in ((lead, 1.5), (arm, 2.3)):
-        s.line(at(line), (22,2,8), w+.8); s.line(at(line), (150,18,32), w); s.line(at([(x-.2, y-.35) for x, y in line]), (232,84,84), w*.3)
-    for (x, y), (dx, dy) in zip(tips + [wrist], ((.9,2.6), (.7,2.4), (.3,2.6), (-.4,2.8), (-1.2,-3.6))):   # claws
-        claw = at([(x-.95, y), (x+dx, y+dy), (x+.95, y)])
-        s.line(claw + claw[:1], (14,4,8), .7); s.shape(claw, (240,218,212))
+def feather(s, x, y, angle, length, width, bend, shade):
+    """One curved feather from its root, with a dark outline, a lit edge and a quill."""
+    spine, left, right = [], [], []
+    a = math.radians(angle)
+    for i in range(15):
+        t = i/14; w = width*(math.sin(min(1, t*2.2)*math.pi/2)*.6 + .4)*(1-t**1.9)
+        spine.append((x, y)); n = (-math.sin(a), math.cos(a))
+        left.append((x+n[0]*w, y+n[1]*w)); right.append((x-n[0]*w, y-n[1]*w))
+        x += math.cos(a)*length/14; y += math.sin(a)*length/14; a += math.radians(bend)/14
+    whole = left + right[::-1]
+    s.line(whole + whole[:1], (6,1,3), .7)
+    s.shape(whole, mix((15,5,8), (40,7,13), shade))
+    s.shape(left + spine[::-1], mix((34,8,13), (92,13,24), shade))
+    s.line(spine[:12], mix((104,20,30), (190,38,48), shade), .3)
 
 def spike(s, x, y, angle, length, width):
     """A steel spike, lit from one side, with blood on its tip."""
@@ -821,8 +804,8 @@ def blood_gap(x, y): return math.hypot(max(0, abs(x)-BEND), max(0, abs(y)-BTALL)
 def blood_back():
     """Spikes and chains behind the capsule, and the black inside it."""
     s = Sketch(182, BUP, VLOW)
-    for angle, long in ((2,10), (24,10), (46,9.5), (68,8)):
-        for side in (-1, 1): spike(s, side*74, 0, angle if side > 0 else 180-angle, 5+long, 2.1)
+    for angle, long in ((-142,8.5), (-162,9.5), (179,10), (160,9.5), (140,9), (118,7)): spike(s, -75, 0, angle, 5+long, 2.1)
+    for angle, long in ((-74,6.5), (-48,8), (-22,9), (4,9.5), (30,9), (56,8), (82,6.5)): spike(s, 73, 0, angle, 4.5+long, 2.1)
     chain(s, sag(-60, 5, -38, 5, 5.5)); chain(s, sag(-46, 5, -24, 5, 3.5))
     chain(s, sag(28, 5, 52, 5, 4.5)); chain(s, sag(45, 5, 69, 6, 6)); chain(s, [(66,5), (66.5,10), (66,15.5)])
     def inside(x, y):
@@ -833,7 +816,7 @@ def blood_back():
     return img
 
 def blood_frame():
-    """The capsule's thin steel rim and its shine, then the devil wings on both ends."""
+    """The capsule's thin steel rim and its shine, then the feathers over both ends."""
     def rim(x, y):
         gap = capsule_gap(x, y); out = []
         if -1.1 < gap <= .9: out.append(((18,5,9), 1))
@@ -841,8 +824,16 @@ def blood_frame():
         return out
     img = layer(182, BUP, VLOW, rim)
     s = Sketch(182, BUP, VLOW)
-    for side in (-1, 1): devil_wing(s, side)
-    for x, y, long in ((-73,5.6,4.5), (-54,5.8,4.2), (-31,5.8,2.6), (33,5.8,3.4), (58,5.8,2.4), (73,5.6,4.5)): drip(s, x, y, long)
+    # the left wing: long feathers falling past the end, short ones over its shoulder, and a crest
+    for f in ((-79,-9,128,23,1.7,-58,.1), (-77,-9,118,24.5,1.8,-46,.35), (-75,-8,110,23.5,1.8,-40,.1), (-73,-8,103,22,1.8,-34,.45),
+              (-71,-7,96,21,1.7,-28,.15), (-69,-7,88,17,1.6,-22,.5), (-67,-6,78,13,1.5,-16,.2),
+              (-79,-10,-172,8,1.3,58,.1), (-79,-11,-150,10,1.4,50,.4), (-78,-12,-128,11,1.4,40,.1), (-76,-12,-106,9.5,1.3,24,.45),
+              (-80,-12,118,13,1.6,-40,.75), (-78,-12,104,15,1.7,-34,.95), (-76,-11,92,14,1.7,-28,.7), (-74,-10,80,12,1.6,-22,.95),
+              (-72,-9,66,10,1.5,-14,.7), (-79,-13,70,8,1.5,-30,1), (-77,-13,50,8,1.4,-18,.85)): feather(s, *f)
+    # the right wing curls up and back over its end
+    for f in ((74,-5,-8,25,1.6,-128,.1), (74,-5,-14,22,1.6,-112,.4), (75,-5,-22,19,1.6,-92,.15), (75,-5,-34,16.5,1.5,-70,.5),
+              (76,-5,-50,14,1.5,-44,.2), (77,-5,-70,11,1.4,-14,.55), (73,-5,-4,12,1.6,-50,.8), (74,-4,-16,9,1.5,-36,1), (73,-5,-30,8,1.4,-30,.7)): feather(s, *f)
+    for x, y, long in ((-72,10,2.8), (-54,5.8,4.2), (-31,5.8,2.6), (33,5.8,3.4), (58,5.8,2.4), (73,5.6,4.5)): drip(s, x, y, long)
     img.alpha_composite(s.done())
     return img
 
