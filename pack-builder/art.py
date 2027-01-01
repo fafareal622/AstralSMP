@@ -907,6 +907,181 @@ def blood_star(f):
             if 0 <= y+dy < 32: img.putpixel((x, y+dy), (FRESH if dy == 0 else GORE) + (a,))
     return img
 
+# ---- Combat mark and admin menus ----
+# Pixel art at Minecraft's own size, in few flat colours with light from the upper left.
+NIGHT = (20,12,32)                                     # the outline of everything here
+STEEL = ((255,255,255), (206,214,232), (132,142,172))  # a blade's edge, middle and back
+GREENS, REDS = ((190,255,176), (92,214,104), (44,142,78)), ((255,176,160), (236,72,70), (150,28,50))
+VIOLETS, GOLDS = ((226,206,255), (150,112,232), (88,58,160)), ((255,240,176), (246,192,72), (176,112,34))
+GREYS = ((168,160,186), (112,104,132), (72,66,92))
+
+def bordered(cells, size=16, colour=NIGHT):
+    """Flat pixels with a dark outline around them."""
+    img = Image.new("RGBA", (size, size))
+    for x, y in cells:
+        for side in ((x+1,y), (x-1,y), (x,y+1), (x,y-1)):
+            if side not in cells and 0 <= side[0] < size and 0 <= side[1] < size: img.putpixel(side, colour+(255,))
+    for at, c in cells.items():
+        if 0 <= at[0] < size and 0 <= at[1] < size: img.putpixel(at, c+(255,))
+    return img
+
+def crossed_swords(grip=GOLDS):
+    def sword():
+        out = {}
+        for i in range(8):                             # from the guard up to the tip
+            x, y = 5+i, 10-i
+            out[x, y] = STEEL[1]
+            if i < 7: out[x, y-1] = STEEL[0]; out[x+1, y] = STEEL[2]
+        out[13,2] = STEEL[0]
+        for x, y, c in ((3,9,0), (4,10,1), (5,11,1), (6,12,2), (3,12,1), (2,13,2)): out[x, y] = grip[c]
+        return out
+    cells = {(15-x, y): c for (x, y), c in sword().items()}
+    back = bordered(cells); back.alpha_composite(bordered(sword()))
+    return back
+
+def rows_of(rows, colours, dx=0, dy=0):
+    return {(x+dx, y+dy): colours[c] for y, row in enumerate(rows) for x, c in enumerate(row) if c in colours}
+
+def key(tones, rows):
+    """A button like a cut gem, with a white sign on it."""
+    cells = {}
+    for x in range(2, 14):
+        for y in range(2, 14):
+            if (x in (2,13)) and (y in (2,13)): continue
+            cells[x, y] = tones[0] if y == 2 or x == 2 else tones[2] if y == 13 or x == 13 else tones[1]
+    img = bordered(cells)
+    sign = rows_of(rows, {"#": WHITE}, 8 - len(rows[0])//2, 8 - len(rows)//2)
+    for x, y in sign: img.putpixel((x, y+1), tones[2]+(255,))
+    for at in sign: img.putpixel(at, WHITE+(255,))
+    return img
+
+PLUS = ["..##..","..##..","######","######","..##..","..##.."]
+MINUS = ["######","######"]
+ARROW_LEFT = ["...#...","..##...",".######","#######",".######","..##...","...#..."]
+AGAIN = [".####.#","#....##","#...###","#......","#.....#",".#####."]
+CROSS = ["##..##","######",".####.",".####.","######","##..##"]
+
+def lever(on):
+    tones = GREENS if on else GREYS
+    cells = {(x, y): tones[2] if y == 5 else tones[1] for x in range(1, 15) for y in range(5, 11)
+             if not (x in (1,14) and y in (5,10))}
+    img = bordered(cells)
+    left = 8 if on else 1
+    knob = {(x, y): WHITE if y < 9 and x < left+5 else (196,190,214) for x in range(left, left+6) for y in range(4, 12)
+            if not (x in (left, left+5) and y in (4,11))}
+    img.alpha_composite(bordered(knob))
+    return img
+
+def clock(tones, hands=True):
+    cells = {}
+    for x in range(16):
+        for y in range(16):
+            far = math.hypot(x-7.5, y-7.5)
+            if far < 6.4: cells[x, y] = (tones[0] if x+y < 13 else tones[1] if x+y < 19 else tones[2]) if far > 4.6 else (246,240,255)
+    img = bordered(cells)
+    if hands:
+        for at in ((7,4), (7,5), (7,6), (7,7), (8,7), (9,7), (10,8)): img.putpixel(at, NIGHT+(255,))
+    return img
+
+def unset():
+    """A time that follows another: only the outline of a clock."""
+    img = Image.new("RGBA", (16,16))
+    for x in range(16):
+        for y in range(16):
+            far = math.hypot(x-7.5, y-7.5)
+            if 4.9 < far < 6.3 and int((math.atan2(y-7.5, x-7.5)/math.pi+1)*6) % 2 == 0: img.putpixel((x, y), GREYS[0]+(255,))
+    return img
+
+def no_wait():
+    img = clock(((196,246,255), (104,206,240), (44,128,190)), False)
+    for i, x in enumerate(range(4, 12)):
+        for dx in (0, 1):
+            if x+dx < 12: img.putpixel((x+dx, 11-i), (44,128,190,255))
+    return img
+
+def picked(img):
+    """The corners of a frame around what is selected."""
+    out = img.copy()
+    for x, y in ((0,0), (1,0), (2,0), (3,0), (0,1), (0,2), (0,3)):
+        for fx, fy in ((x,y), (15-x,y), (x,15-y), (15-x,15-y)): out.putpixel((fx, fy), GOLDS[0]+(255,))
+    return out
+
+def leaf():
+    return bordered(rows_of(["........oo","......ooo#","....oooo##","...ooow###","..oooww##.","..oow###..","..ow####..",".ww###....",".w........","w........."],
+                            {"o": GREENS[0], "#": GREENS[1], "w": GREENS[2]}, 3, 3))
+
+def button(name, img):
+    img.save(f"{ITEMS}/textures/item/menu_{name}.png")
+    json.dump({"parent":"minecraft:item/generated","textures":{"layer0":f"astral:item/menu_{name}"}}, open(f"{ITEMS}/models/item/menu_{name}.json","w"))
+    json.dump({"model":{"type":"minecraft:model","model":f"astral:item/menu_{name}"}}, open(f"{ITEMS}/items/menu_{name}.json","w"))
+
+MARK_LEVELS = 20                                       # must match Glyphs.java
+def combat_mark(level):
+    """A slot like the offhand's, with crossed swords over red that sinks as the time runs out."""
+    img = Image.new("RGBA", (22,22)); d = ImageDraw.Draw(img)
+    d.rectangle((0,0,21,21), fill=NIGHT+(255,))
+    d.rectangle((1,1,20,20), fill=REDS[1]+(255,)); d.line((2,20,20,20), fill=REDS[2]+(255,)); d.line((20,2,20,20), fill=REDS[2]+(255,))
+    d.line((1,1,19,1), fill=REDS[0]+(255,)); d.line((1,1,1,19), fill=REDS[0]+(255,))
+    d.rectangle((2,2,19,19), fill=(38,16,34,255))
+    full = round(18*level/MARK_LEVELS)
+    if full:
+        d.rectangle((2,20-full,19,19), fill=(132,24,44,255))
+        d.line((2,20-full,19,20-full), fill=(226,70,70,255))
+    for x, y in ((1,1), (20,1), (1,20), (20,20)): img.putpixel((x, y), NIGHT+(255,))
+    img.alpha_composite(crossed_swords(), (3,3))
+    return img
+
+MARK_DIGITS = [[".##.","#..#","#..#","#..#","#..#","#..#",".##."], ["..#.",".##.","..#.","..#.","..#.","..#.",".###"],
+          [".##.","#..#","...#","..#.",".#..","#...","####"], ["###.","...#","...#",".##.","...#","...#","###."],
+          ["#..#","#..#","#..#","####","...#","...#","...#"], ["####","#...","###.","...#","...#","#..#",".##."],
+          [".##.","#...","#...","###.","#..#","#..#",".##."], ["####","...#","..#.","..#.",".#..",".#..",".#.."],
+          [".##.","#..#","#..#",".##.","#..#","#..#",".##."], [".##.","#..#","#..#",".###","...#","...#",".##."]]
+def mark_digit(n):
+    """White, to be tinted, with its outline on all sides so that it can be read anywhere."""
+    cells = rows_of(MARK_DIGITS[n], {"#": WHITE}, 1, 1)
+    img = Image.new("RGBA", (6,9), (0,0,0,0))
+    for x, y in cells:
+        for dx in (-1,0,1):
+            for dy in (-1,0,1): img.putpixel((x+dx, y+dy), NIGHT+(255,))
+    for at in cells: img.putpixel(at, WHITE+(255,))
+    return img
+
+MENU_W, MENU_H = 176, 222                              # a chest with six rows, and the player's own slots
+MENU_STARS = ((150,9,2), (158,7,1), (165,12,1), (14,24,0), (31,60,0), (9,92,1), (24,118,0), (52,21,0), (88,30,0), (121,22,1), (160,34,0),
+              (168,70,1), (149,104,0), (101,66,0), (70,100,0), (118,117,0), (43,110,1), (135,58,0), (8,48,0), (167,118,0), (76,62,0), (57,84,0))
+def menu_back(wells):
+    """Drawn over Minecraft's own chest screen. wells is every slot that gets a frame, and its colour."""
+    img = Image.new("RGBA", (MENU_W, MENU_H)); d = ImageDraw.Draw(img)
+    def box(x0, y0, x1, y1, c): d.rectangle((x0, y0, x1, y1), fill=c+(255,))
+    box(2,0,173,221,NIGHT); box(0,2,175,219,NIGHT); box(1,1,174,220,NIGHT)
+    box(2,1,173,220,VIOLETS[1]); box(1,2,174,219,VIOLETS[1])
+    box(3,1,171,1,VIOLETS[0]); box(1,3,1,217,VIOLETS[0]); box(3,220,173,220,VIOLETS[2]); box(174,3,174,219,VIOLETS[2])
+    box(3,3,172,218,NIGHT)
+    for y, c in ((4,(50,34,86)), (17,(38,26,68)), (62,(33,22,60)), (98,(29,19,53))): box(4,y,171,217,c)
+    box(4,16,171,16,(88,58,160))
+    for x, y, size in MENU_STARS:
+        d.point((x, y), fill=(226,206,255,255) if size else (112,88,172,255))
+        if size:
+            for dx, dy in ((1,0), (-1,0), (0,1), (0,-1)): d.point((x+dx, y+dy), fill=(112,88,172,255))
+        if size == 2:
+            d.point((x, y), fill=GOLDS[0]+(255,))
+            for dx, dy in ((1,0), (-1,0), (0,1), (0,-1)): d.point((x+dx, y+dy), fill=GOLDS[1]+(255,))
+            for dx, dy in ((2,0), (-2,0), (0,2), (0,-2)): d.point((x+dx, y+dy), fill=GOLDS[2]+(255,))
+    # a light ribbon between the two halves, where Minecraft writes "Inventory" in dark grey
+    box(4,126,171,136,(166,142,214)); box(4,126,171,126,(208,190,244)); box(4,136,171,136,(104,80,158)); box(4,137,171,137,NIGHT)
+    def well(x, y, c):
+        box(x,y,x+17,y+17,(12,7,22)); box(x+1,y+1,x+17,y+17,(104,80,158)); box(x+1,y+1,x+16,y+16,c)
+    for row, col, c in wells: well(7+18*col, 17+18*row, c)
+    for row in range(4):
+        for col in range(9): well(7+18*col, 138+18*row if row < 3 else 196, (24,15,42))
+    return img
+
+def menu_backs():
+    dark, calm, fight = (22,14,40), (20,44,42), (60,20,42)
+    yield menu_back([])
+    yield menu_back([(row, col, dark) for row in range(1,5) for col in range(1,8)])
+    yield menu_back([(row, col, calm if row == 2 else fight) for row in (2,3) for col in range(2,8)])
+
 # ---- write everything ----
 providers = []
 def add(name, images, per, ascent, base, detail=1):
@@ -983,5 +1158,16 @@ item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [ve
 item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()]); item("fire_star", [fire_star(f) for f in range(4)], 4)
 item("stardust", [stardust(f) for f in range(4)], 5); item("stardust_summoner", [summoner(f) for f in range(4)], 5)
 item("blood_star", [blood_star(f) for f in range(4)], 5); item("wisp", [wisp(f) for f in range(4)], 4); black_hole()
+
+# The mark starts level with the top of the hotbar, and the numbers stand in the middle of it
+add("combat_mark", [combat_mark(l) for l in range(MARK_LEVELS+1)], 7, -43, 0xED60)
+add("mark_digits", [mark_digit(n) for n in range(10)], 10, -49, 0xED80)
+add("menus", list(menu_backs()), 1, 13, 0xED90)        # from the title down to the last slot
+for name, img in (("plus", key(GREENS, PLUS)), ("minus", key(REDS, MINUS)), ("back", key(VIOLETS, ARROW_LEFT)),
+                  ("next", key(VIOLETS, [row[::-1] for row in ARROW_LEFT])), ("reset", key(((196,246,255), (78,150,222), (36,82,158)), AGAIN)),
+                  ("delete", key(REDS, CROSS)), ("on", lever(True)), ("off", lever(False)), ("combat", crossed_swords()), ("calm", leaf())):
+    button(name, img)
+for name, img in (("time", clock(GREENS)), ("time_combat", clock(REDS)), ("zero", no_wait()), ("unset", unset())):
+    button(name, img); button(name + "_selected", picked(img))
 json.dump(providers, open(os.path.join(OUT, "providers.json"), "w"))
 print("wrote", len(providers), "font providers")

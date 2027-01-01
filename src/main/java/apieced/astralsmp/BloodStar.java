@@ -357,6 +357,8 @@ public class BloodStar implements Star, Listener {
             world.playSound(target.getLocation(), Sound.ENTITY_WITHER_HURT, 0.5f, 0.7f);
             world.spawnParticle(Particle.DAMAGE_INDICATOR, chest(target), 15, 0.3, 0.4, 0.3, 0.2);
             fx.veil(target, 30);
+            plugin.killCredit().note(target.getUniqueId(), p.getUniqueId(), Blow.HEART_ACCUMULATION);
+            plugin.combatTag().fight(p, target, CombatRules.Rule.ABILITIES);
         }
         gush(chest(target), 90);
         gush(chest(p), 40);

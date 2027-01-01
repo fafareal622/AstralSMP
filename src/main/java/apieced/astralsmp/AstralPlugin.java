@@ -1,7 +1,10 @@
 package apieced.astralsmp;
 
+import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.List;
 
 public class AstralPlugin extends JavaPlugin {
     private Settings settings;
@@ -10,6 +13,9 @@ public class AstralPlugin extends JavaPlugin {
     private StarItem starItem;
     private StarAnimation animation;
     private Combat combat;
+    private CombatRules combatRules;
+    private CombatTag combatTag;
+    private KillCredit killCredit;
     private Ownership ownership;
     private Stars stars;
     private StarMenu menu;
@@ -17,6 +23,8 @@ public class AstralPlugin extends JavaPlugin {
     private Relics relics;
     private Ritual ritual;
     private RecipeMenu recipes;
+    private CombatMenu combatMenu;
+    private CooldownMenu cooldownMenu;
 
     @Override
     public void onEnable() {
@@ -28,6 +36,14 @@ public class AstralPlugin extends JavaPlugin {
         starItem = new StarItem(this);
         animation = new StarAnimation(this);
         combat = new Combat();
+        combatRules = CombatRules.load(getDataFolder().toPath().resolve("combat.yml"), getLogger());
+        combatTag = new CombatTag(this);
+        killCredit = new KillCredit(this);
+        combatMenu = new CombatMenu(this);
+        cooldownMenu = new CooldownMenu(this);
+        for (Listener listener : List.of(combatTag, killCredit, new ItemCooldowns(this), new Menu.Clicks())) {
+            getServer().getPluginManager().registerEvents(listener, this);
+        }
         ownership = new Ownership(this);
         getServer().getPluginManager().registerEvents(ownership, this);
         stars = new Stars(this);
@@ -49,7 +65,10 @@ public class AstralPlugin extends JavaPlugin {
         AstralCommand command = new AstralCommand(this);
         getCommand("astral").setExecutor(command);
         getCommand("astral").setTabCompleter(command);
-        getServer().getScheduler().runTaskTimer(this, stars::tick, 0, 1);
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            combatTag.tick(getServer().getCurrentTick());
+            stars.tick();
+        }, 0, 1);
         getServer().getScheduler().runTaskTimer(this, data::saveIfChanged, 20, 20);
     }
 
@@ -67,6 +86,11 @@ public class AstralPlugin extends JavaPlugin {
     public StarItem starItem() { return starItem; }
     public StarAnimation animation() { return animation; }
     public Combat combat() { return combat; }
+    public CombatRules combatRules() { return combatRules; }
+    public CombatTag combatTag() { return combatTag; }
+    public KillCredit killCredit() { return killCredit; }
+    public CombatMenu combatMenu() { return combatMenu; }
+    public CooldownMenu cooldownMenu() { return cooldownMenu; }
     public Ownership ownership() { return ownership; }
     public Stars stars() { return stars; }
 

@@ -1,6 +1,5 @@
 package apieced.astralsmp;
 
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -25,14 +24,12 @@ public class Scorch implements Listener {
 
     private final Combat combat;
     private final Map<UUID, Burn> burns = new HashMap<>();
-    /** Who is being hurt by this fire right now, and by whom. */
-    private UUID victim;
-    private String culprit;
     private boolean afterburn;
 
     private static class Burn {
         int age;
         UUID source;
+        Blow blow;
         /** Ticks left of each strength of fire. Only the strongest hurts, so they never add up. */
         final TreeMap<Double, Integer> fires = new TreeMap<>();
     }
@@ -42,26 +39,17 @@ public class Scorch implements Listener {
     }
 
     /** Burns for this long, dealing the damage every second. Fire doesn't stack. */
-    public void ignite(LivingEntity target, Player source, int ticks, double damage) {
+    public void ignite(LivingEntity target, Player source, int ticks, double damage, Blow blow) {
         if (target.isDead()) return;
         Burn burn = burns.computeIfAbsent(target.getUniqueId(), k -> new Burn());
         burn.fires.merge(damage, ticks, Math::max);
         burn.source = source.getUniqueId();
+        burn.blow = blow;
     }
 
     /** Damage that nothing reduces: not armour, enchantments, Resistance or Fire Resistance. */
-    public void strike(LivingEntity target, Player source, double amount) {
-        hurt(target, source, amount, DamageType.STARVE);
-    }
-
-    private void hurt(LivingEntity target, Player source, double amount, DamageType type) {
-        victim = target.getUniqueId();
-        culprit = source == null ? null : source.getName();
-        try {
-            combat.hurt(target, source, amount, type);
-        } finally {
-            victim = null;
-        }
+    public void strike(LivingEntity target, Player source, double amount, Blow blow) {
+        combat.hurt(target, source, amount, DamageType.STARVE, blow);
     }
 
     /** True while burning deals its damage. Someone already on fire can't dodge that. */
@@ -102,7 +90,7 @@ public class Scorch implements Listener {
             afterburn = true;
             try {
                 // magic, like burning, goes through armour but not Protection
-                hurt(e, Bukkit.getPlayer(burn.source), damage, DamageType.MAGIC);
+                combat.hurt(e, Bukkit.getPlayer(burn.source), burn.source, damage, DamageType.MAGIC, burn.blow);
             } finally {
                 afterburn = false;
             }
@@ -111,11 +99,8 @@ public class Scorch implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGH)
-    public void onDeathMessage(PlayerDeathEvent event) {
+    public void onDeath(PlayerDeathEvent event) {
         putOut(event.getEntity()); // even if they respawn at once
-        if (!event.getEntity().getUniqueId().equals(victim)) return;
-        event.deathMessage(Component.text(event.getEntity().getName() + " was burned to ashes"
-                + (culprit == null ? "" : " by " + culprit)));
     }
 
     public void shutdown() {

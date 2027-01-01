@@ -127,6 +127,11 @@ public class Stars {
         return scorch.isAfterburn();
     }
 
+    /** Whose fire or lava, placed with something they own, last burned this player. Null if nobody's. */
+    public UUID burnedBy(UUID id) {
+        return ownedFire.culprit(id);
+    }
+
     /** Supersonic Instinct: whether this player just avoided a hit. The attacker is null if it wasn't a living thing. */
     public boolean dodge(Player p, LivingEntity attacker, double damage) {
         return velocity.dodge(p, attacker, damage, now());
@@ -180,14 +185,15 @@ public class Stars {
         int[] times = Arrays.stream(Ability.values()).filter(type::has).mapToInt(ability -> time(id, type, ability)).toArray();
         if (plugin.settings().resourcePack() && Arrays.stream(times).max().orElse(0) <= Glyphs.TIMER_LIMIT) {
             p.sendActionBar(Component.empty().append(star.bar(id, now()))
-                    .append(Glyphs.cooldowns(type, times)).append(star.overlay(id, now())));
+                    .append(Glyphs.cooldowns(type, times)).append(star.overlay(id, now()))
+                    .append(plugin.combatTag().overlay(p)));
         } else {
             // timer images stop at 600 seconds, so anything longer is shown as text
             TextComponent.Builder text = Component.text().append(label(times[0]))
                     .append(Component.text("  " + star.plainBar(id, now()) + "  ", TextColor.color(type.main)))
                     .append(label(times[1]));
             if (times.length > 2) text.append(Component.text("  ")).append(label(times[2]));
-            p.sendActionBar(text.build());
+            p.sendActionBar(text.append(plugin.combatTag().plainOverlay(p)).build());
         }
     }
 

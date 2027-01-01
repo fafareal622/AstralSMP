@@ -8,12 +8,11 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import java.util.*;
 
 public class AstralCommand implements TabExecutor {
-    private static final List<String> PLAYER_COMMANDS = List.of("star", "info", "trust", "withdraw", "ability", "recipe", "own");
-    private static final List<String> ADMIN_COMMANDS = List.of("start", "set", "give", "rcd", "flowstate");
+    private static final List<String> PLAYER_COMMANDS = List.of("star", "info", "trust", "withdraw", "ability", "recipe");
+    private static final List<String> ADMIN_COMMANDS = List.of("start", "set", "give", "rcd", "flowstate", "combat", "itemcd");
     private final AstralPlugin plugin;
 
     public AstralCommand(AstralPlugin plugin) {
@@ -27,7 +26,7 @@ public class AstralCommand implements TabExecutor {
         if (ADMIN_COMMANDS.contains(sub)) {
             boolean selfByDefault = sub.equals("rcd") || sub.equals("flowstate");
             if (selfByDefault && args.length < 2 && sender instanceof Player self) args = new String[]{sub, self.getName()};
-            reply = sender.hasPermission("astral.admin") ? admin(sub, args) : Text.error("You don't have permission");
+            reply = sender.hasPermission("astral.admin") ? admin(sender, sub, args) : Text.error("You don't have permission");
         } else if (PLAYER_COMMANDS.contains(sub)) {
             reply = sender instanceof Player p ? player(p, sub, args) : Text.error("Only players can do that");
         } else {
@@ -37,8 +36,9 @@ public class AstralCommand implements TabExecutor {
         return true;
     }
 
-    private Component admin(String sub, String[] args) {
+    private Component admin(CommandSender sender, String sub, String[] args) {
         return switch (sub) {
+            case "combat", "itemcd" -> settings(sender, sub);
             case "start" -> start();
             case "set" -> set(args);
             case "rcd" -> resetCooldowns(args);
@@ -57,9 +57,6 @@ public class AstralCommand implements TabExecutor {
                 if (ability == null) return usage("ability", "primary", "secondary", "tertiary");
                 plugin.stars().use(p, ability);
             }
-            case "own" -> {
-                return own(p, args);
-            }
             case "info" -> {
                 return info(p);
             }
@@ -70,6 +67,14 @@ public class AstralCommand implements TabExecutor {
                 return trust(p, args);
             }
         }
+        return null;
+    }
+
+    /** Null means a menu has opened, so there is nothing to say. */
+    private Component settings(CommandSender sender, String sub) {
+        if (!(sender instanceof Player p)) return Text.error("Only players can do that");
+        if (sub.equals("combat")) plugin.combatMenu().open(p);
+        else plugin.cooldownMenu().open(p);
         return null;
     }
 
@@ -133,28 +138,6 @@ public class AstralCommand implements TabExecutor {
         if (amount < 1 || amount > 64) return Text.error("The amount has to be 1 to 64");
         hand(p, amount);
         return Text.info("Gave `" + p.getName() + "` " + amount + " stardust");
-    }
-
-    /** Claims the held item, or gives up the claim. Admins can take any claim away. */
-    private Component own(Player p, String[] args) {
-        boolean remove = args.length == 2 && args[1].equalsIgnoreCase("remove");
-        if (args.length > 1 && !remove) return usage("own [remove]");
-        ItemStack item = p.getInventory().getItemInMainHand();
-        if (item.isEmpty()) return Text.error("Hold the item first");
-        if (plugin.isStarItem(item)) return Text.error("That can't be owned");
-        UUID owner = plugin.ownership().owner(item);
-        boolean mine = p.getUniqueId().equals(owner);
-        if (owner != null && !mine && !(remove && p.hasPermission("astral.admin"))) {
-            return Text.error("That belongs to `" + Bukkit.getOfflinePlayer(owner).getName() + "`");
-        }
-        if (remove) {
-            if (owner == null) return Text.error("Nobody owns that");
-            plugin.ownership().clear(item);
-            return Text.info("Nobody owns that item any more");
-        }
-        if (mine) return Text.error("You already own that");
-        plugin.ownership().set(item, p);
-        return Text.info("You now own that item");
     }
 
     private Component info(Player p) {
@@ -247,7 +230,6 @@ public class AstralCommand implements TabExecutor {
                 case "set", "give", "rcd", "flowstate" -> admin ? onlineNames() : List.of();
                 case "trust" -> List.of("add", "remove", "list");
                 case "ability" -> names(Ability.values());
-                case "own" -> List.of("remove");
                 default -> List.of();
             };
         }

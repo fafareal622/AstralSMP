@@ -1,7 +1,9 @@
 package apieced.astralsmp;
 
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Difficulty;
+import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import java.io.InputStreamReader;
@@ -417,6 +419,104 @@ class RulesTest {
     private static Settings config() {
         var in = RulesTest.class.getResourceAsStream("/config.yml");
         return Settings.read(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+    }
+
+    /** How far everything moves what comes after it. */
+    private static int width(Component drawn) {
+        return PlainTextComponentSerializer.plainText().serialize(drawn).chars()
+                .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820
+                        : c >= 0xED90 ? 177 : c >= 0xED80 ? 7 : 23).sum();
+    }
+
+    @Test
+    void combatMarkAddsNoWidth() {
+        for (boolean left : new boolean[]{false, true}) {
+            for (int ticks : new int[]{1, 20, 199, 300, 2400}) assertEquals(0, width(Glyphs.combatMark(ticks, 300, left)));
+        }
+        String almostOver = PlainTextComponentSerializer.plainText().serialize(Glyphs.combatMark(1, 300, false));
+        assertTrue(almostOver.indexOf(0xED61) >= 0 && almostOver.indexOf(0xED81) >= 0); // still a little red, and a 1
+        String full = PlainTextComponentSerializer.plainText().serialize(Glyphs.combatMark(300, 300, false));
+        assertTrue(full.indexOf(Glyphs.MARK + Glyphs.MARK_LEVELS) >= 0);
+    }
+
+    @Test
+    void menuTitlesStayWhereMinecraftPutsThem() {
+        for (var backdrop : Menu.Backdrop.values()) {
+            assertEquals(0, width(Glyphs.menu(backdrop.ordinal(), Component.empty())));
+        }
+    }
+
+    @Test
+    void itemCooldownsFollowWhatIsSet() {
+        Material pearl = Material.ENDER_PEARL;
+        CombatRules rules = new CombatRules();
+        assertNull(rules.find(pearl, StarType.VOID, true)); // as in Minecraft
+        rules.set(pearl, null, false, 10);
+        assertEquals(new CombatRules.Found(10, null, false), rules.find(pearl, StarType.VOID, true));
+        rules.set(pearl, StarType.VOID, false, 5);
+        assertEquals(5, rules.find(pearl, StarType.VOID, true).seconds());
+        rules.set(pearl, null, true, 20);
+        assertEquals(20, rules.find(pearl, StarType.VOID, true).seconds()); // combat's own time comes first
+        rules.set(pearl, StarType.VOID, true, 0);
+        assertEquals(0, rules.find(pearl, StarType.VOID, true).seconds()); // no cooldown is a time too
+        assertEquals(5, rules.find(pearl, StarType.VOID, false).seconds());
+        assertEquals(20, rules.find(pearl, StarType.FIRE, true).seconds());
+        assertEquals(10, rules.find(pearl, null, false).seconds());
+        rules.set(pearl, StarType.VOID, false, null);
+        assertEquals(10, rules.find(pearl, StarType.VOID, false).seconds());
+        rules.set(pearl, null, false, -5);
+        assertEquals(0, rules.find(pearl, null, false).seconds());
+        rules.remove(pearl);
+        assertNull(rules.find(pearl, StarType.VOID, true));
+    }
+
+    @Test
+    void combatRulesAreSaved() throws Exception {
+        CombatRules rules = new CombatRules();
+        for (CombatRules.Rule rule : CombatRules.Rule.values()) rules.toggle(rule);
+        rules.setEnabled(false);
+        rules.setSeconds(42);
+        rules.setDust(2);
+        rules.stepBan(true);
+        rules.stepBan(true);
+        rules.set(Material.MACE, StarType.BLOOD, true, 90);
+        rules.add(Material.SHIELD); // nothing set yet
+        YamlConfiguration file = new YamlConfiguration();
+        file.loadFromString(rules.write().saveToString());
+        CombatRules read = CombatRules.read(file);
+        for (CombatRules.Rule rule : CombatRules.Rule.values()) assertEquals(!rule.normally, read.on(rule), rule.name());
+        assertFalse(read.enabled());
+        assertEquals(42, read.seconds());
+        assertEquals(2, read.dust());
+        assertEquals(10, read.banMinutes());
+        assertEquals(Set.of(Material.MACE, Material.SHIELD), Set.copyOf(read.items()));
+        assertEquals(90, read.own(Material.MACE, StarType.BLOOD, true));
+        assertNull(read.own(Material.MACE, null, true));
+    }
+
+    @Test
+    void banSteps() {
+        CombatRules rules = new CombatRules();
+        rules.stepBan(false);
+        assertEquals(0, rules.banMinutes());
+        for (int i = 0; i < 20; i++) rules.stepBan(true);
+        assertEquals(10080, rules.banMinutes());
+        rules.stepBan(false);
+        assertEquals(1440, rules.banMinutes());
+    }
+
+    @Test
+    void someCommandsWorkInCombat() {
+        CombatRules rules = new CombatRules();
+        for (String command : List.of("msg Steve hi", "minecraft:MSG Steve hi", "astral ability primary")) assertTrue(rules.allows(command), command);
+        for (String command : List.of("home", "tpa msg", "spawn", "")) assertFalse(rules.allows(command), command);
+    }
+
+    @Test
+    void deathsNameTheKillerAndTheirAbility() {
+        var plain = PlainTextComponentSerializer.plainText();
+        assertEquals("Steve was boiled in Alex's Hot Bath", plain.serialize(Blow.HOT_BATH.death("Steve", "Alex")));
+        assertEquals("Alex's Fireball", plain.serialize(Blow.FIREBALL.credit("Alex")));
     }
 
     @Test

@@ -43,6 +43,7 @@ public class OceanStar implements Star {
 
     private static class Drown {
         int ticks, left;
+        UUID culprit;
     }
 
     private static class Vortex {
@@ -105,6 +106,7 @@ public class OceanStar implements Star {
                 victim.getWorld().playSound(victim.getLocation(), Sound.BLOCK_BUBBLE_COLUMN_WHIRLPOOL_INSIDE, 1f, 0.8f);
             }
             drown.left = DROWN_TICKS;
+            drown.culprit = p.getUniqueId();
         } else if (combat.charged(p, now) && combo.hit(victim.getUniqueId(), victim instanceof Player ? PLAYER_STAGES : MOB_STAGES,
                 now, plugin.settings().oceanFlowTicks())) {
             announceFlow(p);
@@ -239,7 +241,7 @@ public class OceanStar implements Star {
                 if (d.ticks % 10 == 5) victim.playSound(victim.getLocation(), Sound.BLOCK_BUBBLE_COLUMN_UPWARDS_INSIDE, 0.7f, 0.7f);
             }
             if (d.ticks % 20 == 0) {
-                combat.hurt(e, null, plugin.settings().drownDamage(), DamageType.DROWN);
+                combat.hurt(e, null, d.culprit, plugin.settings().drownDamage(), DamageType.DROWN, Blow.DROWNING);
                 e.getWorld().playSound(e.getLocation(), Sound.ENTITY_PLAYER_HURT_DROWN, 1f, 1f);
             }
             if (d.left <= 0) drowning.remove(entry.getKey());
@@ -285,7 +287,7 @@ public class OceanStar implements Star {
             if (!dodges) pull(v, e);
             if (v.age - v.lastHit.getOrDefault(e.getUniqueId(), -20) >= 20) {
                 v.lastHit.put(e.getUniqueId(), v.age);
-                combat.hurt(e, owner, plugin.settings().vortexDamage(), DamageType.PLAYER_ATTACK);
+                combat.hurt(e, owner, plugin.settings().vortexDamage(), DamageType.PLAYER_ATTACK, Blow.WATER_VORTEX);
                 if (dodges) continue;
                 world.playSound(e.getLocation(), Sound.ITEM_TRIDENT_HIT, 0.8f, 0.8f);
                 world.playSound(e.getLocation(), Sound.ENTITY_PLAYER_SPLASH, 0.7f, 1.2f);
@@ -431,7 +433,7 @@ public class OceanStar implements Star {
                     }
                 } else {
                     // Sonic boom damage ignores armour and protection
-                    combat.hurt(p, owner, plugin.settings().bathDamage(), DamageType.SONIC_BOOM);
+                    combat.hurt(p, owner, plugin.settings().bathDamage(), DamageType.SONIC_BOOM, Blow.HOT_BATH);
                     pool.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT_ON_FIRE, 0.7f, 1f);
                 }
             }

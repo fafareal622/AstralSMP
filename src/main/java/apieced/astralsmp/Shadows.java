@@ -1,7 +1,6 @@
 package apieced.astralsmp;
 
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
-import net.kyori.adventure.text.Component;
 import org.bukkit.*;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.*;
@@ -82,10 +81,10 @@ public class Shadows implements Listener {
     }
 
     /** True health damage: armour, enchantments and Resistance don't reduce it. */
-    private void force(LivingEntity target, Player source, double amount, DamageType type) {
+    private void force(LivingEntity target, UUID culprit, double amount, DamageType type, Blow blow) {
         consumed.add(target.getUniqueId());
         try {
-            combat.hurt(target, source, amount, type);
+            combat.hurt(target, Bukkit.getPlayer(culprit), culprit, amount, type, blow);
         } finally {
             consumed.remove(target.getUniqueId());
         }
@@ -208,16 +207,9 @@ public class Shadows implements Listener {
             reward.accept(wisp.owner);
             UUID owner = wisp.owner;
             plugin.getServer().getScheduler().runTask(plugin, () -> {
-                if (Combat.targetable(killer)) force(killer, Bukkit.getPlayer(owner), 3, DamageType.STARVE);
+                if (Combat.targetable(killer)) force(killer, owner, 3, DamageType.STARVE, Blow.SHADOW_SWARM);
             });
             return;
-        }
-    }
-
-    @EventHandler(priority = EventPriority.HIGH)
-    public void onDeathMessage(PlayerDeathEvent event) {
-        if (consumed.contains(event.getEntity().getUniqueId())) {
-            event.deathMessage(Component.text(event.getEntity().getName() + " was consumed by the void"));
         }
     }
 
@@ -290,7 +282,7 @@ public class Shadows implements Listener {
             if (!(e instanceof LivingEntity target) || e.equals(caster) || !Combat.targetable(target)
                     || e.getScoreboardTags().contains(Combat.GHOST)
                     || e.getLocation().add(0, 1, 0).distanceSquared(center) > COSMIC_RADIUS * COSMIC_RADIUS) continue;
-            force(target, caster, 5, DamageType.STARVE);
+            force(target, caster.getUniqueId(), 5, DamageType.STARVE, Blow.COSMIC_FORCE);
             if (!target.isDead()) freeze(target);
         }
     }
@@ -447,9 +439,9 @@ public class Shadows implements Listener {
             }
             p.setFallDistance(0);
             if (h.age % 20 == 10) {
-                force(p, owner, 3, DamageType.MAGIC);
+                force(p, h.owner, 3, DamageType.MAGIC, Blow.BLACK_HOLE);
                 world.playSound(p.getLocation(), Sound.ENTITY_PHANTOM_BITE, 1f, 0.5f);
-                if (!p.isDead()) fx.curse(p);
+                if (!p.isDead()) fx.curse(p, h.owner);
             }
         }
         h.age++;

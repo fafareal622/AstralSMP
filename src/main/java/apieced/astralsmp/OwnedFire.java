@@ -5,6 +5,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -93,7 +94,15 @@ public class OwnedFire implements Listener {
         } else if (event.getCause() == DamageCause.FIRE_TICK) {
             owner = alight.get(e.getUniqueId());
         }
-        if (owner != null && !owner.equals(e.getUniqueId()) && isFireStar(owner)) event.setDamage(event.getDamage() * EXTRA);
+        if (owner == null || owner.equals(e.getUniqueId()) || !isFireStar(owner)) return;
+        event.setDamage(event.getDamage() * EXTRA);
+        Player culprit = Bukkit.getPlayer(owner);
+        if (culprit != null && e instanceof LivingEntity burned) burned.setKiller(culprit); // a kill by it is theirs
+    }
+
+    /** Whose fire or lava this was last burned by, or null. */
+    public UUID culprit(UUID burned) {
+        return alight.get(burned);
     }
 
     /** Whoever placed the fire or lava this is touching. */

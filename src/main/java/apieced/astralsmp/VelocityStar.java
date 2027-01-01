@@ -135,7 +135,7 @@ public class VelocityStar implements Star {
             cooldowns.finish(p.getUniqueId(), StarType.VELOCITY, Ability.PRIMARY);
             afterHit(victim, () -> {
                 victim.getWorld().strikeLightningEffect(victim.getLocation());
-                combat.hurt(victim, p, plugin.settings().lightningDamage(), DamageType.LIGHTNING_BOLT);
+                combat.hurt(victim, p, plugin.settings().lightningDamage(), DamageType.LIGHTNING_BOLT, Blow.LIGHTNING);
             });
         }
     }
@@ -168,7 +168,7 @@ public class VelocityStar implements Star {
         world.playSound(eyes, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1.5f, 1.4f);
         world.playSound(eyes, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1f, 1.6f);
         boolean dodges = isDodging(victim);
-        combat.hurt(victim, p, plugin.settings().flashbangDamage(), DamageType.SONIC_BOOM);
+        combat.hurt(victim, p, plugin.settings().flashbangDamage(), DamageType.SONIC_BOOM, Blow.FLASHBANG);
         if (dodges || !(victim instanceof Player blinded)) return;
 
         int ticks = plugin.settings().flashbangTicks();
@@ -333,7 +333,7 @@ public class VelocityStar implements Star {
             if (!body.contains(a.toVector()) && body.rayTrace(a.toVector(), dash.direction, length) == null) continue;
             dash.hit.add(e.getUniqueId());
             explode(e.getLocation().add(0, e.getHeight() / 2, 0));
-            combat.hurt(e, p, plugin.settings().dashDamage(), DamageType.PLAYER_ATTACK);
+            combat.hurt(e, p, plugin.settings().dashDamage(), DamageType.PLAYER_ATTACK, Blow.SONIC_DASH);
         }
     }
 
@@ -467,7 +467,7 @@ public class VelocityStar implements Star {
         world.spawnParticle(Particle.ELECTRIC_SPARK, to, 50, 0.3, 0.4, 0.3, 1);
 
         boolean dodges = isDodging(attacker);
-        combat.hurt(attacker, p, Math.clamp(rider.dodged, PARRY_LEAST, PARRY_MOST), DamageType.PLAYER_ATTACK);
+        combat.hurt(attacker, p, Math.clamp(rider.dodged, PARRY_LEAST, PARRY_MOST), DamageType.PLAYER_ATTACK, Blow.PARRY);
         if (!dodges && !attacker.isDead()) {
             Vector away = attacker.getLocation().toVector().subtract(p.getLocation().toVector()).setY(0);
             if (away.lengthSquared() > 0.0001) attacker.setVelocity(away.normalize().multiply(0.9).setY(0.4));

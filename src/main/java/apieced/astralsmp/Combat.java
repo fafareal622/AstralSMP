@@ -1,5 +1,6 @@
 package apieced.astralsmp;
 
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
@@ -9,6 +10,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
+
+import java.util.UUID;
 
 /** Damage and effects shared by the stars. */
 public class Combat {
@@ -37,11 +40,21 @@ public class Combat {
         double period = 20.0 / Math.max(0.1, rate == null ? 4.0 : rate.getValue());
         return this.sampled.getOrDefault(p.getUniqueId(), 0.0F) >= 0.95 - 1.5 / period;
     }
-    private boolean abilityDamage;
+
+    /** What a star is hurting right now, for whom and with what. The culprit is null if nobody is to blame. */
+    public record Strike(UUID victim, UUID culprit, Blow blow) {}
+
+    private Strike strike;
+
 
     /** True while an ability is dealing damage, so it isn't counted as a hit by the player. */
     public boolean isAbilityDamage() {
-        return abilityDamage;
+        return strike != null;
+    }
+
+    /** The ability damage being dealt right now, or null. */
+    public Strike strike() {
+        return strike;
     }
 
     public static boolean targetable(LivingEntity e) {
@@ -71,8 +84,13 @@ public class Combat {
         e.addPotionEffect(new PotionEffect(type, ticks, amplifier, true, false, true));
     }
 
-    /** Damage without knockback or interfering with hit immunity from normal combat. The source can be null. */
-    public void hurt(LivingEntity target, Player source, double amount, DamageType type) {
+    /** Damage without knockback or interfering with hit immunity from normal combat. */
+    public void hurt(LivingEntity target, Player source, double amount, DamageType type, Blow blow) {
+        hurt(target, source, source == null ? null : source.getUniqueId(), amount, type, blow);
+    }
+
+    /** The same for a culprit who may have left, or who isn't hitting the target directly. The source can be null. */
+    public void hurt(LivingEntity target, Player source, UUID culprit, double amount, DamageType type, Blow blow) {
         if (amount <= 0) return;
         int immunity = target.getNoDamageTicks();
         double last = target.getLastDamage();
@@ -80,11 +98,14 @@ public class Combat {
         target.setNoDamageTicks(0);
         DamageSource.Builder builder = DamageSource.builder(type);
         if (source != null) builder.withCausingEntity(source).withDirectEntity(source);
-        abilityDamage = true;
+        Player killer = culprit == null ? null : Bukkit.getPlayer(culprit);
+        if (source == null && killer != null) target.setKiller(killer); // so that the kill still counts as theirs
+        Strike outer = strike;
+        strike = new Strike(target.getUniqueId(), culprit, blow);
         try {
             target.damage(amount, builder.build());
         } finally {
-            abilityDamage = false;
+            strike = outer;
         }
         if (!target.isDead()) {
             target.setNoDamageTicks(immunity);

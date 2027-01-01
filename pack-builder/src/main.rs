@@ -189,7 +189,7 @@ fn cooldown_font_supports_both_plugin_formats() {
                 let label = matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{E940}'..='\u{E949}' | '\u{E640}'..='\u{E89A}' | '\u{EA00}'..='\u{EC5A}');
                 let lift = if matches!(ch, '\u{E944}'..='\u{E949}' | '\u{E640}'..='\u{E89A}') { LIFT } else { 0 };
                 let bar = matches!(ch, '\u{E402}'..='\u{E409}' | '\u{E410}'..='\u{E474}'
-                    | '\u{E480}'..='\u{E54B}' | '\u{E550}'..='\u{E56F}' | '\u{E590}'..='\u{E591}' | '\u{E5E0}'..='\u{E605}' | '\u{E610}'..='\u{E611}' | '\u{E620}'..='\u{E621}' | '\u{E598}'..='\u{E59D}' | '\u{E5A0}'..='\u{E5D6}' | '\u{ED00}'..='\u{ED54}' | '\u{EE00}'..='\u{F777}');
+                    | '\u{E480}'..='\u{E54B}' | '\u{E550}'..='\u{E56F}' | '\u{E590}'..='\u{E591}' | '\u{E5E0}'..='\u{E605}' | '\u{E610}'..='\u{E611}' | '\u{E620}'..='\u{E621}' | '\u{E598}'..='\u{E59D}' | '\u{E5A0}'..='\u{E5D6}' | '\u{ED00}'..='\u{ED54}' | '\u{ED60}'..='\u{ED74}' | '\u{ED80}'..='\u{ED89}' | '\u{ED90}'..='\u{ED92}' | '\u{EE00}'..='\u{F777}');
                 if !label && !bar {
                     continue;
                 }
@@ -224,6 +224,10 @@ fn cooldown_font_supports_both_plugin_formats() {
     for ch in ('\u{ED00}'..='\u{ED03}').chain('\u{ED20}'..='\u{ED3F}').chain('\u{EE00}'..='\u{F777}') { assert_eq!(advances[&ch], 92); }
     for ch in '\u{ED04}'..='\u{ED13}' { assert_eq!(advances[&ch], 29); }
     for ch in '\u{ED40}'..='\u{ED54}' { assert_eq!(advances[&ch], 82); }
+    // And Glyphs.combatMark and menu
+    for ch in '\u{ED60}'..='\u{ED74}' { assert_eq!(advances[&ch], 23); }
+    for ch in '\u{ED80}'..='\u{ED89}' { assert_eq!(advances[&ch], 7); }
+    for ch in '\u{ED90}'..='\u{ED92}' { assert_eq!(advances[&ch], 177); }
 }
 
 fn main() -> Result<()> {

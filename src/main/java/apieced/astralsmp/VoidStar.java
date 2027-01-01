@@ -78,7 +78,7 @@ public class VoidStar implements Star {
             return;
         }
         rider.hits = 0;
-        fx.curse(victim);
+        fx.curse(victim, p.getUniqueId());
         fill(p.getUniqueId(), victim instanceof Player ? 0.10 : 0.02);
     }
 

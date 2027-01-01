@@ -119,6 +119,10 @@ public class Relics implements Listener {
       }
 
       this.lastUse.put(id, tick);
+      if (this.plugin.combatTag().stops(p, CombatRules.Rule.STAR_CHANGES)) {
+         return;
+      }
+
       StarType current = this.plugin.data().type(id);
       if (current == null || this.plugin.animation().isRunning(id)) {
          p.sendMessage(Text.error("Equip a star first"));

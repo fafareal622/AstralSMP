@@ -43,7 +43,7 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 
 ### Fire
 
-- **Passives:** endless fire resistance, and Fire Aspect II on any weapon you hold for as long as you hold it. Lava and fire placed with a bucket or flint and steel you own (see `/astral own`) deal double fire damage to others.
+- **Passives:** endless fire resistance, and Fire Aspect II on any weapon you hold for as long as you hold it. Lava and fire placed with a bucket or flint and steel you own (see [Owned items](#owned-items)) deal double fire damage to others.
 - **Bar:** goes from white to orange to red and round again, each colour sliding in from the left and flashing as it reaches each colour. The colour nearest to when you use an ability decides what it does.
 - The bar is shaped like the Ocean bar, in gold, orange and red, and wrapped in flames.
 - **Small bar:** a full one is this star's flow state and unlocks Fireball, which uses all of it.
@@ -88,6 +88,35 @@ Abilities recharge faster with more stardust:
 - Dying costs 1 stardust, which drops as an item. Your head drops too, and works for the ritual.
 - Right-click stardust to feed it to your equipped star.
 
+## Owned items
+
+Tools, weapons, armour, buckets and potions belong to whoever crafts them, upgrades them at a smithing table, takes them out of a brewing stand or takes them from the creative menu. The owner is written on the item and never changes. Other items, and ones you find, trade for or pick up, get no owner.
+
+## Combat
+
+### Combat tag
+
+Players who fight are in combat for 15 seconds after the last hit. Crossed swords beside the hotbar empty as the time runs out, with the seconds left next to them. `/astral combat` opens a menu to change everything about it:
+
+| Page | What you can change | On by default |
+| --- | --- | --- |
+| Front | Whether tagging is on, and how long it lasts | On, 15 seconds |
+| When you get tagged | Hits, projectiles, star abilities, explosions and mobs, and whether the attacker, the victim or both are tagged | All but mobs, for both |
+| Blocked in combat | Ender pearls, chorus fruit, elytra, Riptide, flying, teleports, portals, commands, ender chests, totems, building, changing star | Elytra, flying, teleports, commands, changing star |
+| Leaving in combat | Dying on the spot, telling everyone, whether lost connections and kicks count, extra stardust dropped, and a ban of 5 minutes to 7 days | Dying, telling everyone, lost connections |
+
+Admins can always use commands. The commands everyone can still use are `allowed-commands` in `plugins/AstralSMP/combat.yml`. Stopping the server never punishes anyone.
+
+### Item cooldowns
+
+`/astral itemcd` opens a menu with every item that has its own cooldown. Add one from the suggestions, or by clicking it in your inventory. Each item has a table: a column for everyone and one for each star, and a row for out of combat and in combat. Click a cell, a star or a row to select it, and change it with the buttons below. Shift-click selects more than one.
+
+A star without a time of its own follows everyone's, and a time that isn't set for combat is the same as out of it. If nothing is set, the item works as it does in Minecraft. The menu says what starts each item's cooldown. Swords, axes, spears and maces can't hit until it is over, and a totem can't save you.
+
+### Death messages
+
+A death caused by a star names the player and the ability, such as "Steve was boiled in Alex's Hot Bath". If something else finishes a player off within 10 seconds of an ability, that is added to the message.
+
 ## Commands
 
 | Command | What it does |
@@ -98,12 +127,13 @@ Abilities recharge faster with more stardust:
 | `/astral trust <add\|remove\|list> [player]` | Choose who your Hot Bath heals and who Heart Accumulation gives hearts to. Players are told when you trust them, but not when you stop |
 | `/astral ability <primary\|secondary\|tertiary>` | Use an ability without the keybind |
 | `/astral recipe` | Look at the crafting recipes |
-| `/astral own [remove]` | Make the item you hold yours, which is written on it, or give it up. Admins can remove anyone's claim |
 | `/astral start` | Admin: give a star to everyone online without one. Later joiners get theirs automatically |
 | `/astral set <player> <star>` | Admin: set an online player's star to `ocean`, `velocity`, `void`, `fire` or `blood` |
 | `/astral rcd [player]` | Admin: reset a player's ability cooldowns |
 | `/astral flowstate [player]` | Admin: put a player in their star's flow state |
 | `/astral give <player> [amount\|reroll\|summoner]` | Admin: give stardust or a special item |
+| `/astral combat` | Admin: open the combat tagging menu |
+| `/astral itemcd` | Admin: open the item cooldown menu |
 
 Admin commands need the `astral.admin` permission, which operators have by default.
 
@@ -241,12 +271,13 @@ Settings are in `plugins/AstralSMP/config.yml`. Restart the server after changin
 | `flashbang-seconds` | 1.5 | Time the screen stays white before it fades. 0 turns the white screen off |
 | `fireball-damage` | 48.6 | Fireball damage on a direct hit, before armour. This is 6 hearts to full Protection IV diamond |
 
-Damage is in health points, so 2 is one heart. Player data is saved in `plugins/AstralSMP/players.yml`.
+Damage is in health points, so 2 is one heart. Player data is saved in `plugins/AstralSMP/players.yml`, and what you change in the combat and item cooldown menus in `plugins/AstralSMP/combat.yml`.
 
 ## Code
 
 - `Stars` passes hits, damage and ticks to each player's `Star`. There is one class for each star.
 - `Combo`, `SpeedMeter`, `Sweep` and `Cooldowns` hold the rules. They don't need a server, so `RulesTest` can check them on every build.
+- `CombatRules` holds and saves everything the admin menus change. `CombatTag`, `ItemCooldowns` and `KillCredit` act on it.
 - `pack-builder` is a Rust program that draws the resource pack. The plugin itself is Java, because Paper only runs Java plugins.
 
 ### Adding a star

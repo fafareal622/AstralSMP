@@ -47,7 +47,7 @@ public class FireStar implements Star, Listener {
     /** A charged creeper's explosion, and a ghast fireball's acceleration. */
     private static final float BALL_POWER = 6;
     private static final double BALL_SPEED = 0.1;
-    private static final String BALL = "astral_fireball";
+    static final String BALL = "astral_fireball";
 
     private static final Color EMBER = Color.fromRGB(0xFF7A18), GOLD = Color.fromRGB(0xFFC43C),
             HOT = Color.fromRGB(0xFFF6CE), DEEP = Color.fromRGB(0xC41E0E);
@@ -282,9 +282,9 @@ public class FireStar implements Star, Listener {
             if (!e.hasLineOfSight(w.start.clone().add(0, 1, 0))) continue; // behind a wall
             w.hit.add(e.getUniqueId());
             boolean dodges = dodging.test(e);
-            scorch.strike(e, owner, DAMAGE[heat]);
+            scorch.strike(e, owner, DAMAGE[heat], Blow.EMBER_WAVE);
             if (dodges || plugin.stars().isFrozen(e)) continue;
-            scorch.ignite(e, owner, BURN_SECONDS[heat] * 20, 1);
+            scorch.ignite(e, owner, BURN_SECONDS[heat] * 20, 1, Blow.EMBER_WAVE);
             Location body = e.getLocation().add(0, e.getHeight() / 2, 0);
             world.spawnParticle(Particle.FLAME, body, 40, 0.3, 0.5, 0.3, 0.1);
             world.spawnParticle(Particle.LAVA, body, 8, 0.2, 0.3, 0.2);
@@ -366,7 +366,7 @@ public class FireStar implements Star, Listener {
             if (!(entity instanceof LivingEntity e) || e.equals(p) || !Combat.targetable(e)
                     || nearest(e.getBoundingBox(), center.toVector()).distance(center.toVector()) > BURST_RADIUS
                     || dodging.test(e) || plugin.stars().isFrozen(e)) continue;
-            scorch.ignite(e, p, BURST_BURN, BURST_FIRE);
+            scorch.ignite(e, p, BURST_BURN, BURST_FIRE, Blow.IGNITION_BURST);
             knockBack(e, center);
         }
     }
@@ -452,10 +452,10 @@ public class FireStar implements Star, Listener {
             if (nearest(e.getBoundingBox(), axis).distance(axis) > beamRadius(along)) continue;
             beam.lastHit.put(e.getUniqueId(), beam.age);
             boolean dodges = dodging.test(e);
-            scorch.strike(e, p, BEAM_DAMAGE);
+            scorch.strike(e, p, BEAM_DAMAGE, Blow.IGNITION_BURST);
             if (dodges || e.isDead() || plugin.stars().isFrozen(e)) continue;
             stun.hold(e, BEAM_STUN);
-            scorch.ignite(e, p, BEAM_BURN, 1);
+            scorch.ignite(e, p, BEAM_BURN, 1, Blow.IGNITION_BURST);
             world.spawnParticle(Particle.LAVA, e.getLocation().add(0, 1, 0), 10, 0.3, 0.5, 0.3);
             world.playSound(e.getLocation(), Sound.ENTITY_PLAYER_HURT_ON_FIRE, 1f, 0.7f);
         }

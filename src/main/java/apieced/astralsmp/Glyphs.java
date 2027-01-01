@@ -25,6 +25,9 @@ public final class Glyphs {
     private static final int BLOOD_BACK = 0xED00, BLOOD_FRAME = 0xED02, BLOOD_SPARK = 0xED04,
             BLOOD_GLOW = 0xED20, BIO_HEARTS = 0xED40, BLOOD_FILL = 0xEE00;
     private static final int BLOOD_GLOWS = 16;
+    /** Crossed swords that empty as a combat tag runs out, and the numbers beside them. */
+    static final int MARK = 0xED60, MARK_LEVELS = 20, MARK_DIGIT = 0xED80;
+    private static final int MENU = 0xED90;
     /** The Fire and Blood stars' timers are the same, but a little higher. */
     private static final int TIMER = 0xEA00, RAISED_TIMER = 0xE640, FLASHBANG = 0xE910;
     /** The longest cooldown the pack can show, in seconds. The labels for no dust and in use follow it. */
@@ -171,6 +174,34 @@ public final class Glyphs {
         int width = 82;
         return Component.empty().append(shift(-BAR_WIDTH)).append(image(BIO_HEARTS + Math.clamp(halves, 0, 20)))
                 .append(shift(BAR_WIDTH - width));
+    }
+
+    /**
+     * The combat tag's mark, right beside the hotbar, with the seconds left after it. It goes after a finished bar,
+     * which is as wide as the hotbar, and adds no width.
+     *
+     * @param left whether it goes on the left, because this player's offhand slot is on the right
+     */
+    static Component combatMark(int ticks, int full, boolean left) {
+        int level = Math.clamp((long) Math.ceil(ticks * (double) MARK_LEVELS / full), 1, MARK_LEVELS);
+        String seconds = String.valueOf((ticks + 19) / 20);
+        int gap = 3, mark = 23, number = 7 * seconds.length() + 1;
+        // blinks for the last three seconds
+        TextColor color = ticks <= 60 && ticks / 10 % 2 == 0 ? NamedTextColor.WHITE : TextColor.color(0xFF6B5E);
+        TextComponent.Builder digits = Component.text();
+        seconds.chars().forEach(digit -> digits.append(image(MARK_DIGIT + digit - '0').color(color)));
+        if (left) {
+            return Component.empty().append(shift(-BAR_WIDTH - gap - mark - number)).append(digits).append(shift(1))
+                    .append(image(MARK + level)).append(shift(BAR_WIDTH + gap));
+        }
+        return Component.empty().append(shift(gap)).append(image(MARK + level)).append(shift(1)).append(digits)
+                .append(shift(-gap - mark - number));
+    }
+
+    /** A menu's own background, drawn over Minecraft's from inside the title. The title itself follows it. */
+    static Component menu(int backdrop, Component title) {
+        int indent = 8, width = 177; // where a title starts, and how wide the background is
+        return Component.empty().append(shift(-indent)).append(image(MENU + backdrop)).append(shift(indent - width)).append(title);
     }
 
     /** Lays a colour over the bar that has been coming in from the left for this many of its 20 steps. */

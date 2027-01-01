@@ -78,8 +78,9 @@ public class VoidFx {
     }
 
     /** Wither, a dark screen and shadows clinging to the body. */
-    public void curse(LivingEntity victim) {
+    public void curse(LivingEntity victim, UUID culprit) {
         Combat.effect(victim, PotionEffectType.WITHER, 40, 0);
+        if (victim instanceof Player) plugin.killCredit().curse(victim.getUniqueId(), culprit, 41);
         shrouded.put(victim.getUniqueId(), now() + 60);
         if (victim instanceof Player p) veil(p, 60);
         Location body = victim.getLocation().add(0, 1, 0);
