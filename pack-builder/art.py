@@ -256,104 +256,148 @@ def icon(rows):
 
 TEX = os.path.join(OUT, "assets/astral/textures/font")
 ITEMS = os.path.join(OUT, "assets/astral")
-def silhouette(long=15, short=9.5, inner=5, c=15.5):
-    pts = []
-    for i in range(16):
-        a = -math.pi/2 + i*math.pi/8
-        r = long if i % 4 == 0 else short if i % 2 == 0 else inner
-        pts.append((c + math.cos(a)*r, c + math.sin(a)*r))
-    return pts
-
-def shape_mask(pts):
-    m = Image.new("1", (32,32)); ImageDraw.Draw(m).polygon(pts, fill=1); return m
-
-def outlined(fill_fn, outline):
-    img = Image.new("RGBA", (32,32)); m = shape_mask(silhouette())
-    for x in range(32):
-        for y in range(32):
-            if m.getpixel((x,y)):
-                edge = any(not (0 <= x+i < 32 and 0 <= y+j < 32 and m.getpixel((x+i,y+j))) for i,j in ((1,0),(-1,0),(0,1),(0,-1)))
-                img.putpixel((x,y), (outline if edge else fill_fn(x,y)) + (255,))
+# ---- Items ----
+# Drawn by hand at Minecraft's own 16x16, a letter for each pixel: K is the outline, then d, m, l and h go from
+# shadow to light, with the light from the upper left. Shadows lean to a cooler colour and lights to a warmer one.
+def drawn(rows, colours, size=16):
+    img = Image.new("RGBA", (size, size))
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c != ".": img.putpixel((x, y), colours[c] + (255,))
     return img
 
-def glint(img, x, y, col, big=False):
-    for dx, dy in [(0,0),(1,0),(-1,0),(0,1),(0,-1)] + ([(2,0),(-2,0),(0,2),(0,-2)] if big else []):
-        if 0 <= x+dx < 32 and 0 <= y+dy < 32:
-            img.putpixel((x+dx,y+dy), col + (255 if abs(dx)+abs(dy) < 2 else 150,))
+STAR = [".......K.......",
+        "......KhK......",
+        "......KhK......",
+        "...K.KhlmK.K...",
+        "..KhKKhlmKKmK..",
+        "...KhllllmmK...",
+        ".KKhlhhllmmdKK.",
+        "KhhlllhhlmmmddK",
+        ".KKmlllllmmdKK.",
+        "...KmllmmmdK...",
+        "..KmKKmmdKKdK..",
+        "...K.KmmdK.K...",
+        "......KmK......",
+        "......KdK......",
+        ".......K......."]
+
+def hand_star(colours, middle, first=4):
+    """The shape every star shares, with its own rows in the middle."""
+    return drawn(STAR[:first] + middle + STAR[first+len(middle):], colours)
+
+def twinkle(img, x, y, colour, big):
+    """A sparkle: a single pixel, or a small cross."""
+    for dx, dy in ((0,0), (1,0), (-1,0), (0,1), (0,-1)) if big else ((0,0),):
+        if img.getpixel((x+dx, y+dy))[3] == 0: img.putpixel((x+dx, y+dy), colour + (255,))
+
+def twinkles(img, f, colour, spots=((2,1), (13,2), (13,13), (1,13))):
+    """One sparkle opens while the last one closes, going round."""
+    twinkle(img, *spots[f], colour, True); twinkle(img, *spots[f-1], colour, False)
+    return img
 
 def ocean_star(f):
-    def fill(x,y):
-        c = mix((160,244,255), (24,78,178), min(1, max(0, (y-4)/22)))
-        wave = math.sin((x + f*3)/3.0)*1.6
-        for row in (11, 18, 24):
-            if abs(y - (row + wave)) < .8: c = mix(c, WHITE, .65)
-            elif abs(y - (row + wave + 1.4)) < .7: c = mix(c, (12,40,110), .35)
-        if (x-15.5)**2 + (y-15.5)**2 < 12: c = mix(c, WHITE, .75)
-        return c
-    img = outlined(fill, (10,34,92))
-    for i, (x,y) in enumerate(((5,7),(26,9),(24,26),(7,24))):
-        if i == f: glint(img, x, y, (190,246,255))
-        else: img.putpixel((x,y), (105,214,245,230))
-    return img
+    crest = [[".KKhllllwwmdKK.", "KhhlwllwddwmddK", ".KKwwwwwmddwKK.", "...KmmmmmmdK..."],
+             [".KKhlllllwwdKK.", "KhhllwllwddwddK", ".KKwwlwwwmddKK.", "...KwmmmmmdK..."]][f//2]
+    img = hand_star({"K": (16,38,92), "d": (28,74,160), "m": (38,116,206), "l": (74,178,236), "h": (158,230,248), "w": (240,254,255)}, crest, 6)
+    return twinkles(img, f, (158,230,248))
 
 def velocity_star(f):
-    def fill(x,y):
-        d = math.hypot(x-15.5, y-15.5)
-        c = mix((255,253,225), (255,205,40), min(1, d/8)) if d < 8 else mix((255,205,40), (255,120,20), min(1,(d-8)/7))
-        if (x*2 - y + f*4) % 14 == 0: c = mix(c, WHITE, .6)  # streaks of speed
-        return c
-    img = outlined(fill, (120,52,6))
-    bolt = [(18,8),(12,17),(16,17),(13,24),(21,13),(17,13),(20,8)]
-    d = ImageDraw.Draw(img); d.polygon(bolt, fill=(255,255,255,255), outline=(150,70,0,255))
-    for i, (x,y) in enumerate(((5,6),(27,7),(26,25),(5,25))):
-        if (i+f) % 2 == 0: glint(img, x, y, (255,240,130))
+    bolt = ["..KhKKlwwKKmK..", "...KhlwwdmmK...", ".KKhlwwdmmmdKK.", "KhhlwwwwwwdmddK", ".KKmmddwwdmdKK.", "...KmlwwdmdK...", "..KmKKwdmKKdK.."]
+    img = hand_star({"K": (110,48,18), "d": (196,92,20), "m": (240,150,28), "l": (252,200,56), "h": (255,236,130), "w": (255,255,240)}, bolt)
+    return twinkles(img, f, (255,236,130))
+
+def void_star(f):
+    hole = ["..KhKKwwlKKmK..", "...KwIIIIIlK...", ".KKwIIIIIIImKK.", "KhhwIIIIIIImddK", ".KKwIIIIIIImKK.", "...KlIIIIImK...", "..KmKKlmmKKdK.."]
+    img = hand_star({"K": (30,14,58), "d": (70,32,136), "m": (112,58,200), "l": (160,104,240), "h": (204,160,255), "w": (246,230,255), "I": (10,5,20)}, hole)
+    for x, y in (((6,6), (8,8)), ((8,6), (6,8)), ((9,7), (5,7)), ((8,9), (6,5)))[f]: img.putpixel((x, y), (70,32,136,255))  # something turns in there
+    return twinkles(img, f, (204,160,255))
+
+def fire_star(f):
+    flame = [["..KhKKlymKKmK..", "...KlmyymmmK...", ".KKhlyyymymdKK.", "KhllmywwyymmddK", ".KKmyywwwymdKK.", "...KmyywyymK...", "..KmKKyymKKdK.."],
+             ["..KhKKyymKKmK..", "...KlmyymymK...", ".KKhlyyyyymdKK.", "KhllyywwyymmddK", ".KKmywwwwymdKK.", "...KmyywyymK...", "..KmKKyymKKdK.."]][f % 2]
+    img = hand_star({"K": (88,20,22), "d": (166,36,28), "m": (220,72,26), "l": (244,126,36), "h": (255,184,72), "y": (255,206,74), "w": (255,248,200)}, flame)
+    for i, (x, y) in enumerate(((2,13), (13,14), (3,2), (12,3))):   # embers on their way up
+        twinkle(img, x + (f+i) % 2, y - f//2, (255,184,72) if (f+i) % 2 else (244,126,36), False)
+    return img
+
+def blood_star(f):
+    heart = ["...KlrrKrrdK...", ".KKlrwrrrrrdKK.", "KhlmrrrrrrrdddK", ".KKmdrrrrrddKK.", "...KmdrrrddK...", "..KmKKdrdKKdK.."]
+    bright = f == 1                                    # one beat in four
+    img = hand_star({"K": (46,8,28), "d": (92,10,34), "m": (130,16,38), "l": (168,26,44), "h": (214,70,70),
+                     "r": (255,76,76) if bright else (232,44,54), "w": (255,214,200)}, heart, 5)
+    for x, top, start in ((3,12,0), (11,12,2)):        # two drops, each falling in its turn
+        age = (f - start) % 4
+        for y in {0: (top,), 1: (top, top+1), 2: (top+2, top+3), 3: ()}[age]: img.putpixel((x, y), (200,30,46,255))
     return img
 
 def blank_star():
-    img = outlined(lambda x,y: (0,0,0), (255,255,255))
-    m = shape_mask(silhouette())
-    for x in range(32):
-        for y in range(32):
-            if m.getpixel((x,y)) and img.getpixel((x,y))[:3] == (0,0,0): img.putpixel((x,y), (255,255,255,35))
-    pts = silhouette(10, 6.5, 3.5)
-    d = ImageDraw.Draw(img)
-    for a, b in zip(pts, pts[1:]+pts[:1]):   # dashed "draw your star here" outline
-        d.line((a, ((a[0]+b[0])/2, (a[1]+b[1])/2)), fill=(196,200,214,255))
-    return img
+    socket = ["...KhllSlmmK...", ".KKhllSSSmmdKK.", "KhhllSSSSSmmddK", ".KKmllSSSlmdKK.", "...KmllSlmdK..."]
+    return hand_star({"K": (54,58,80), "d": (124,130,158), "m": (168,174,198), "l": (210,214,230), "h": (250,250,255), "S": (78,82,110)}, socket, 5)
 
 def stardust(f):
-    img = Image.new("RGBA", (32,32)); rnd = random.Random(7)
-    colours = [(196,140,255),(255,170,240),(150,160,255),(255,255,255),(130,230,255),(160,100,230)]
-    for _ in range(230):   # a soft heap
-        x = int(rnd.gauss(16, 6)); spread = max(0, 1 - ((x-16)/13)**2)
-        y = int(27 - abs(rnd.gauss(0, 4.6))*spread*1.3 + rnd.random()*2)
-        if 2 <= x < 30 and 0 <= y < 31: img.putpixel((x,y), rnd.choice(colours)+(255,))
-    for i in range(26):    # a swirl rising off it
-        t = i/26; a = t*9 + f*math.pi/2
-        x = int(16 + math.cos(a)*(9*(1-t)+1)); y = int(19 - t*16 + math.sin(a)*2)
-        img.putpixel((x,y), colours[(i+f) % 5] + (int(255 - t*90),))
-    for i, (x,y) in enumerate(((8,23),(20,21),(24,11),(10,9),(17,5))):
-        if (i+f) % 3 == 0: glint(img, x, y, (255,255,255), True)
-        elif (i+f) % 3 == 1: glint(img, x, y, (230,200,255))
-    return img
+    img = drawn(["", "", "", "", "", "", "",
+                 ".......KK.......",
+                 "......KhlK......",
+                 ".....KhllmK.KK..",
+                 "...KKlwlmmKKhmK.",
+                 "..KhlllpllmlmdK.",
+                 ".KhlpllmmmpmmddK",
+                 ".KlmllmmpmmdmdK.",
+                 "..KKmdmmddddKK..",
+                 "....KKKKKKKK...."],
+                {"K": (62,30,104), "d": (116,70,182), "m": (160,108,228), "l": (206,164,252), "h": (240,220,255), "w": (255,255,255), "p": (150,232,255)})
+    return twinkles(img, f, (240,220,255), ((4,6), (11,5), (8,2), (13,7)))
 
 def summoner(f):
-    img = Image.new("RGBA", (32,32)); d = ImageDraw.Draw(img)
-    d.ellipse((6,6,25,25), fill=(46,22,74,235), outline=(214,220,240,255))
-    for i in range(34):
-        t = i/34; a = t*11 + f*math.pi/2
-        x = int(15.5 + math.cos(a)*8*t); y = int(15.5 + math.sin(a)*8*t)
-        img.putpixel((x,y), mix((255,255,255), (170,90,255), t) + (255,))
-    d.rectangle((12,3,19,6), fill=(70,60,66,255), outline=(30,24,30,255))   # netherite cap
-    d.polygon([(8,27),(23,27),(26,30),(5,30)], fill=(78,68,74,255), outline=(30,24,30,255))
-    d.line((10,26,21,26), fill=(255,205,80,255)); d.line((11,7,20,7), fill=(255,205,80,255))
-    d.line((9,11,11,9), fill=(255,255,255,220))
-    glint(img, (27,4,28,5)[f], (9,22,20,26)[f], (227,181,255))
+    img = drawn([".....KKKKKK.....",
+                 "...KKllmmmmKK...",
+                 "..KlwwmmmmmmdK..",
+                 "..KlwmmmmmmmdK..",
+                 ".KlwmmmmmmmmmdK.",
+                 ".KlmmmmmmmmmmdK.",
+                 ".KlmmmmmmmmmmdK.",
+                 ".KmmmmmmmmmmddK.",
+                 ".KmmmmmmmmmmddK.",
+                 "..KmmmmmmmmddK..",
+                 "..KdmmmmmmdddK..",
+                 "...KKddddddKK...",
+                 "...KGgKKKKgnK...",
+                 "..KGggggggggnK..",
+                 ".KKnnnnnnnnnnKK.",
+                 ".KKKKKKKKKKKKKK."],
+                {"K": (34,20,56), "d": (62,32,112), "m": (92,50,160), "l": (140,92,214), "w": (232,216,255),
+                 "G": (255,238,160), "g": (236,178,64), "n": (166,100,40)})
+    size = (1, 2, 3, 2)[f]                             # the star inside swells and fades
+    for i in range(-size, size+1):
+        for x, y in ((8+i, 6), (8, 6+i)): img.putpixel((x, y), (255,255,255,255) if abs(i) < 2 else (255,216,120,255))
     return img
 
+def wisp(f):
+    rows = ["",
+            ".....pppppp.....",
+            "...ppIIIIIIpp...",
+            "..pIsssIIIIIIp..",
+            "..pIsIIIIIIIIp..",
+            ".pIIwwIIIIwwIIp.",
+            ".pIIwwIIIIwwIIp.",
+            ".pIIvvIIIIvvIIp.",
+            ".pIIIIIIIIIIIIp.",
+            "..pIIIIIIIIIIp..",
+            "..pIIIIIIIIIIp..",
+            "...pIIIIIIIIp...",
+            "....ppIIIIIp....",
+            "......ppIIIp....",
+            ".........pIp....",
+            "..........p....."]
+    sway = (0, 1, 0, -1)[f]                            # only the tail
+    rows = [row if y < 12 or not row else ("." + row[:-1] if sway > 0 else row[1:] + "." if sway < 0 else row) for y, row in enumerate(rows)]
+    return drawn(rows, {"p": (116,70,190), "I": (18,10,32), "s": (52,32,86), "w": (255,255,255), "v": (196,150,255)})
+
 def item(name, frames, frametime=4):
-    sheet = Image.new("RGBA", (32, 32*len(frames)))
-    for i, im in enumerate(frames): sheet.paste(im, (0, 32*i))
+    size = frames[0].width
+    sheet = Image.new("RGBA", (size, size*len(frames)))
+    for i, im in enumerate(frames): sheet.paste(im, (0, size*i))
     sheet.save(f"{ITEMS}/textures/item/{name}.png")
     if len(frames) > 1:
         json.dump({"animation":{"frametime":frametime}}, open(f"{ITEMS}/textures/item/{name}.png.mcmeta","w"))
@@ -551,10 +595,6 @@ SPURT = ["...........###.....","......#####rr##....","....##rrrroooor##..","....
          "..#####rrooyyywwwww","##rrrrroooyyywwwwww","..###rrrooyyyywwwww",".....##rrooyyyyoo##",
          "..###rrroooooor##..","...###rrrrrr##.....",".....#######......."]
 
-def heat_colour(t):
-    """0 is the coolest part of a flame, 1 the hottest."""
-    return mix(DEEPRED, EMBER, t/.35) if t < .35 else mix(EMBER, FLARE, (t-.35)/.3) if t < .65 else mix(FLARE, HOT, (t-.65)/.35)
-
 def fire_gap(x, y):
     """How far this is outside the main bar's filling."""
     return math.hypot(max(0, abs(x-.5)-FHALF), max(0, abs(y-.5)-FTALL))
@@ -662,58 +702,12 @@ def fire_meter(level, blaze=None):
         return out
     return wide(layer(MW, 4, 5, paint))
 
-def fire_star(f):
-    n = cloud(41, 4)
-    def fill(x, y):
-        v = n(x/5, y/5 + f)*.7 + clamp((y-4)/24)*.55
-        c = heat_colour(clamp(v))
-        if (x-15.5)**2 + (y-17)**2 < 14: c = mix(c, HOT, .8)
-        return c
-    img = outlined(fill, (92,14,6))
-    for i, (x,y) in enumerate(((7,8),(25,6),(27,22),(5,24))):
-        y = (y - f*2) % 32
-        img.putpixel((x,y), (FLARE if (i+f) % 2 else EMBER)+(255,))
-        if (i+f) % 4 == 0: glint(img, x, y, HOT)
-    return img
-
-def void_star(f):
-    def fill(x, y):
-        r = math.hypot(x-15.5, y-15.5)
-        if r < 4.6: return INK
-        if r < 6.2: return mix((240,220,255), LILAC, (r-4.6)/1.6)
-        swirl = math.sin(math.atan2(y-15.5, x-15.5)*2 + r*.7 - f*math.pi/2)
-        return mix((52,16,100), (140,80,230), (swirl+1)/2)
-    img = outlined(fill, (20,4,44))
-    for i in range(4):
-        a = i*math.pi/2 + f*math.pi/8 + .6
-        glint(img, int(15.5+math.cos(a)*12), int(15.5+math.sin(a)*12), LILAC if (i+f) % 2 else (255,240,255))
-    return img
-
-def wisp(f):
-    img = Image.new("RGBA", (32,32)); d = ImageDraw.Draw(img); rnd = random.Random(f)
-    for i in range(7):  # smoky tail
-        x, y = 16 + math.sin(i*.9 + f*math.pi/2)*(i*.8), 15 + i*2.3
-        r = 8 - i
-        d.ellipse((x-r, y-r, x+r, y+r), fill=(14,8,24, 235 - i*24))
-    d.ellipse((7,4,25,22), fill=(10,6,18,250), outline=(122,76,200,255))
-    for x in (12, 19):
-        d.rectangle((x-1,10,x+1,13), fill=(255,255,255,255)); img.putpixel((x, 12), (170,120,255,255))
-    for _ in range(14):
-        img.putpixel((rnd.randrange(3,29), rnd.randrange(2,30)), (150,100,230,190))
-    return img
-
 def black_hole():
-    """A voxel sphere model wrapped in slow purple and black cloud."""
-    size = 64
-    tex = Image.new("RGBA", (size,size)); px = tex.load(); rnd = random.Random(11)
-    waves = [(rnd.uniform(.05,.16), rnd.uniform(.05,.16), rnd.uniform(0,6.28)) for _ in range(6)]
-    for x in range(size):
-        for y in range(size):
-            dx, dy = x-size/2, y-size/2; r = math.hypot(dx,dy); a = math.atan2(dy,dx)
-            v = math.sin(a*2 + r*.22)*.5 + sum(math.sin(x*p + y*q + o) for p,q,o in waves)/7
-            t = min(1, max(0, v*.8 + .35 + (r/size - .3)))
-            c = mix((10,3,22), (74,22,150), min(1,t*1.5)) if t < .66 else mix((74,22,150), (190,120,255), (t-.66)*2.9)
-            px[x,y] = c + (255,)
+    """A voxel sphere model with a spiral drawn on it, one pixel for each voxel."""
+    tex = drawn(["KKKdddmmmmddKKKK","KKdmmmllllmmdKKK","KdmmllhhllllmdKK","KdmlllddddmllmdK","dmmlddKKKKddllmd","dmldKKKKKKKKdlmd",
+                 "dmldKKKddddKdlmm","mmldKKdmmlldKdlm","mldKKdlhhmddKdlm","mldKKdllmddKKdlm","mmldKKddddKKdllm","dmlldKKKKKKdllmd",
+                 "KdmllddKKddllmdK","KKdmmlllllllmdKK","KKKddmmmmmmddKKK","KKKKKdddddddKKKK"],
+                {"K": (14,8,28), "d": (48,22,92), "m": (88,42,160), "l": (136,76,220), "h": (204,154,255)})
     elements = []
     for y in range(-8, 8):
         for z in range(-8, 8):
@@ -888,24 +882,6 @@ def bio_hearts(halves_lit):
                     img.putpixel((heart*8 + x, y), colours[c] + (255,))
         if lit: img.putpixel((heart*8 + 2, 1), (214,92,96,255))
     return wide(img)
-
-def blood_star(f):
-    n = cloud(52, 4)
-    def fill(x, y):
-        v = n(x/5, y/5 - f)*.6 + clamp((28-y)/26)*.5
-        c = mix(CLOTTED, GORE, v/.5) if v < .5 else mix(GORE, FRESH, clamp((v-.5)/.5))
-        if (x-12.5)**2 + (y-11)**2 < 5: c = mix(c, PINK, .8)
-        return c
-    img = outlined(fill, (38,0,8))
-    heart = ["##.##","#####","#####",".###.","..#.."]
-    for y, row in enumerate(heart):
-        for x, c in enumerate(row):
-            if c == "#": img.putpixel((13+x, 13+y), (PINK if (x,y) == (1,0) else (255,70,76) if f % 2 else (226,26,40)) + (255,))
-    for i, (x, y0) in enumerate(((9,22),(16,28),(23,21))):       # drips
-        y = y0 + (f + i) % 4*2
-        for dy, a in ((0,255),(-1,255),(-2,150)):
-            if 0 <= y+dy < 32: img.putpixel((x, y+dy), (FRESH if dy == 0 else GORE) + (a,))
-    return img
 
 # ---- Combat mark and admin menus ----
 # Pixel art at Minecraft's own size, in few flat colours with light from the upper left.
