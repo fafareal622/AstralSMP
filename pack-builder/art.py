@@ -524,7 +524,7 @@ def edges():
 
 # ---- Fire star ----
 # The Ocean bar's shape in fire colours, a little shorter, filled with one colour, which the plugin tints.
-# It is wrapped in fire drawn like in an anime: spiky tongues in flat layers of colour with a dark outline.
+# It is wrapped in fire drawn as pixel art: tongues in flat layers of colour with a dark outline.
 FTOP = 24                  # the flames reach this far above the middle of the bar
 INSET = 16                 # how much shorter than the Ocean bar the main bar is at each end
 FHALF, FTALL = 64.5, 3.5   # half the size of the main bar's filling
@@ -534,12 +534,18 @@ EMBER, FLARE, HOT, DEEPRED = (255,122,24), (255,196,60), (255,246,206), (196,30,
 GOLD, CRIMSON = (255,206,92), (206,44,14)   # the frame's light and deep colours
 SHEEN = ((2,(255,196,96),110), (3,(255,196,96),50), (5,(120,14,0),34), (6,(120,14,0),60), (7,(120,14,0),30), (8,(255,150,60),60))   # row, colour, opacity
 
-# The layers of the flames, from the dark outline inwards: how hot each starts, and its colour
-CELS = ((.10,(96,10,12)), (.19,(232,52,18)), (.38,(255,132,24)), (.60,(255,214,72)), (.84,(255,250,224)))
-# How far the flames reach from the neck along its length, above it and below it
-ABOVE = ((-91,0), (-88,7), (-83,18), (-76,20), (-70,11), (-58,8), (-44,6), (-34,2.5), (-31,0), (62,0), (69,5), (77,11), (83,18), (87,15), (91,3))
-BELOW = ((-91,0), (-87,5), (-79,11), (-70,9), (-58,7), (-47,6), (-38,3), (-28,5), (-10,9), (18,10), (38,9), (48,4), (54,0),
-         (62,0), (69,3), (79,9), (86,11), (91,4))
+# The flat colours of the flames, from the dark outline inwards, and how much of a flame each fills
+CELS = ((74,8,20), (206,38,26), (246,116,30), (255,202,70), (255,246,206))
+FILLS = (1, .7, .42, .2)
+# Every flame around the bar, placed by eye: where it stands, where its tip is, and half its width
+FLAMES = ((-87,3,-87.5,-11,3.4), (-81,1,-77.5,-22,5.2), (-74,-3,-74.5,-12,3.2), (-65,-4,-60.5,-9,3.6), (-55,-4,-52.5,-7.5,2.6),
+          (-46,-4,-41,-9,3.6), (-36,-4,-34.5,-7,2),
+          (-21,-4,-19,-7.5,2.4), (19,-4,22.5,-8,3), (30,-4,31.5,-7,2), (46,-4,50,-8.5,3.4),
+          (62,-4,64.5,-7.5,2.4), (70,-4,74.5,-11,3.4), (79,0,84.5,-21,5.2), (87,3,89,-9,3),
+          (-85,4,-83,13,3.6), (-77,5,-71,15,4.6), (-66,5,-63,10.5,3), (-57,5,-51.5,13.5,4), (-47,5,-43.5,10,3), (-37,5,-33,8.5,2.6),
+          (-24,5,-18,9,4), (-9,5,-4,9,4), (7,5,13,9,4), (22,5,28,9,4), (36,5,39,8.5,2.6), (46,5,51,11.5,3.6), (57,5,59,8.5,2.4),
+          (66,5,71,13,4), (76,5,79,10.5,3), (84,4,87,14.5,4))
+SPARKS = ((-84,-16,2), (-88,-17,2), (-90,-4,1), (77,-17,2), (90,-15,2), (-64,14,1), (55,14,2), (90,8,1), (-47,14,2))   # x, y and colour
 # Flames beside the star in the middle, swept away from it: outline, red, orange, yellow, white
 SPURT = ["...........###.....","......#####rr##....","....##rrrroooor##..","......##rrooyyyoo##",
          "..#####rrooyyywwwww","##rrrrroooyyywwwwww","..###rrrooyyyywwwww",".....##rrooyyyyoo##",
@@ -548,11 +554,6 @@ SPURT = ["...........###.....","......#####rr##....","....##rrrroooor##..","....
 def heat_colour(t):
     """0 is the coolest part of a flame, 1 the hottest."""
     return mix(DEEPRED, EMBER, t/.35) if t < .35 else mix(EMBER, FLARE, (t-.35)/.3) if t < .65 else mix(FLARE, HOT, (t-.65)/.35)
-
-def along(points, x):
-    for (x0, y0), (x1, y1) in zip(points, points[1:]):
-        if x0 <= x <= x1: return y0 + (y1-y0)*(x-x0)/(x1-x0)
-    return 0
 
 def fire_gap(x, y):
     """How far this is outside the main bar's filling."""
@@ -565,39 +566,44 @@ def fire_canvas(draw):
     big.paste(img.resize(big.size, 0), (0, (FTOP-Y-5)*VD))
     return big
 
+def fire_flames():
+    """The fire around the bar as pixel art, as large as Minecraft's own pixels. It stands still."""
+    cells = {}
+    def near_bar(x, y): return math.hypot(max(0, abs(x)-75), max(0, abs(y-.5)-5.5))
+    for depth, fill in enumerate(FILLS):
+        paths = []
+        for x, y, tipx, tipy, width in FLAMES:                  # each bends on its way up, and ends in a point
+            tall = tipy - y; tip = (x + (tipx-x)*fill**.5, y + tall*fill)
+            paths.append((curve((x, y), (x - (tipx-x)*.35, y + tall*.55*fill), tip, 24), width*fill**.8))
+        for x in range(-91, 91):
+            for y in range(-FTOP, VLOW):
+                at = (x+.5, y+.5)
+                # a rim hugs the whole bar, so that the flames grow out of it without a seam
+                if near_bar(*at) < (2.2, 1.2, 0, 0)[depth] or any(
+                        math.dist(at, spot) < max(.55, width*(1 - (k/24)**1.5)) for path, width in paths for k, spot in enumerate(path)):
+                    cells[x, y] = depth + 1
+    img = Image.new("RGBA", (182, FTOP+VLOW))
+    def dot(x, y, colour):
+        if -91 <= x < 91 and -FTOP <= y < VLOW: img.putpixel((x+91, y+FTOP), CELS[colour] + (255,))
+    for x, y in cells:
+        for side in ((x+1,y), (x-1,y), (x,y+1), (x,y-1)):
+            if side not in cells: dot(*side, 0)
+    for (x, y), colour in cells.items(): dot(x, y, colour)
+    for x, y, colour in SPARKS:
+        if (x, y) not in cells: dot(x, y, colour)
+    return img.resize((182*VD, (FTOP+VLOW)*VD), Image.NEAREST)
+
 def fire_back():
-    """The fire around the bar, which stands still, and both empty bars."""
-    big, small, rise = cloud(21, 4), cloud(5, 8), .75
-    def flame(x, y):
-        """How hot the fire is here, swept back towards the right. Below 0 there is none."""
-        h = max(0, abs(y) - 4)
-        root = x - h*.55
-        reach = along(ABOVE if y < 0 else BELOW, root if abs(root) < 91 else x)
-        if reach < .5: return -1
-        n = big(root/3 + 9, y/11 + rise*4)*.65 + small(root/1.5 + 4, y/6 + rise*8)*.35
-        tongue = 1 - abs(math.sin(root*.62 + 1.5*math.sin(rise*2*math.pi + root*.25)))   # sharp tips, side by side
-        heat = .80 - h/reach*(.95 - .45*tongue) + (n-.5)*1.25
-        if -76 < x < 74 and y < 0:                              # keeps clear of the cooldowns above
-            heat = min(heat, .1 + (9.4 + max(0, -71-x)*2.2 + max(0, x-71)*3 + y)/2.5)
-        if y > 0 and -30 < root < 50: heat = min(heat, .5)      # calmer around the small bar
-        return heat*clamp((90.8-abs(x))/2.5)*clamp((VLOW-y)/2)
+    """The fire around the bar, and both empty bars."""
     def paint(x, y):
-        out = []
-        gap = math.hypot(max(0, abs(x)-75), max(0, abs(y-.5)-5.5))
-        if gap > 0:
-            # a glowing rim hugs the whole bar, and the flames grow out of it without a seam
-            heat, join = flame(x, y), clamp(gap/3.2)
-            heat = max(.80 - gap*.32, heat*join + min(heat, .74)*(1-join))
-        else: heat = -1
-        for start, colour in CELS:                              # flat colours with hard edges
-            if heat > start: out = [(colour, 1)]
-        if gap == 0: out = [(CELS[0][1], 1)]                    # the bar's own outline, as dark as the flames'
+        if abs(x) <= 75 and abs(y-.5) <= 5.5: return [(CELS[0], 1)]   # the bar's own outline, as dark as the flames'
         my = y - 11                                             # the small bar underneath
         if abs(x) <= MHALF+1 and abs(my) <= 2:
             edge = abs(x) > MHALF or abs(my) > 1.5
-            out.append(((255,170,70) if edge else (26,8,7), 1))
-        return out
-    return layer(182, FTOP, VLOW, paint)
+            return [((255,170,70) if edge else (26,8,7), 1)]
+        return []
+    img = fire_flames(); img.alpha_composite(layer(182, FTOP, VLOW, paint))
+    return img
 
 def fire_frame():
     """What lies over the filling: its light and shade, then the Ocean bar's trim, curls and star, with flames for wings."""
@@ -611,7 +617,7 @@ def fire_frame():
             put(img, x, Y+1, GOLD); put(img, x, Y+9, CRIMSON)
             if (x-91) % 16 == 8: put(img, x, Y, HOT); put(img, x, Y+10, EMBER)
         curl = {"#": GOLD, "o": CRIMSON}
-        spurt = dict(zip("#royw", (colour for _, colour in CELS)))
+        spurt = dict(zip("#royw", CELS))
         for rows, left, right, colours in ((CURL, INSET, W-9-INSET, curl), (SPURT, 72, 92, spurt)):
             pixel_art(img, rows, left, Y, colours); pixel_art(img, rows, right, Y, colours, True)
         star(img, GOLD, False)
@@ -965,7 +971,7 @@ for i, rows in enumerate((                             # Ember Wave, Ignition Bu
         ["......#.","..#...##","...#..#o",".#..#.#o",".#..#.#o","...#..#o","..#...##","......#."],
         ["#..#...#",".#.##.#.","..#oo#..","##owo#..","..#owo##","..#oo#..",".#.##.#.","#...#..#"],
         [".....#.#","....#.#.","..###o#.",".#oow#..","#ooww#..","#oooo#..",".#oo#...","..##...."])):
-    symbol(rows, {"#": EMBER, "o": FLARE, "w": HOT}, f"fire_icon{i}", 0xE944+i)
+    symbol(rows, {"#": EMBER, "o": FLARE, "w": HOT}, f"fire_icon{i}", 0xE944+i, 3)
 for i, rows in enumerate((                             # Heart Accumulation, Bio Enhancement, Bloodlust
         [".##.##..","#oo#oo#.","#ooooo#w",".#ooo#ww","..#o#www","...#..w.","......w.","......w."],
         ["#......o",".#....o.","..#wwo..","...oo...","..oww#..",".o....#.","o......#","........"],

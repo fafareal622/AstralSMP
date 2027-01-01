@@ -27,7 +27,7 @@ const RAISE: i32 = 16;
 // First character of each set of images. These must match the plugin.
 const ICONS: u32 = 0xE900;
 const FLASHBANG: u32 = 0xE910;
-/// The Blood star's cooldowns are this many pixels higher than the others
+/// The Fire and Blood stars' cooldowns are this many pixels higher than the others
 const LIFT: u32 = 3;
 const RAISED_TIMERS: u32 = 0xE640;
 const SPACES: u32 = 0xF820; // 8 positive powers of two, then 8 negative ones from 0xF830
@@ -149,7 +149,7 @@ fn build() -> Result<Pack> {
     }
     let timers: Vec<_> = (0..=symbols::ACTIVE).map(symbols::timer).collect();
     pack.add_sheet("timers", &timers, 16, 0xEA00, symbol_ascent, symbols::DETAIL)?;
-    // The same a little higher, clear of the Blood bar. Minecraft needs height >= ascent, so these are padded below
+    // The same a little higher, clear of the Fire and Blood bars. Minecraft needs height >= ascent, so these are padded below
     let raised: Vec<_> = timers.iter().map(|timer| {
         let mut image = RgbaImage::new(timer.width(), timer.height() + LIFT * symbols::DETAIL);
         imageops::replace(&mut image, timer, 0, 0);
@@ -187,7 +187,7 @@ fn cooldown_font_supports_both_plugin_formats() {
             let w = sheet.width() / chars.chars().count() as u32;
             for (column, ch) in chars.chars().enumerate() {
                 let label = matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{E940}'..='\u{E949}' | '\u{E640}'..='\u{E89A}' | '\u{EA00}'..='\u{EC5A}');
-                let lift = if matches!(ch, '\u{E947}'..='\u{E949}' | '\u{E640}'..='\u{E89A}') { LIFT } else { 0 };
+                let lift = if matches!(ch, '\u{E944}'..='\u{E949}' | '\u{E640}'..='\u{E89A}') { LIFT } else { 0 };
                 let bar = matches!(ch, '\u{E402}'..='\u{E409}' | '\u{E410}'..='\u{E474}'
                     | '\u{E480}'..='\u{E54B}' | '\u{E550}'..='\u{E56F}' | '\u{E590}'..='\u{E591}' | '\u{E5E0}'..='\u{E605}' | '\u{E610}'..='\u{E611}' | '\u{E620}'..='\u{E621}' | '\u{E598}'..='\u{E59D}' | '\u{E5A0}'..='\u{E5D6}' | '\u{ED00}'..='\u{ED54}' | '\u{EE00}'..='\u{F777}');
                 if !label && !bar {

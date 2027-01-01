@@ -25,7 +25,7 @@ public final class Glyphs {
     private static final int BLOOD_BACK = 0xED00, BLOOD_FRAME = 0xED02, BLOOD_SPARK = 0xED04,
             BLOOD_GLOW = 0xED20, BIO_HEARTS = 0xED40, BLOOD_FILL = 0xEE00;
     private static final int BLOOD_GLOWS = 16;
-    /** The Blood star's timers are the same, but a little higher. */
+    /** The Fire and Blood stars' timers are the same, but a little higher. */
     private static final int TIMER = 0xEA00, RAISED_TIMER = 0xE640, FLASHBANG = 0xE910;
     /** The longest cooldown the pack can show, in seconds. The labels for no dust and in use follow it. */
     static final int TIMER_LIMIT = 600;
@@ -67,7 +67,7 @@ public final class Glyphs {
         int at = 0;
         for (int i = 0; i < states.length; i++) {
             int left = edge + i * (BAR_WIDTH - 2 * edge - LABEL) / (states.length - 1);
-            out.append(shift(left - at)).append(cooldown(icon(star) + i, star == StarType.BLOOD ? RAISED_TIMER : TIMER, states[i]));
+            out.append(shift(left - at)).append(cooldown(icon(star) + i, star == StarType.FIRE || star == StarType.BLOOD ? RAISED_TIMER : TIMER, states[i]));
             at = left + LABEL;
         }
         return out.append(shift(BAR_WIDTH - at)).build();
