@@ -54,7 +54,7 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 | Colour | Ember Wave | Ignition Burst |
 | --- | --- | --- |
 | White | 4 blocks, 40° wide, 1 heart, 4 seconds of fire | After a 2.5 second vortex, a 7x7 burst that knocks back like Knockback III and sets fire that burns three times as hard for 4 seconds |
-| Orange | 6 blocks, 60° wide, 2½ hearts, 6 seconds of fire | A 12 block beam for 4 seconds. You can't move or be hurt. Each second it deals 1 heart that can't be reduced, stuns for 1.5 seconds and sets fire for 3 |
+| Orange | 6 blocks, 60° wide, 2½ hearts, 6 seconds of fire | A 12 block beam for 4 seconds. You can't move or be hurt. Each second it deals 1 heart that can't be reduced, stuns for 1.5 seconds and sets fire for 3. Stunned players can still be hurt by anyone, and can eat |
 | Red | 8 blocks, 80° wide, 4 hearts, 8 seconds of fire | Fills half of the small bar |
 
 ### Blood

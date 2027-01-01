@@ -416,7 +416,7 @@ public class FireStar implements Star, Listener {
 
     private void startBeam(Player p) {
         beams.put(p.getUniqueId(), new Beam());
-        stun.hold(p, BEAM_TICKS);
+        stun.holdCaster(p, BEAM_TICKS);
         World world = p.getWorld();
         world.playSound(p.getLocation(), Sound.ENTITY_WARDEN_SONIC_BOOM, 0.8f, 1.5f);
         world.playSound(p.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 1.5f, 0.5f);
