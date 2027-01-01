@@ -286,11 +286,15 @@ class RulesTest {
         }
     }
 
-    private static int width(net.kyori.adventure.text.Component text) {
+    /** How far everything moves what comes after it. */
+    private static int width(Component text) {
         return PlainTextComponentSerializer.plainText().serialize(text).chars()
                 .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820
                         : c >= 0xE410 && c <= 0xE474 || c >= 0xED04 && c <= 0xED13 ? 29
-                        : c >= 0xED40 && c <= 0xED54 ? 82 : 92).sum();
+                        : c >= 0xED40 && c <= 0xED54 ? 82
+                        : c >= 0xED60 && c <= 0xED74 ? 23
+                        : c >= 0xED80 && c <= 0xED89 ? 7
+                        : c >= 0xED90 && c <= 0xED92 ? 177 : 92).sum();
     }
 
     @Test
@@ -419,13 +423,6 @@ class RulesTest {
     private static Settings config() {
         var in = RulesTest.class.getResourceAsStream("/config.yml");
         return Settings.read(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
-    }
-
-    /** How far everything moves what comes after it. */
-    private static int width(Component drawn) {
-        return PlainTextComponentSerializer.plainText().serialize(drawn).chars()
-                .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820
-                        : c >= 0xED90 ? 177 : c >= 0xED80 ? 7 : 23).sum();
     }
 
     @Test
