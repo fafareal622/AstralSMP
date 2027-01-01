@@ -13,7 +13,7 @@ public class AstralPlugin extends JavaPlugin {
     private Ownership ownership;
     private Stars stars;
     private StarMenu menu;
-    private Halo halo;
+    private LegRing legRing;
     private Relics relics;
     private Ritual ritual;
     private RecipeMenu recipes;
@@ -32,7 +32,7 @@ public class AstralPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(ownership, this);
         stars = new Stars(this);
         menu = new StarMenu(this);
-        halo = new Halo(this);
+        legRing = new LegRing(this);
         relics = new Relics(this);
         ritual = new Ritual(this);
         recipes = new RecipeMenu(this);
@@ -41,7 +41,7 @@ public class AstralPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(relics, this);
         getServer().getPluginManager().registerEvents(ritual, this);
         getServer().getScheduler().runTaskTimer(this, () -> {
-            halo.tick();
+            legRing.tick();
             ritual.tick();
         }, 1, 1);
         getServer().getPluginManager().registerEvents(menu, this);
@@ -55,7 +55,6 @@ public class AstralPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (halo != null) halo.shutdown();
         if (ritual != null) ritual.shutdown();
         if (animation != null) animation.cancelAll();
         if (stars != null) stars.shutdown();

@@ -33,7 +33,7 @@ flashbang-seconds: 1.5
 # A direct hit from the Fireball, before armour. 48.6 is 6 hearts to full Protection IV diamond
 fireball-damage: 48.6
 
-# Stars circling above each player's head
+# The water, sparks, shadow or fire circling each player's legs, which shows their star
 halo: true
 # How long a stardust summoning ritual stays open
 ritual-minutes: 10

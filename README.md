@@ -4,7 +4,7 @@ A Paper plugin for an SMP where every player is given a star. Stars are powered 
 
 ## Stars
 
-Every star has a **primary** ability (swap hands key, `F` by default) and a **secondary** ability (sneak + swap hands key). The Fire star also has a **tertiary** ability, used with `/astral ability tertiary`. Only you see the chat messages about your abilities, cooldowns and flow state. In flow state the edges of your screen glow in your star's colour.
+Every star has a **primary** ability (swap hands key, `F` by default) and a **secondary** ability (sneak + swap hands key). The Fire star also has a **tertiary** ability, used with `/astral ability tertiary`. Only you see the chat messages about your abilities, cooldowns and flow state. In flow state the edges of your screen glow in your star's colour. A ring of water, sparks, shadow or fire circles your legs, so that others can see which star you have. Set `halo: false` in the config to turn it off.
 
 ### Ocean
 
