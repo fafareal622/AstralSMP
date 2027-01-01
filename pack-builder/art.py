@@ -2,7 +2,7 @@
 """Draws the art the Rust pack builder can't: run `python3 pack-builder/art.py` (needs Pillow),
 commit what changes under assets/generated, then build the pack as usual. Glyph codes must match the Java."""
 import json, math, os, random, shutil
-from PIL import Image, ImageDraw
+from PIL import ImageOps, Image, ImageDraw
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "generated")
 W, H, Y = 182, 34, 10          # glyph size, and the row where the Ocean bar starts
@@ -726,10 +726,10 @@ def black_hole():
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
 
 # ---- Blood star ----
-# Two straight rails with blood winding along them, horns curling up from both ends and a four-pointed
+# Two straight rails with blood winding along them, wings sweeping up from both ends and a four-pointed
 # star in the middle. Blood flows outwards from the star.
 BUP, BEND = 28, 58                 # reach above the middle, and how far the blood can flow to each side
-BAR_X, BAR_Y = 64, 5.5             # half the size of the bar between the horns
+BAR_X, BAR_Y = 64, 5.5             # half the size of the bar between the wings
 GORE, CLOTTED, FRESH, PINK, IRON = (176,8,26), (84,0,12), (236,34,44), (255,150,150), (34,10,16)
 HW, HUP, HLOW = 28, 13, 11         # the star's glyph
 DROP_W, DROP_UP, DROP_LOW = 40, 52, 11
@@ -767,29 +767,50 @@ def blood_back():
         return [((130,0,16), .28*clamp(1-gap/4)**1.6)] if gap < 4 else []
     return layer(182, BUP, VLOW, paint)
 
-# Each horn as its outer and inner edge, both from the root to the tip
-HORNS = (
-    ([(-52,7.3), (-57,9), (-66,8.5), (-75,4.6), (-82.5,-3.2), (-86.8,-14), (-87.6,-25.5)], [(-60,2), (-69,.6), (-76.5,-5.4), (-82.6,-14), (-87.6,-25.5)]),
-    ([(-63,2), (-70,-.6), (-77,-7), (-79.4,-12), (-78.4,-19)], [(-62,-3), (-70,-4.4), (-74.6,-9.2), (-77,-13.6), (-78.4,-19)]),
-    ([(-64,-2), (-70,-4), (-74.2,-8), (-73.8,-11.6), (-71.2,-15.2)], [(-58,-5.2), (-63.6,-5.6), (-68.2,-7.8), (-70.4,-11), (-71.2,-15.2)]))
-THORNS = ([(-62,-5.4), (-57.4,-2.6), (-50.6,-.6), (-56,.3), (-61,-.6), (-66,-2)], [(-62,-1), (-58.4,2.6), (-51,5.2), (-57,5.8), (-64,5), (-66,1)])
+# Each long feather as its outer and inner edge, both from the root to the tip
+PLUMES = (
+    ([(-52,7.3), (-57,9), (-66,8.5), (-75,4.6), (-82.5,-3.2), (-86.8,-14), (-87.6,-25.5)], [(-60,2), (-69,.6), (-75,-4.4), (-81,-13), (-87.6,-25.5)]),
+    ([(-64,5), (-72,2), (-79,-5), (-82.6,-12), (-83.2,-19.5)], [(-63,0), (-70,-2), (-75.6,-7.4), (-79.6,-13), (-83.2,-19.5)]),
+    ([(-63,2), (-70,-.6), (-76,-6.4), (-78.6,-12), (-78.4,-20)], [(-62,-3), (-69,-4.4), (-73.2,-9), (-75.8,-13.6), (-78.4,-20)]),
+    ([(-63,0), (-69,-2), (-73.6,-6.6), (-75.2,-11), (-74.8,-16)], [(-61,-4), (-67,-5.2), (-71,-8.6), (-73,-11.8), (-74.8,-16)]),
+    ([(-62,-2), (-68,-4), (-71.6,-7.6), (-72.2,-10.6), (-71,-14.4)], [(-57,-5.2), (-62.6,-5.6), (-67.4,-7.4), (-69.9,-10.4), (-71,-14.4)]))
 
-def horns(s, side):
-    """Three horns curling up from one end of the bar, and thorns reaching back into it."""
-    at = lambda pts: [(side*x, y) for x, y in pts]
-    root = at(smooth([(-60,-5.5), (-66,-4.4), (-71,-1), (-69,4), (-63,7), (-58,6.4), (-61,0), (-60,-5.5)]))
-    parts = [(at(smooth(a)), at(smooth(b))) for a, b in HORNS]; thorns = [at(t) for t in THORNS]
-    for whole in [a + b[::-1] for a, b in parts] + [root] + thorns: s.line(whole + whole[:1], (10,1,4), 1.7)
-    s.shape(root, (92,5,18))
-    for outer, inner in parts:
-        mid = [tuple((p+q)/2 for p, q in zip(outer[round(k*(len(outer)-1)/24)], inner[round(k*(len(inner)-1)/24)])) for k in range(25)]
-        s.shape(outer + inner[::-1], (150,12,30))               # lit on the inside, dark on the outside
-        s.shape(outer + mid[::-1], (84,4,16))
-        s.line(mid[4:-3], (196,32,46), .5); s.line(inner[len(inner)//3:-2], (255,120,116), .5)
-        tip = mid[-1]
-        s.shape([outer[-7], tip, inner[-7]], (232,70,72)); s.shape([mid[-4], tip, inner[-5]], (255,190,182))
-    for t in thorns:
-        s.shape(t, (150,12,30)); s.shape(t[1:4], (232,70,72)); s.line(t[:3], (255,120,116), .4)
+def plume(s, outer, inner, dark, lit):
+    """One feather: a dark and a lit half with fine barbs, either side of a pale quill."""
+    pick = lambda edge, t: edge[round(t*(len(edge)-1))]
+    mid = [tuple(p*.45 + q*.55 for p, q in zip(pick(outer, k/24), pick(inner, k/24))) for k in range(25)]
+    whole = outer + inner[::-1]
+    s.line(whole + whole[:1], (10,1,4), 1.3)
+    s.shape(outer + mid[::-1], dark); s.shape(inner + mid[::-1], lit)
+    for k in range(4, 22, 2):                                   # barbs lean towards the tip
+        s.line([mid[k], pick(outer, (k+2.4)/24)], mix(dark, (20,0,6), .5), .3)
+        s.line([mid[k], pick(inner, (k+2.4)/24)], mix(lit, dark, .6), .3)
+    s.line(mid[2:-1], (246,128,122), .35)
+
+def quill(s, x, y, angle, length, width, bend, dark, lit):
+    """A short feather from its root."""
+    outer, inner, a = [], [], math.radians(angle)
+    for i in range(13):
+        t = i/12; w = width*(.55 + .45*math.sin(min(1, t*1.8)*math.pi/2))*math.sqrt(max(0, 1-t**3))
+        outer.append((x - math.sin(a)*w, y + math.cos(a)*w)); inner.append((x + math.sin(a)*w, y - math.cos(a)*w))
+        x += math.cos(a)*length/12; y += math.sin(a)*length/12; a += math.radians(bend)/12
+    whole = outer + inner[::-1]; mid = [((p[0]+q[0])/2, (p[1]+q[1])/2) for p, q in zip(outer, inner)]
+    s.line(whole + whole[:1], (10,1,4), 1.1)
+    s.shape(outer + mid[::-1], dark); s.shape(inner + mid[::-1], lit); s.line(mid[1:-2], (236,110,108), .3)
+
+def wings(s):
+    """A feathered wing sweeping up from each end of the bar, with two feathers reaching back into it."""
+    s.shape([(-55,-5), (-54.6,-1.6), (-56,2), (-55,6), (-66,7), (-72,1), (-66,-5)], (58,3,12))
+    for n, (a, b) in enumerate(PLUMES):
+        light = (0, .2, .1, .3, .2)[n]
+        plume(s, smooth(a), smooth(b), mix((84,4,16), (122,10,26), light), mix((158,14,32), (196,26,42), light))
+    for f in ((-64,-2,12,13.5,1.7,6), (-64,2.4,12,13.5,1.7,10)): quill(s, *f, (122,8,26), (206,30,46))
+    # rows of short feathers over the shoulder, each overlapping the one further out
+    for f in ((-76.5,2.6,-112,9.5,1.7,26), (-72.5,5.2,-122,10.5,1.8,26), (-68,6.8,-132,11,1.9,28), (-63.6,7.4,-142,11,1.9,30)): quill(s, *f, (104,6,22), (180,20,38))
+    for f in ((-73.6,5.2,-128,6.4,1.5,24), (-70,6.8,-138,6.8,1.6,24), (-66,7.8,-148,7,1.6,24), (-61.6,8,-156,7.2,1.6,24), (-57,7.8,-164,7,1.5,20)): quill(s, *f, (140,10,30), (222,46,56))
+    # the front edge of the wing
+    front = smooth([(-52,7.3), (-57,8.8), (-66,8.2), (-75,4.4), (-82.2,-3.4)])
+    s.line(front, (10,1,4), 2.2); s.line(front, (176,20,38), 1.2); s.line([(x+.1, y-.3) for x, y in front], (250,120,114), .35)
 
 def winding(x, top):
     """Where the blood winding along a rail is, above or below it."""
@@ -797,14 +818,16 @@ def winding(x, top):
     return (1.25*math.sin(abs(x)/3.7 + k) + .5*math.sin(abs(x)/2.1 + 1 + k*2))*clamp((66-abs(x))/8)
 
 def blood_frame():
-    """The rails, the blood winding along them, then the horns."""
+    """The rails, the blood winding along them, then the wings."""
     s = Sketch(182, BUP, VLOW)
     for y in (-BAR_Y, BAR_Y):
         s.line([(-BAR_X,y), (BAR_X,y)], (18,3,8), 1.9); s.line([(-BAR_X,y), (BAR_X,y)], (122,26,38), .9)
         vein = [(x/2, y + winding(x/2, y < 0)) for x in range(-130, 131)]
         s.line(vein, (18,2,7), 2.0); s.line(vein, GORE, 1.15); s.line([(x, v-.25) for x, v in vein], (246,70,74), .4)
-    for side in (-1, 1): horns(s, side)
-    return s.done()
+    wing = Sketch(182, BUP, VLOW); wings(wing); wing = wing.done()
+    img = s.done()
+    for w in (wing, ImageOps.mirror(wing)): img.alpha_composite(w)
+    return img
 
 def blood_flow(frame):
     """The full bar of blood. It flows outwards, and repeats after four frames."""
