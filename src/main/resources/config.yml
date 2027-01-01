@@ -11,7 +11,8 @@ use-resource-pack: true
 # Ocean Star
 flow-seconds: 15
 drown-damage: 2
-vortex-damage: 8
+# Every second in Water Vortex. Ignores armour
+vortex-forced-damage: 3
 hot-bath-damage: 3
 hot-bath-seconds: 10
 

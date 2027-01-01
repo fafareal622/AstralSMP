@@ -6,7 +6,8 @@ import org.bukkit.Color;
 public enum StarType {
     OCEAN("Ocean", 0x8EF0FF, 0x2E9BFF,
             "Water Vortex", new int[]{150, 105, 75},
-            "Hot Bath", new int[]{105, 80, 60}),
+            "Hot Bath", new int[]{105, 80, 60},
+            "Fishies", new int[]{600, 600, 600}),
     VELOCITY("Velocity", 0xFFF6C8, 0xFFB81F,
             "Sonic Dash", new int[]{35, 20, 15},
             "Supersonic Instinct", new int[]{140, 95, 70}),

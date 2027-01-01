@@ -211,9 +211,12 @@ class RulesTest {
     }
 
     @Test
-    void onlyFireAndBloodHaveAThirdAbility() {
+    void someStarsHaveAThirdAbility() {
         for (StarType type : StarType.values()) {
-            assertEquals(type == StarType.FIRE || type == StarType.BLOOD, type.has(Ability.TERTIARY));
+            assertEquals(type == StarType.OCEAN || type == StarType.FIRE || type == StarType.BLOOD, type.has(Ability.TERTIARY));
+        }
+        for (StarState state : List.of(StarState.DYING, StarState.LIGHTED, StarState.SHINING)) {
+            assertEquals(600, StarType.OCEAN.cooldown(Ability.TERTIARY, state));
         }
         assertEquals(300, StarType.FIRE.cooldown(Ability.TERTIARY, StarState.SHINING));
         assertEquals(110, StarType.FIRE.cooldown(Ability.SECONDARY, StarState.LIGHTED));
@@ -249,12 +252,18 @@ class RulesTest {
         }
     }
 
+    @Test
+    void oceanHasThreeIconsOfItsOwn() {
+        String overlay = PlainTextComponentSerializer.plainText().serialize(Glyphs.cooldowns(StarType.OCEAN, 0, 0, 0));
+        assertArrayEquals(new int[]{0xE900, 0xEA00, 0xE901, 0xEA00, 0xE942, 0xEA00}, overlay.chars().filter(c -> c < 0xF820).toArray());
+    }
+
     /** Everything laid over a bar has to end exactly where the bar does, or it all shifts sideways. */
     @Test
     void cooldownLabelsAddNoWidth() {
         for (var overlay : List.of(Glyphs.cooldowns(StarType.VELOCITY, 0, 600),
                 Glyphs.cooldowns(StarType.VOID, Glyphs.ACTIVE, 300), Glyphs.cooldowns(StarType.FIRE, 0, 150, 420),
-                Glyphs.cooldowns(StarType.BLOOD, 0, 150, Glyphs.ACTIVE))) {
+                Glyphs.cooldowns(StarType.BLOOD, 0, 150, Glyphs.ACTIVE), Glyphs.cooldowns(StarType.OCEAN, 0, 75, 600))) {
             int width = PlainTextComponentSerializer.plainText().serialize(overlay).chars()
                     .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xEA00 || c >= 0xE640 && c <= 0xE89A ? 32 : 9).sum();
             assertEquals(0, width);

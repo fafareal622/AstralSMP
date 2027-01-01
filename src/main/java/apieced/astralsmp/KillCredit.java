@@ -81,6 +81,8 @@ public class KillCredit implements Listener {
                 && source.getCausingEntity() instanceof Player owner && !owner.equals(p)) {
             return new Mark(owner.getUniqueId(), Blow.FIREBALL, 0);
         }
+        UUID summoner = plugin.stars().fishies().owner(source.getCausingEntity());
+        if (summoner != null && !summoner.equals(id)) return new Mark(summoner, Blow.FISHIES, 0);
         DamageType type = source.getDamageType();
         if (type == DamageType.WITHER) return curse;
         if (type == DamageType.LAVA || type == DamageType.IN_FIRE || type == DamageType.ON_FIRE) {

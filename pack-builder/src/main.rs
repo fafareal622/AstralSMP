@@ -212,7 +212,7 @@ fn cooldown_font_supports_both_plugin_formats() {
     assert_eq!(advances[&'\u{E904}'], 25);
     for ch in '\u{E900}'..='\u{E903}' { assert_eq!(advances[&ch], 9); }
     for ch in ('\u{EA00}'..='\u{EC5A}').chain('\u{E640}'..='\u{E89A}') { assert_eq!(advances[&ch], 32); }
-    for ch in ('\u{E940}'..='\u{E941}').chain('\u{E944}'..='\u{E949}') { assert_eq!(advances[&ch], 9); }
+    for ch in ('\u{E940}'..='\u{E942}').chain('\u{E944}'..='\u{E949}') { assert_eq!(advances[&ch], 9); }
     // The widths Glyphs.voidBar relies on
     for ch in ('\u{E550}'..='\u{E56F}').chain('\u{E480}'..='\u{E54B}') { assert_eq!(advances[&ch], 92); }
     for ch in '\u{E402}'..='\u{E409}' { assert_eq!(advances[&ch], 35); }

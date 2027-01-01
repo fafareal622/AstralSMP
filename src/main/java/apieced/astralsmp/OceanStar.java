@@ -23,7 +23,7 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 
-/** Ocean star: combos into a flow state that drowns, Water Vortex and Hot Bath. */
+/** Ocean star: combos into a flow state that drowns, Water Vortex, Hot Bath and Fishies. */
 public class OceanStar implements Star {
     private static final int MOB_STAGES = 2, PLAYER_STAGES = 3; // half stages
     private static final int DROWN_TICKS = 60, VORTEX_TICKS = 60;
@@ -34,6 +34,7 @@ public class OceanStar implements Star {
     private final AstralPlugin plugin;
     private final Combat combat;
     private final Scorch scorch;
+    private final Fishies fishies;
     private final Predicate<LivingEntity> dodging;
     private final AttributeModifier aqua;
     private final Map<UUID, Combo> combos = new HashMap<>();
@@ -69,10 +70,11 @@ public class OceanStar implements Star {
         }
     }
 
-    public OceanStar(AstralPlugin plugin, Combat combat, Scorch scorch, Predicate<LivingEntity> dodging) {
+    public OceanStar(AstralPlugin plugin, Combat combat, Scorch scorch, Fishies fishies, Predicate<LivingEntity> dodging) {
         this.plugin = plugin;
         this.combat = combat;
         this.scorch = scorch;
+        this.fishies = fishies;
         this.dodging = dodging;
         aqua = new AttributeModifier(new NamespacedKey(plugin, "ocean_aqua_affinity"), 4.0,
                 AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY);
@@ -84,14 +86,20 @@ public class OceanStar implements Star {
 
     @Override
     public void use(Player p, Ability ability) {
-        if (ability == Ability.PRIMARY) startVortex(p);
-        else startBath(p);
+        switch (ability) {
+            case PRIMARY -> startVortex(p);
+            case SECONDARY -> startBath(p);
+            case TERTIARY -> fishies.summon(p);
+        }
     }
 
     @Override
     public boolean active(UUID id, Ability ability, int now) {
-        return ability == Ability.PRIMARY ? vortices.stream().anyMatch(v -> v.owner.equals(id))
-                : baths.stream().anyMatch(b -> b.owner.equals(id));
+        return switch (ability) {
+            case PRIMARY -> vortices.stream().anyMatch(v -> v.owner.equals(id));
+            case SECONDARY -> baths.stream().anyMatch(b -> b.owner.equals(id));
+            case TERTIARY -> false; // over at once
+        };
     }
 
     @Override
@@ -277,17 +285,19 @@ public class OceanStar implements Star {
         if (v.age % 12 == 0) world.playSound(v.center, Sound.BLOCK_BUBBLE_COLUMN_WHIRLPOOL_INSIDE, 2f, 1f);
         // the roar climbs as it spins
         if (v.age % 20 == 10) world.playSound(v.center, Sound.ITEM_TRIDENT_RIPTIDE_2, 0.6f, 0.7f + v.age / 100f);
+        if (v.age % 5 == 0) world.playSound(v.center, Sound.BLOCK_AMETHYST_CLUSTER_STEP, 0.8f, 1.2f + v.age / 100f);
 
         BoundingBox area = BoundingBox.of(v.center, VORTEX_RADIUS, 0, VORTEX_RADIUS)
                 .expand(0, 1, 0, 0, VORTEX_HEIGHT, 0);
         for (var entity : world.getNearbyEntities(area)) {
             if (!(entity instanceof LivingEntity e) || e.getUniqueId().equals(v.owner)
-                    || !Combat.targetable(e)) continue;
+                    || v.owner.equals(fishies.owner(e)) || !Combat.targetable(e)) continue;
             boolean dodges = dodging.test(e);
             if (!dodges) pull(v, e);
             if (v.age - v.lastHit.getOrDefault(e.getUniqueId(), -20) >= 20) {
                 v.lastHit.put(e.getUniqueId(), v.age);
-                combat.hurt(e, owner, plugin.settings().vortexDamage(), DamageType.PLAYER_ATTACK, Blow.WATER_VORTEX);
+                // starving ignores armour and Protection
+                combat.hurt(e, owner, plugin.settings().vortexDamage(), DamageType.STARVE, Blow.WATER_VORTEX);
                 if (dodges) continue;
                 world.playSound(e.getLocation(), Sound.ITEM_TRIDENT_HIT, 0.8f, 0.8f);
                 world.playSound(e.getLocation(), Sound.ENTITY_PLAYER_SPLASH, 0.7f, 1.2f);
@@ -344,6 +354,7 @@ public class OceanStar implements Star {
                         new Particle.DustOptions(FOAM, 1f));
             }
         }
+        sparkle(v, height, spin);
         // crown of foam, throwing drops outwards
         double top = funnel(height / VORTEX_HEIGHT);
         for (int i = 0; i < 8; i++) {
@@ -359,8 +370,31 @@ public class OceanStar implements Star {
         world.spawnParticle(Particle.SPLASH, v.center, 15, 0.8, 0.2, 0.8);
     }
 
+    /** Glints caught in the water, two bright ones climbing the funnel, and sparks thrown off the top. */
+    private static void sparkle(Vortex v, double height, double spin) {
+        World world = v.center.getWorld();
+        var random = ThreadLocalRandom.current();
+        for (int i = 0; i < 6; i++) {
+            double y = random.nextDouble() * height;
+            Location glint = around(v.center, random.nextDouble() * Math.PI * 2, funnel(y / VORTEX_HEIGHT) + 0.1, y);
+            world.spawnParticle(i % 2 == 0 ? Particle.WAX_OFF : Particle.GLOW, glint, 1, 0, 0, 0, 0);
+        }
+        for (int i = 0; i < 2; i++) {
+            double y = (v.age * 0.3 + i * VORTEX_HEIGHT / 2) % VORTEX_HEIGHT;
+            if (y > height) continue;
+            world.spawnParticle(Particle.END_ROD, around(v.center, spin * 1.5 + i * Math.PI, funnel(y / VORTEX_HEIGHT) + 0.2, y), 1, 0, 0, 0, 0);
+        }
+        if (v.age % 3 == 0) {
+            double a = random.nextDouble() * Math.PI * 2;
+            world.spawnParticle(Particle.FIREWORK, around(v.center, a, funnel(height / VORTEX_HEIGHT), height), 0,
+                    Math.cos(a), 0.6, Math.sin(a), 0.15);
+        }
+    }
+
     private void burst(Location center) {
         World world = center.getWorld();
+        world.spawnParticle(Particle.END_ROD, center.clone().add(0, VORTEX_HEIGHT * 0.5, 0), 40, 1, 2, 1, 0.12);
+        world.spawnParticle(Particle.FIREWORK, center.clone().add(0, VORTEX_HEIGHT * 0.5, 0), 40, 1, 2, 1, 0.15);
         for (int i = 0; i < 24; i++) {
             double a = i * Math.PI / 12;
             world.spawnParticle(Particle.CLOUD, around(center, a, 0.6, VORTEX_HEIGHT * 0.5), 0,

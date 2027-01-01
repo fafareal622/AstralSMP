@@ -8,6 +8,7 @@ public enum Blow {
     WATER_VORTEX(StarType.OCEAN, "Water Vortex", "was torn apart by"),
     HOT_BATH(StarType.OCEAN, "Hot Bath", "was boiled in"),
     DROWNING(StarType.OCEAN, "Flow State", "was drowned by"),
+    FISHIES(StarType.OCEAN, "Fishies", "was swarmed by"),
     SONIC_DASH(StarType.VELOCITY, "Sonic Dash", "was run through by"),
     PARRY(StarType.VELOCITY, "Supersonic Instinct", "was countered by"),
     LIGHTNING(StarType.VELOCITY, "Lightning", "was struck down by"),

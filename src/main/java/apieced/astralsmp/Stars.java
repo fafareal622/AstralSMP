@@ -28,6 +28,7 @@ public class Stars {
     private final Scorch scorch;
     private final Stun stun;
     private final OwnedFire ownedFire;
+    private final Fishies fishies;
 
     public Stars(AstralPlugin plugin) {
         this.plugin = plugin;
@@ -36,11 +37,12 @@ public class Stars {
         scorch = new Scorch(combat);
         stun = new Stun(combat);
         ownedFire = new OwnedFire(plugin);
-        for (Listener listener : List.of(scorch, stun, ownedFire)) {
+        fishies = new Fishies(plugin);
+        for (Listener listener : List.of(scorch, stun, ownedFire, fishies)) {
             plugin.getServer().getPluginManager().registerEvents(listener, plugin);
         }
         velocity = new VelocityStar(plugin, combat, cooldowns, fx);
-        stars.put(StarType.OCEAN, new OceanStar(plugin, combat, scorch, velocity::isDodging));
+        stars.put(StarType.OCEAN, new OceanStar(plugin, combat, scorch, fishies, velocity::isDodging));
         stars.put(StarType.VELOCITY, velocity);
         voidStar = new VoidStar(plugin, combat, fx);
         stars.put(StarType.VOID, voidStar);
@@ -130,6 +132,10 @@ public class Stars {
     /** Whose fire or lava, placed with something they own, last burned this player. Null if nobody's. */
     public UUID burnedBy(UUID id) {
         return ownedFire.culprit(id);
+    }
+
+    public Fishies fishies() {
+        return fishies;
     }
 
     /** Supersonic Instinct: whether this player just avoided a hit. The attacker is null if it wasn't a living thing. */

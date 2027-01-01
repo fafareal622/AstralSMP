@@ -16,7 +16,7 @@ public record Settings(
                 c.getBoolean("use-resource-pack"),
                 ticks(c, "flow-seconds", 1),
                 c.getDouble("drown-damage"),
-                c.getDouble("vortex-damage"),
+                c.getDouble("vortex-forced-damage"),
                 c.getDouble("hot-bath-damage"),
                 ticks(c, "hot-bath-seconds", 1),
                 ticks(c, "meter-drain-seconds", 1),

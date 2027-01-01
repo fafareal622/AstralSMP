@@ -14,7 +14,7 @@ public final class Glyphs {
     public static final int VELOCITY_BAR = 0xE200, VELOCITY_METER = 0xE240, VELOCITY_GAUGE = 0xE2B0;
     /** Two icons per star, in the order of StarType. */
     private static final int ICONS = 0xE900;
-    private static final int VOID_ICONS = 0xE940, FIRE_ICONS = 0xE944, BLOOD_ICONS = 0xE947;
+    private static final int VOID_ICONS = 0xE940, FISHIES_ICON = 0xE942, FIRE_ICONS = 0xE944, BLOOD_ICONS = 0xE947;
     // The Void bar's layers. Backs and segments come as a left and a right half, with the draining
     // segments second. The core has four frames, then four for a full bar.
     static final int VOID_LEVELS = 50, VOID_FRAMES = 16;
@@ -70,15 +70,16 @@ public final class Glyphs {
         int at = 0;
         for (int i = 0; i < states.length; i++) {
             int left = edge + i * (BAR_WIDTH - 2 * edge - LABEL) / (states.length - 1);
-            out.append(shift(left - at)).append(cooldown(icon(star) + i, star == StarType.FIRE || star == StarType.BLOOD ? RAISED_TIMER : TIMER, states[i]));
+            out.append(shift(left - at)).append(cooldown(icon(star, i), star == StarType.FIRE || star == StarType.BLOOD ? RAISED_TIMER : TIMER, states[i]));
             at = left + LABEL;
         }
         return out.append(shift(BAR_WIDTH - at)).build();
     }
 
-    private static int icon(StarType star) {
+    private static int icon(StarType star, int ability) {
+        if (star == StarType.OCEAN && ability == 2) return FISHIES_ICON; // its first two are followed by Velocity's
         // the Void star's icons live apart, clear of the old READY character at U+E904
-        return switch (star) {
+        return ability + switch (star) {
             case OCEAN, VELOCITY -> ICONS + star.ordinal() * 2;
             case VOID -> VOID_ICONS;
             case FIRE -> FIRE_ICONS;

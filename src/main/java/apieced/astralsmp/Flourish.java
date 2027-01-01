@@ -37,7 +37,7 @@ public class Flourish {
     public void play(Player p, StarType type, Ability ability) {
         if (type == StarType.OCEAN) {
             if (ability == Ability.PRIMARY) vortex(p);
-            else bath(p);
+            else if (ability == Ability.SECONDARY) bath(p);
         } else if (type == StarType.VELOCITY) {
             if (ability == Ability.PRIMARY) dash(p);
             else instinct(p);

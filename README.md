@@ -4,15 +4,16 @@ A Paper plugin for an SMP where every player is given a star. Stars are powered 
 
 ## Stars
 
-Every star has a **primary** ability (swap hands key, `F` by default) and a **secondary** ability (sneak + swap hands key). The Fire and Blood stars also have a **tertiary** ability, used with `/astral ability tertiary`. Only you see the chat messages about your abilities, cooldowns and flow state. A ring of water, sparks, shadow, fire or blood circles your legs, so that others can see which star you have. Set `halo: false` in the config to turn it off.
+Every star has a **primary** ability (swap hands key, `F` by default) and a **secondary** ability (sneak + swap hands key). The Ocean, Fire and Blood stars also have a **tertiary** ability, used with `/astral ability tertiary`. Only you see the chat messages about your abilities, cooldowns and flow state. A ring of water, sparks, shadow, fire or blood circles your legs, so that others can see which star you have. Set `halo: false` in the config to turn it off.
 
 ### Ocean
 
 - **Passives:** water breathing, faster underwater mining, and double damage with weapons of the water: tridents, thrown or in hand, and any weapon with Impaling or Riptide.
 - **Bar:** fill 5 stages by hitting the same target. Only hits made with your attack cooldown recovered count. A mob is worth 1 stage and a player 1½. Wind charges never count as hits, for any star. Being hit by your target resets it.
 - **Flow state:** a full bar gives you 15 seconds of Speed I, Dolphin's Grace, Weaving and Conduit Power. Your hits drown the target for 3 seconds and cooldowns run 25% faster.
-- **Primary, Water Vortex:** a 7 block tall water tornado in front of you that pulls in, damages and slows anything inside for 3 seconds.
+- **Primary, Water Vortex:** a 7 block tall water tornado in front of you full of sparkles that pulls in and slows anything inside for 3 seconds, and deals 1.5 hearts a second through armour.
 - **Secondary, Hot Bath:** a pool that follows you for 10 seconds. It heals you and players you trust and makes you all fire immune, and damages other players through armour. It puts out every fire it touches and turns lava into obsidian.
+- **Tertiary, Fishies:** 15 random sea creatures appear in the 10x10 area around you, from cod to guardians. They never harm you or players you trust, and stay until they die or despawn like any other. Its cooldown is always 10 minutes, apart from the flow state's 25%.
 
 ### Velocity
 
@@ -75,12 +76,12 @@ Each ability's icon sits above the bar with a green `Ready`, a yellow `Active` w
 
 Abilities recharge faster with more stardust:
 
-| Stardust | State | Water Vortex | Hot Bath | Sonic Dash | Supersonic Instinct | Ember Wave | Ignition Burst | Fireball | Heart Accumulation | Bio Enhancement | Bloodlust |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 4-5 | Shining | 75s | 60s | 15s | 70s | 90s | 80s | 300s | 70s | 110s | 100s |
-| 2-3 | Lighted | 105s | 80s | 20s | 95s | 120s | 110s | 360s | 100s | 150s | 130s |
-| 1 | Dying | 150s | 105s | 35s | 140s | 160s | 150s | 420s | 150s | 200s | 210s |
-| 0 | Dead | The star stops working | | | | | | | | | |
+| Stardust | State | Water Vortex | Hot Bath | Fishies | Sonic Dash | Supersonic Instinct | Ember Wave | Ignition Burst | Fireball | Heart Accumulation | Bio Enhancement | Bloodlust |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4-5 | Shining | 75s | 60s | 600s | 15s | 70s | 90s | 80s | 300s | 70s | 110s | 100s |
+| 2-3 | Lighted | 105s | 80s | 600s | 20s | 95s | 120s | 110s | 360s | 100s | 150s | 130s |
+| 1 | Dying | 150s | 105s | 600s | 35s | 140s | 160s | 150s | 420s | 150s | 200s | 210s |
+| 0 | Dead | The star stops working | | | | | | | | | | |
 
 ## Stardust
 
@@ -259,7 +260,7 @@ Settings are in `plugins/AstralSMP/config.yml`. Restart the server after changin
 | `use-resource-pack` | true | Use the custom bars instead of plain text |
 | `flow-seconds` | 15 | Length of Ocean's flow state |
 | `drown-damage` | 2 | Damage per second while drowning |
-| `vortex-damage` | 8 | Damage per second in Water Vortex |
+| `vortex-forced-damage` | 3 | Damage per second in Water Vortex, ignoring armour |
 | `hot-bath-damage` | 3 | Damage per second in Hot Bath |
 | `hot-bath-seconds` | 10 | Length of Hot Bath |
 | `meter-drain-seconds` | 20 | Time for a full speed meter to empty |
