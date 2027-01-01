@@ -168,7 +168,7 @@ public final class Glyphs {
     }
 
     /**
-     * Purple hardcore hearts, drawn exactly over the player's own, which start where the bar does. It adds no width.
+     * Dark red hardcore hearts, drawn exactly over the player's own, which start where the bar does. It adds no width.
      *
      * @param halves from 0 to 20
      */

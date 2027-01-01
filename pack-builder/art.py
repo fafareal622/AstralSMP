@@ -900,9 +900,9 @@ HEART_BOX = ["..##.##..",".#--#--#.","#-------#","#-------#","#-------#",".#----
 HEART_FULL = [".........","..oo.oo..",".oeoooeo.",".oeeoeeo.",".doeoeod.","..doood..","...dod...","....d....","........."]
 
 def bio_hearts(halves_lit):
-    """Ten purple hearts in a row, placed just like Minecraft's."""
+    """Ten dark red hearts in a row, placed just like Minecraft's."""
     img = Image.new("RGBA", (81, 9))
-    colours = {"#": (20,0,34), "-": (46,30,58), "o": (176,52,255), "e": (62,10,104), "d": (116,20,190)}
+    colours = {"#": (16,0,2), "-": (44,26,28), "o": (150,8,18), "e": (48,0,6), "d": (98,2,10)}
     for heart in range(10):
         lit = clamp((halves_lit - heart*2)/2)
         for rows in (HEART_BOX, HEART_FULL):
@@ -911,7 +911,7 @@ def bio_hearts(halves_lit):
                     if c == ".": continue
                     if rows is HEART_FULL and (lit == 0 or lit == .5 and x > 4): continue
                     img.putpixel((heart*8 + x, y), colours[c] + (255,))
-        if lit: img.putpixel((heart*8 + 2, 1), (232,178,255,255))
+        if lit: img.putpixel((heart*8 + 2, 1), (214,92,96,255))
     return wide(img)
 
 def blood_star(f):

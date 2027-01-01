@@ -259,7 +259,7 @@ public class BloodStar implements Star, Listener {
         return Glyphs.bloodBar(rider.shown, now, rider.active != null, flash);
     }
 
-    /** The blood falling towards the bar, and the purple hearts of Bio Enhancement. */
+    /** The blood falling towards the bar, and the dark red hearts of Bio Enhancement. */
     @Override
     public Component overlay(UUID id, int now) {
         Rider rider = riders.get(id);
@@ -475,7 +475,7 @@ public class BloodStar implements Star, Listener {
         steadyHearts(p, rider);
     }
 
-    /** Regeneration makes the normal hearts jump, and they would show from behind the purple ones. */
+    /** Regeneration makes the normal hearts jump, and they would show from behind the dark red ones. */
     private void steadyHearts(Player p, Rider rider) {
         if (rider.active == Ability.SECONDARY && plugin.settings().resourcePack()) {
             p.sendPotionEffectChangeRemove(p, PotionEffectType.REGENERATION);

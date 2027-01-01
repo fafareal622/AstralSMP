@@ -62,7 +62,7 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 - **Passive:** every 5th hit (attack cooldown recovered) pulls blood out of the target and into you. It then falls down your screen onto the bar. Sneak just as it lands, when the ring turns gold, to catch it: 10% for a player's blood, 5% for a mob's. Sneak too early or too late and it is lost.
 - **Blood Meter:** a full bar is this star's flow state. An ability drains it by 5% a second and lasts until it is empty, so only one can be going at a time. Catching more blood makes it last longer.
 - **Primary, Heart Accumulation:** takes hearts from the player within 8 blocks nearest your crosshair and adds them to yours: 2 below half a bar, 3 from half. A player you trust is given that many instead, at no cost to you. Everyone's hearts go back to normal when it ends. It always leaves at least 1 heart.
-- **Secondary, Bio Enhancement:** your 10 hearts turn purple and are worth 20, with Regeneration II, Weaving and Resistance I.
+- **Secondary, Bio Enhancement:** your 10 hearts turn dark red and are worth 20, with Regeneration II, Weaving and Resistance I.
 - **Tertiary, Bloodlust:** needs a full bar. Strength II, Speed II, Weaving and a trail of blood, and hits heal you by the damage they deal, but you only have three quarters of your hearts.
 
 ## Crafting and the ritual
