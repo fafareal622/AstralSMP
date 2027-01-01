@@ -209,11 +209,16 @@ class RulesTest {
     }
 
     @Test
-    void onlyFireHasAThirdAbility() {
-        for (StarType type : StarType.values()) assertEquals(type == StarType.FIRE, type.has(Ability.TERTIARY));
+    void onlyFireAndBloodHaveAThirdAbility() {
+        for (StarType type : StarType.values()) {
+            assertEquals(type == StarType.FIRE || type == StarType.BLOOD, type.has(Ability.TERTIARY));
+        }
         assertEquals(300, StarType.FIRE.cooldown(Ability.TERTIARY, StarState.SHINING));
         assertEquals(110, StarType.FIRE.cooldown(Ability.SECONDARY, StarState.LIGHTED));
-        assertEquals(130, StarType.FIRE.cooldown(Ability.PRIMARY, StarState.DYING));
+        assertEquals(160, StarType.FIRE.cooldown(Ability.PRIMARY, StarState.DYING));
+        assertEquals(70, StarType.BLOOD.cooldown(Ability.PRIMARY, StarState.SHINING));
+        assertEquals(150, StarType.BLOOD.cooldown(Ability.SECONDARY, StarState.LIGHTED));
+        assertEquals(210, StarType.BLOOD.cooldown(Ability.TERTIARY, StarState.DYING));
     }
 
     @Test
@@ -246,7 +251,8 @@ class RulesTest {
     @Test
     void cooldownLabelsAddNoWidth() {
         for (var overlay : List.of(Glyphs.cooldowns(StarType.VELOCITY, 0, 600),
-                Glyphs.cooldowns(StarType.VOID, Glyphs.ACTIVE, 300), Glyphs.cooldowns(StarType.FIRE, 0, 150, 420))) {
+                Glyphs.cooldowns(StarType.VOID, Glyphs.ACTIVE, 300), Glyphs.cooldowns(StarType.FIRE, 0, 150, 420),
+                Glyphs.cooldowns(StarType.BLOOD, 0, 150, Glyphs.ACTIVE))) {
             int width = PlainTextComponentSerializer.plainText().serialize(overlay).chars()
                     .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820 : c >= 0xEA00 ? 32 : 9).sum();
             assertEquals(0, width);
@@ -276,6 +282,55 @@ class RulesTest {
                 assertTrue(bar.chars().allMatch(c -> c >= 0xE402 && c <= 0xE56F || c >= 0xF820));
             }
         }
+    }
+
+    private static int width(net.kyori.adventure.text.Component text) {
+        return PlainTextComponentSerializer.plainText().serialize(text).chars()
+                .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820
+                        : c >= 0xE410 && c <= 0xE474 || c >= 0xED04 && c <= 0xED0B ? 29
+                        : c >= 0xED20 && c <= 0xED3B ? 41 : c >= 0xED40 && c <= 0xED54 ? 82 : 92).sum();
+    }
+
+    @Test
+    void bloodBarIsAsWideAsEveryOtherBar() {
+        for (int now = 0; now < 48; now++) {
+            for (int level : new int[]{0, 47, 100}) {
+                for (int flash = -1; flash < 3; flash++) {
+                    var bar = Glyphs.bloodBar(level, now, now % 2 == 0, flash);
+                    assertEquals(Glyphs.BAR_WIDTH, width(bar));
+                    assertTrue(PlainTextComponentSerializer.plainText().serialize(bar).chars()
+                            .allMatch(c -> c == 0xE410 + level || c >= 0xED00 && c <= 0xED15 || c >= 0xEE00 && c <= 0xF127 || c >= 0xF820));
+                }
+            }
+        }
+        // what is laid over it moves nothing
+        for (int frame = 0; frame < 28; frame++) assertEquals(0, width(Glyphs.bloodDrop(frame)));
+        for (int halves = 0; halves <= 20; halves++) assertEquals(0, width(Glyphs.bioHearts(halves)));
+    }
+
+    @Test
+    void bloodIsCaughtAsItLands() {
+        assertEquals(BloodRules.Try.NOTHING, BloodRules.judge(5)); // long before it lands
+        assertEquals(BloodRules.Try.MISSED, BloodRules.judge(12));
+        assertEquals(BloodRules.Try.CAUGHT, BloodRules.judge(BloodRules.FALL));
+        assertEquals(BloodRules.Try.CAUGHT, BloodRules.judge(BloodRules.FALL + 7));
+        assertEquals(BloodRules.Try.MISSED, BloodRules.judge(BloodRules.FALL + 8));
+        assertEquals(5, 20 / BloodRules.DRAIN_TICKS); // percent a second
+    }
+
+    @Test
+    void stolenHeartsLeaveOneBehind() {
+        assertEquals(4, BloodRules.stolen(2, 20));
+        assertEquals(6, BloodRules.stolen(3, 20));
+        assertEquals(2, BloodRules.stolen(3, 4));
+        assertEquals(0, BloodRules.stolen(2, 1));
+    }
+
+    @Test
+    void curseEasesInAndOut() {
+        assertTrue(VoidFx.veilStrength(0, 60) < 0.05);
+        assertEquals(1, VoidFx.veilStrength(30, 30));
+        assertEquals(0, VoidFx.veilStrength(60, 0));
     }
 
     @Test
@@ -365,7 +420,7 @@ class RulesTest {
     @Test
     void defaultConfigIsComplete() {
         Settings s = config();
-        assertEquals(5, s.startingStardust());
+        assertEquals(5, s.defaultStardust());
         assertEquals(100, s.instinctTicks());
         assertEquals(4, s.flashbangDamage());
         assertEquals(900, s.velocityFlowTicks());

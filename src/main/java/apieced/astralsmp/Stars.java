@@ -46,6 +46,7 @@ public class Stars {
         stars.put(StarType.VOID, voidStar);
         fire = new FireStar(plugin, scorch, stun, velocity::isDodging);
         stars.put(StarType.FIRE, fire);
+        stars.put(StarType.BLOOD, new BloodStar(plugin, combat, fx, velocity::isDodging));
         flourish = new Flourish(fx);
     }
 
@@ -142,13 +143,15 @@ public class Stars {
         for (Cooldowns.Ready ready : cooldowns.tick(ocean::inFlow)) {
             Player p = plugin.getServer().getPlayer(ready.player());
             if (p == null || plugin.data().powered(ready.player()) != ready.star()) continue;
-            p.sendMessage(Text.star(ready.star(), "✔", ready.star().abilityName(ready.ability()) + " is ready"));
+            p.sendMessage(Text.star(ready.star(), "✔", ready.star().abilityName(ready.ability())
+                    + (ready.ability() == Ability.TERTIARY && ready.star() == StarType.FIRE ? " cooldown is over" : " is ready")));
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.6f, 1.6f);
             p.playSound(p.getLocation(), switch (ready.star()) {
                 case OCEAN -> Sound.BLOCK_CONDUIT_ACTIVATE;
                 case VELOCITY -> Sound.BLOCK_BEACON_POWER_SELECT;
                 case VOID -> Sound.BLOCK_RESPAWN_ANCHOR_CHARGE;
                 case FIRE -> Sound.ITEM_FIRECHARGE_USE;
+                case BLOOD -> Sound.ENTITY_WARDEN_HEARTBEAT;
             }, 0.4f, 1.6f);
         }
         stars.values().forEach(star -> star.tick(now));
@@ -164,7 +167,6 @@ public class Stars {
             Star star = stars.get(type);
             if (powered != null && !p.isDead()) {
                 star.tickPlayer(p, now);
-                if (star.inFlow(p.getUniqueId()) && !plugin.animation().isRunning(p.getUniqueId())) fx.glow(p, type);
             }
             if (now % 10 == 0 || star.barChanged(p.getUniqueId(), now)) show(p);
         }
@@ -178,7 +180,7 @@ public class Stars {
         int[] times = Arrays.stream(Ability.values()).filter(type::has).mapToInt(ability -> time(id, type, ability)).toArray();
         if (plugin.settings().resourcePack() && Arrays.stream(times).max().orElse(0) <= Glyphs.TIMER_LIMIT) {
             p.sendActionBar(Component.empty().append(star.bar(id, now()))
-                    .append(Glyphs.cooldowns(type, times)));
+                    .append(Glyphs.cooldowns(type, times)).append(star.overlay(id, now())));
         } else {
             // timer images stop at 600 seconds, so anything longer is shown as text
             TextComponent.Builder text = Component.text().append(label(times[0]))

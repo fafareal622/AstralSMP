@@ -4,12 +4,14 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Particle.DustOptions;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffectType;
 
-/** Shows which star a player has: water, sparks, shadow or fire circling their legs. */
+/** Shows which star a player has: water, sparks, shadow, fire or blood circling their legs. */
 public class LegRing {
     /** How far from the middle of the legs, and how high above the feet. */
     private static final double RADIUS = 0.62, HEIGHT = 0.4;
@@ -17,7 +19,11 @@ public class LegRing {
             FOAM = new DustOptions(Color.fromRGB(0xC8F6FF), 0.5f),
             GOLD = new DustOptions(Color.fromRGB(0xFFD23F), 0.7f),
             SHADOW = new DustOptions(Color.fromRGB(0x0B0414), 1.1f),
+            BLOOD = new DustOptions(Color.fromRGB(0xB3001B), 0.9f),
+            CLOT = new DustOptions(Color.fromRGB(0x4A0009), 0.7f),
             DUSK = new DustOptions(Color.fromRGB(0x3A1266), 0.7f);
+
+    private static final BlockData DRIP = Material.REDSTONE_BLOCK.createBlockData();
 
     private final AstralPlugin plugin;
     private int tick;
@@ -40,6 +46,7 @@ public class LegRing {
                 case VELOCITY -> sparks(p);
                 case VOID -> shadow(p);
                 case FIRE -> fire(p);
+                case BLOOD -> blood(p);
             }
         }
     }
@@ -83,6 +90,18 @@ public class LegRing {
             Location at = at(p, angle, RADIUS, 0.05 * Math.sin(tick * 0.2 + i));
             drift(p, Particle.SMALL_FLAME, at, angle, 0.02, 0.012 + 0.015 * random());
             if ((tick + i * 8) % 16 == 0) drift(p, Particle.SMOKE, at, angle, 0.01, 0.02);
+        }
+    }
+
+    /** Two thick streams of blood with darker drops behind them, dripping as they go round. */
+    private void blood(Player p) {
+        for (int i = 0; i < 2; i++) {
+            double angle = tick * 0.24 + i * Math.PI, rise = 0.07 * Math.sin(tick * 0.15 + i * 2);
+            p.getWorld().spawnParticle(Particle.DUST, at(p, angle, RADIUS, rise), 1, 0.01, 0.01, 0.01, 0, BLOOD);
+            p.getWorld().spawnParticle(Particle.DUST, at(p, angle - 0.35, RADIUS, rise - 0.04), 1, 0, 0, 0, 0, CLOT);
+            if ((tick + i * 5) % 10 == 0) {
+                p.getWorld().spawnParticle(Particle.FALLING_DUST, at(p, angle, RADIUS, rise), 1, 0, 0, 0, 0, DRIP);
+            }
         }
     }
 

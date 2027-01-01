@@ -1,7 +1,7 @@
 # Restart the server after changing anything here.
 
-# Stardust given with a player's first star (0-5)
-starting-stardust: 5
+# Stardust every new player starts with (0-5)
+default-stardust: 5
 animation-seconds: 5
 # false = plain text bar for testing without the resource pack
 use-resource-pack: true
@@ -33,7 +33,7 @@ flashbang-seconds: 1.5
 # A direct hit from the Fireball, before armour. 48.6 is 6 hearts to full Protection IV diamond
 fireball-damage: 48.6
 
-# The water, sparks, shadow or fire circling each player's legs, which shows their star
+# The water, sparks, shadow, fire or blood circling each player's legs, which shows their star
 halo: true
 # How long a stardust summoning ritual stays open
 ritual-minutes: 10

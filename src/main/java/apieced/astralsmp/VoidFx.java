@@ -18,14 +18,14 @@ import org.joml.Vector3f;
 import java.time.Duration;
 import java.util.*;
 
-/** Dark or glowing screen edges, the heartbeat, shadows on the body, afterimages and block-display silhouettes. */
+/** Dark screen edges, the heartbeat, shadows on the body, afterimages and block-display silhouettes. */
 public class VoidFx {
     static final Color BLACK = Color.fromRGB(0x08050F), VIOLET = Color.fromRGB(0x6A2BD9),
             LILAC = Color.fromRGB(0xC79BFF);
-    /** Six images, each darker at the edges than the last. The middle of the screen always stays clear. */
-    private static final int VIGNETTE = 0xE920, DARKEST = 5, CURSED = 3, WATCHED = 1;
-    /** Still light at the very edges, tinted with a star's colour. The pack's text shader draws it. */
-    private static final int GLOW = 0xE926;
+    /** Covers the screen as a title. The pack's text shader draws the darkness, and reads how dark from the colour. */
+    private static final int EDGES = 0xE920, EDGE_COLOR = 0x070310;
+    /** How dark the edges get, out of 100, and how many ticks a curse takes to darken and to clear. */
+    private static final int FROZEN = 100, CURSED = 65, WATCHED = 30, BEAT = 55, FADE = 12;
     /** Head, body, arms and legs of an afterimage: sideways, up, spread sideways, spread up, particles. */
     private static final double[][] FIGURE = {{0, 1.64, 0.12, 0.12, 12}, {0, 1.06, 0.13, 0.19, 16},
             {-0.38, 1.06, 0.06, 0.19, 8}, {0.38, 1.06, 0.06, 0.19, 8},
@@ -36,8 +36,7 @@ public class VoidFx {
     private final Map<UUID, Integer> shrouded = new HashMap<>();
 
     private static class Screen {
-        int veilStart, veilEnd, frozenEnd, watchedStart, watchedEnd, glowEnd, keepEnd, sent;
-        StarType glow;
+        int veilStart, veilEnd, frozenEnd, watchedStart, watchedEnd, keepEnd, sent;
         int shown = -1;
         Float walkSpeed; // the player's own, while the heartbeat is changing it
     }
@@ -73,14 +72,6 @@ public class VoidFx {
         s.watchedEnd = now() + 5;
     }
 
-    /** Light around the edges in the star's colour. Call every tick for as long as it should last. */
-    public void glow(Player p, StarType star) {
-        if (!plugin.settings().resourcePack()) return; // there is nothing else to draw it with
-        Screen s = screen(p);
-        s.glow = star;
-        s.glowEnd = now() + 5;
-    }
-
     /** Leaves the screen alone while it shows something else, such as a flashbang. */
     public void keepClear(Player p, int ticks) {
         screen(p).keepEnd = now() + ticks;
@@ -104,7 +95,7 @@ public class VoidFx {
             Player p = plugin.getServer().getPlayer(e.getKey());
             if (p == null) return true;
             beat(p, e.getValue(), now);
-            return now % 2 == 0 && draw(p, e.getValue(), now);
+            return draw(p, e.getValue(), now);
         });
         if (now % 3 == 0) {
             shrouded.entrySet().removeIf(e -> {
@@ -148,34 +139,34 @@ public class VoidFx {
         s.walkSpeed = null;
     }
 
+    /** From 0 to 1: eases in, stays, and eases out again. */
+    static double veilStrength(int since, int left) {
+        double t = Math.clamp(Math.min(since + 1, left) / (double) FADE, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
     /** Returns true once there is nothing left to show. */
     private boolean draw(Player p, Screen s, int now) {
         if (now < s.keepEnd) {
             s.shown = -1;
             return false;
         }
-        int frame;
+        int dark;
         if (now < s.frozenEnd) {
-            frame = DARKEST;
+            dark = FROZEN;
         } else if (now < s.watchedEnd) {
-            double beat = Heartbeat.strength(now - s.watchedStart);
-            frame = WATCHED + (int) Math.round(beat * (DARKEST - 1 - WATCHED));
+            dark = WATCHED + (int) Math.round(Heartbeat.strength(now - s.watchedStart) * BEAT);
         } else if (now < s.veilEnd) {
-            // darkens over 8 ticks, then clears again just before it ends
-            frame = Math.max(0, Math.min(Math.min(CURSED, (now - s.veilStart) / 2), (s.veilEnd - now) / 2));
-        } else if (now < s.glowEnd) {
-            frame = 10 + s.glow.ordinal();
+            dark = (int) Math.round(CURSED * veilStrength(now - s.veilStart, s.veilEnd - now));
         } else {
             if (s.shown >= 0) p.clearTitle();
             return true;
         }
-        if (frame == s.shown && now - s.sent < 20) return false;
-        s.shown = frame;
+        if (dark == s.shown && now - s.sent < 20) return false;
+        s.shown = dark;
         s.sent = now;
         if (plugin.settings().resourcePack()) {
-            Component edges = frame < 10 ? Glyphs.image(VIGNETTE + frame)
-                    : Glyphs.image(GLOW).color(TextColor.color(s.glow.glow));
-            p.showTitle(Title.title(edges, Component.empty(),
+            p.showTitle(Title.title(Glyphs.image(EDGES).color(TextColor.color(EDGE_COLOR + dark)), Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ofMillis(200))));
         } else {
             // the edges can't be drawn without the pack

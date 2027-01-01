@@ -49,6 +49,24 @@ public class Combat {
                 && (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR));
     }
 
+    /** The player this close to the caster who is nearest to where they are looking, or null. */
+    public static Player nearestToCrosshair(Player caster, double range) {
+        Vector look = caster.getEyeLocation().getDirection();
+        Player best = null;
+        double closest = Double.MAX_VALUE;
+        for (Player p : caster.getWorld().getPlayers()) {
+            if (p.equals(caster) || !targetable(p)
+                    || p.getLocation().distanceSquared(caster.getLocation()) > range * range) continue;
+            Vector to = p.getEyeLocation().subtract(caster.getEyeLocation()).toVector();
+            double angle = to.lengthSquared() < 0.01 ? 0 : look.angle(to);
+            if (angle < closest) {
+                closest = angle;
+                best = p;
+            }
+        }
+        return best;
+    }
+
     public static void effect(LivingEntity e, PotionEffectType type, int ticks, int amplifier) {
         e.addPotionEffect(new PotionEffect(type, ticks, amplifier, true, false, true));
     }

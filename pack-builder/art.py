@@ -515,26 +515,9 @@ def void_core(phase, full):
     big.paste(img.resize(big.size, 0), (-1,-1))                 # half a pixel back, onto the exact middle
     return wide(big)
 
-def vignette(frame):
-    """Soft darkness at the edges of the screen only; frame 0 is a hint of it and 5 is the strongest.
-    A title is 4 times bigger than its texture and ignores the window size, so this is drawn for
-    the usual 480x270 interface and carries on outwards for bigger ones."""
-    w, h = 256, 144
-    img = Image.new("RGBA", (w, h)); px = img.load()
-    strength = (frame+1)/6
-    inner = .92 - .20*strength
-    for x in range(w):
-        for y in range(h):
-            r = math.hypot((x+.5-w/2)*4/240, (y+.5-h/2)*4/135)   # 1 is the middle of an edge
-            t = min(1, max(0, (r-inner)/.62)); a = t*t*(3-2*t)
-            alpha = round(a*165*strength)
-            if x in (0, w-1): alpha = max(alpha, 1)   # keeps every frame the same width
-            px[x,y] = (6, 2, 12, alpha)
-    return img
-
-def glow():
-    """Holds the place of the light at the edges of the screen during flow state. text.vsh stretches it
-    over the whole screen and text.fsh draws the light, so only its size and outline matter."""
+def edges():
+    """Holds the place of the dark screen edges. text.vsh stretches it over the whole screen and text.fsh
+    draws the darkness, so only its size and outline matter."""
     img = Image.new("RGBA", (256, 144))
     ImageDraw.Draw(img).rectangle((0, 0, 255, 143), outline=(255,255,255,255))
     return img
@@ -742,6 +725,213 @@ def black_hole():
               open(f"{ITEMS}/models/item/black_hole.json","w"))
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
 
+# ---- Blood star ----
+# A glass vein on each side of a beating heart, held by thorns. The blood flows out of the heart.
+BUP, BEND, BTALL = 18, 79, 3.5     # reach above the middle, and half the length and height of the space for blood
+GORE, CLOTTED, FRESH, PINK, IRON = (176,8,26), (84,0,12), (236,34,44), (255,150,150), (34,10,16)
+HW, HUP, HLOW = 28, 13, 11         # the heart's glyph
+DROP_W, DROP_UP, DROP_LOW = 40, 52, 11
+
+def blood_gap(x, y):
+    return math.hypot(max(0, abs(x)-BEND), max(0, abs(y)-BTALL))
+
+def thorn(x, y, x0, y0, angle, length, thick):
+    """How deep inside a curved thorn this is, from its root at x0, y0. Below 0 is outside."""
+    dx, dy = x-x0, y-y0
+    a = angle
+    u, v = dx*math.cos(a) + dy*math.sin(a), dy*math.cos(a) - dx*math.sin(a)
+    if not 0 <= u <= length: return -1
+    return thick*(1 - u/length)**.8 - abs(v - (u/length)**2*thick*.9)
+
+THORNS = ((80,-3,-1.15,13,3.0), (84,-1,-.55,11,2.6), (84,2,.45,10,2.4), (80,4,1.05,8,2.4), (70,-4,-1.2,7,1.8), (58,-4,-1.25,4.5,1.5))
+
+def blood_back(x, y):
+    """The dark glass vessel behind the blood, and the drips hanging from it."""
+    out = []
+    gap = blood_gap(x, y)
+    if 0 < gap < 6: out.append(((120,0,14), .30*clamp(1 - gap/6)**1.6))            # a faint red haze
+    side = abs(x)
+    for at, long in ((22,3.0), (31,6.5), (43,3.5), (52,5.0), (66,7.0), (74,3.5)):    # drips
+        if x < 0: at, long = at+3, long*.85 + .6
+        tip = 4.5 + long
+        if 3.5 < y <= tip + 1.2:
+            wide = .55 + .75*clamp((y - tip + 1.8)/1.4) if y < tip else .55 + .75*clamp((tip + 1.2 - y)/1.2)
+            wide += 1.3*clamp(1 - (y-4)/1.6)
+            if abs(side - at) < wide:
+                out.append((FRESH if side - at < -.2 and y > tip-1.6 else GORE if y > 5.5 else CLOTTED, 1))
+    if gap == 0: out.append((mix((30,4,10), (54,8,16), clamp((y+3)/7)), .94))
+    return out
+
+def blood_frame(x, y):
+    """Rims, glass shine and thorns, over the blood."""
+    out, gap, side = [], blood_gap(x, y), abs(x)
+    if gap == 0:
+        if -2.9 < y < -1.9 and side < BEND-4: out.append((WHITE, .30 if (side % 26) < 19 else .12))   # shine on the glass
+        if y > 2.5: out.append(((0,0,0), .22))
+    elif gap <= 1.6:
+        out.append((mix((214,60,64), (92,6,18), clamp((y+5)/9)) if gap <= .9 else IRON, 1))
+    for at in (28, 46, 64):                                      # iron bands round the vein
+        if abs(side-at) < 1.5 and abs(y) < 5.6:
+            out.append((IRON if abs(side-at) > .9 or abs(y) > 5 else mix((168,52,60), (70,8,18), clamp((y+5)/9)), 1))
+    for x0, y0, a, long, thick in THORNS:
+        deep = thorn(side, y, x0, y0, a, long, thick)
+        if deep > -.75: out.append((IRON, 1))
+        if deep > .2: out.append((mix((96,10,22), (206,48,56), clamp(deep/1.6)) , 1))
+    cap = math.hypot((side-80)/4.6, y/6.2)                       # a dark stone at each end
+    if cap < 1:
+        glint = math.hypot(side-79, y+2)
+        out.append((IRON if cap > .8 else mix((255,120,120), (128,0,20), clamp(glint/4)), 1))
+    return out
+
+def blood_flow(frame):
+    """The blood of a full bar. It flows outwards, and repeats after four frames."""
+    swirl = cloud(77, 4)
+    def paint(x, y):
+        if blood_gap(x, y): return []
+        side = abs(x)
+        n = swirl(y/3 + 9, (side - frame*3)/3)*.6 + .4*(.5 + .5*math.sin((side - frame*3)/12*2*math.pi + y*.8))
+        c = mix(FRESH, GORE, clamp((y+3)/3.2)) if y < .2 else mix(GORE, CLOTTED, clamp(y/4.2))
+        c = mix(c, CLOTTED, .5*clamp((n-.55)*3)); c = mix(c, (255,86,80), .55*clamp((.34-n)*4))
+        return [(c, 1)]
+    return layer(182, BUP, VLOW, paint)
+
+def blood_fills():
+    """Each level is cut out of the full bar, with a bright edge where the blood ends."""
+    for frame in range(4):
+        full = blood_flow(frame)
+        for level in range(101):
+            img = Image.new("RGBA", full.size); src, dst = full.load(), img.load()
+            reach = 7 + (BEND-7)*level/100 if level else 0
+            for i in range(img.width):
+                side = abs((i+.5)/VD - 91)
+                if side > reach: continue
+                for j in range((BUP-5)*VD, (BUP+5)*VD):
+                    c = src[i,j]
+                    if not c[3]: continue
+                    y = (j+.5)/VD - BUP
+                    bulge = reach - 1.6*(y/BTALL)**2                 # rounded like a drop
+                    if level < 100 and side > bulge: continue
+                    if level < 100 and bulge - side < 1.1: c = PINK + (255,)
+                    dst[i,j] = c
+            yield from halves(img)
+
+def heart_shape(x, y, size):
+    """Below 1 inside a heart about 2 wide and 2 tall."""
+    x, y = x/size, -y/size + .12
+    return (x*x + (1.18*y - .62*math.sqrt(abs(x)))**2)
+
+def blood_heart(beat, full):
+    size = (6.3, 6.6, 7.0, 7.4)[beat]
+    def paint(x, y):
+        y += .5
+        out, d = [], heart_shape(x, y, size)
+        if full or beat > 1:                                    # a glow with each beat
+            out.append((FRESH, (.55 if full else .32)*clamp(1 - (math.sqrt(d)-1)/.75)**2 if d > 1 else 0))
+        for side in (-1, 1):                                    # arteries on top
+            if abs(x - side*2.2 - side*max(0,-5-y)*.5) < 1.5 and -size-1.4 < y < -3: out.append((IRON if abs(x - side*2.2 - side*max(0,-5-y)*.5) > .8 else GORE, 1))
+        if d < 1.32: out.append((IRON, 1))
+        if d < 1:
+            light = clamp(1 - math.hypot(x+size*.38, y+size*.42)/(size*1.25))
+            c = mix(CLOTTED, FRESH, clamp(.18 + light*1.15))
+            if abs(x - .8 - math.sin(y*.9)*.9) < .45 and -3.4 < y < 4.5: c = mix(c, CLOTTED, .6)   # a vein
+            if math.hypot(x+size*.44, (y+size*.42)*1.3) < 1.25: c = PINK
+            if full: c = mix(c, (255,96,90), .28)
+            out.append((c, 1))
+        return out
+    return wide(layer(HW, HUP, HLOW, paint))
+
+def blood_flash(frame):
+    strength = (.95, .6, .28)[frame]
+    def paint(x, y):
+        gap = blood_gap(x, y)
+        if gap == 0: return [((255,214,210), strength)]
+        return [((255,70,70), strength*.85*clamp(1 - gap/9)**1.6)] if gap < 9 else []
+    return layer(182, BUP, VLOW, paint)
+
+def droplet(x, y, cx, cy, size, stretch):
+    """Below 1 inside a drop whose point is on top."""
+    dx, dy = (x-cx)/size, (y-cy)/size
+    if dy < 0: return abs(dx)/max(.001, (1 + dy/stretch))**1.1 if dy > -stretch else 9
+    return math.hypot(dx, dy)
+
+def target(x, y, radius, strength, colour):
+    """The ring that closes in on the heart. It is time to sneak when it touches."""
+    return [(colour, strength*near(math.hypot(x, y+.5) - radius, 1.1))]
+
+def blood_drop(frame):
+    """0-15 falling, 16-19 landed and waiting, 20-23 caught, 24-27 missed."""
+    def paint(x, y):
+        out = []
+        if frame < 16:
+            t = frame/15; cy = -46 + 38*t*t                     # speeds up
+            out += target(x, y, 18 - 9.5*t, .25 + .6*t, mix((150,20,30), PINK, t))
+            size, stretch = 3.3, 1.7 + 1.1*t
+            for k in range(1, 4):                                # smaller drops trailing behind
+                if math.hypot(x - math.sin(k*2.4)*1.2, y - cy + 6 + k*4.2*(.5+t)) < 1.25 - k*.25: out.append((GORE, .9))
+            d = droplet(x, y, 0, cy, size, stretch)
+            if d < 1.32: out.append((IRON, 1))
+            if d < 1: out.append((PINK if math.hypot(x+1, y-cy-.1) < .85 else mix(FRESH, GORE, clamp((x+y-cy)/4 + .4)), 1))
+        elif frame < 20:
+            k = (frame-16)/4
+            out += target(x, y, 8.6 + .9*math.sin(k*2*math.pi), 1, (255,240,170))
+            out += target(x, y, 11.5 + 2*k, .6*(1-k), PINK)
+            for i in range(7):                                   # the splash
+                a = -math.pi*(i+.5)/7; r = 8 + 5*k
+                if math.hypot(x - math.cos(a)*r*1.1, y - math.sin(a)*r + 1 - 5*k*k) < 1.2 - k*.5: out.append((FRESH, 1))
+        elif frame < 24:
+            k = (frame-20)/3
+            out += target(x, y, 10 + 8*k, 1 - .75*k, (255,250,230))
+            out += target(x, y, 8 + 5*k, .8 - .6*k, FRESH)
+            for i in range(12):
+                a = i*math.pi/6 + .2; r = 9 + 8*k
+                if abs(math.cos(a)*(y+.5) - math.sin(a)*x) < .55 and r-3 < math.hypot(x, y+.5) < r and y < 9:
+                    if math.cos(a)*x + math.sin(a)*(y+.5) > 0: out.append((PINK if i % 2 else (255,240,200), 1 - .7*k))
+        else:
+            k = (frame-24)/3
+            for i in range(9):                                   # it runs off, dark and cold
+                a = -math.pi*(i+.5)/9; r = 9 + 2*k
+                if math.hypot(x - math.cos(a)*r*1.15, (y - math.sin(a)*r*.7 - 7*k*k)*.7) < 1.25: out.append(((92,70,76), 1 - .75*k))
+            out += target(x, y, 9.5, .5 - .5*k, (120,110,116))
+        return out
+    return wide(layer(DROP_W, DROP_UP, DROP_LOW, paint))
+
+# Minecraft's hardcore heart: # outline, - empty inside, o light, e eyes, d shaded
+HEART_BOX = ["..##.##..",".#--#--#.","#-------#","#-------#","#-------#",".#-----#.","..#---#..","...#-#...","....#...."]
+HEART_FULL = [".........","..oo.oo..",".oeoooeo.",".oeeoeeo.",".doeoeod.","..doood..","...dod...","....d....","........."]
+
+def bio_hearts(halves_lit):
+    """Ten purple hearts in a row, placed just like Minecraft's."""
+    img = Image.new("RGBA", (81, 9))
+    colours = {"#": (20,0,34), "-": (46,30,58), "o": (176,52,255), "e": (62,10,104), "d": (116,20,190)}
+    for heart in range(10):
+        lit = clamp((halves_lit - heart*2)/2)
+        for rows in (HEART_BOX, HEART_FULL):
+            for y, row in enumerate(rows):
+                for x, c in enumerate(row):
+                    if c == ".": continue
+                    if rows is HEART_FULL and (lit == 0 or lit == .5 and x > 4): continue
+                    img.putpixel((heart*8 + x, y), colours[c] + (255,))
+        if lit: img.putpixel((heart*8 + 2, 1), (232,178,255,255))
+    return wide(img)
+
+def blood_star(f):
+    n = cloud(52, 4)
+    def fill(x, y):
+        v = n(x/5, y/5 - f)*.6 + clamp((28-y)/26)*.5
+        c = mix(CLOTTED, GORE, v/.5) if v < .5 else mix(GORE, FRESH, clamp((v-.5)/.5))
+        if (x-12.5)**2 + (y-11)**2 < 5: c = mix(c, PINK, .8)
+        return c
+    img = outlined(fill, (38,0,8))
+    heart = ["##.##","#####","#####",".###.","..#.."]
+    for y, row in enumerate(heart):
+        for x, c in enumerate(row):
+            if c == "#": img.putpixel((13+x, 13+y), (PINK if (x,y) == (1,0) else (255,70,76) if f % 2 else (226,26,40)) + (255,))
+    for i, (x, y0) in enumerate(((9,22),(16,28),(23,21))):       # drips
+        y = y0 + (f + i) % 4*2
+        for dy, a in ((0,255),(-1,255),(-2,150)):
+            if 0 <= y+dy < 32: img.putpixel((x, y+dy), (FRESH if dy == 0 else GORE) + (a,))
+    return img
+
 # ---- write everything ----
 providers = []
 def add(name, images, per, ascent, base, detail=1):
@@ -781,6 +971,14 @@ add("fire_fill", halves(fire_fill()), 2, VMID+FTOP, 0xE590, VD)
 add("fire_flash", [h for f in range(3) for h in halves(fire_flash(f))], 4, VMID+FTOP, 0xE598, VD)
 add("fire_meter", [fire_meter(l) for l in range(51)] + [fire_meter(50, f) for f in range(4)], 4, 4, 0xE5A0, VD)
 
+add("blood_back", halves(layer(182, BUP, VLOW, blood_back)), 2, VMID+BUP, 0xED00, VD)
+add("blood_frame", halves(layer(182, BUP, VLOW, blood_frame)), 2, VMID+BUP, 0xED02, VD)
+add("blood_heart", [blood_heart(b, f) for f in (False, True) for b in range(4)], 4, VMID+HUP, 0xED04, VD)
+add("blood_flash", [h for f in range(3) for h in halves(blood_flash(f))], 2, VMID+BUP, 0xED10, VD)
+add("blood_drop", [blood_drop(f) for f in range(28)], 7, VMID+DROP_UP, 0xED20, VD)
+add("bio_hearts", [bio_hearts(n) for n in range(21)], 3, -26, 0xED40)     # exactly over the player's own hearts
+add("blood_fill", list(blood_fills()), 8, VMID+BUP, 0xEE00, VD)
+
 def symbol(rows, colours, name, code):
     """An 8x8 cooldown icon."""
     img = Image.new("RGBA", (8,8))
@@ -800,12 +998,16 @@ for i, rows in enumerate((                             # Ember Wave, Ignition Bu
         ["#..#...#",".#.##.#.","..#oo#..","##owo#..","..#owo##","..#oo#..",".#.##.#.","#...#..#"],
         [".....#.#","....#.#.","..###o#.",".#oow#..","#ooww#..","#oooo#..",".#oo#...","..##...."])):
     symbol(rows, {"#": EMBER, "o": FLARE, "w": HOT}, f"fire_icon{i}", 0xE944+i)
-for i in range(6): resized(vignette(i), 144, 69, f"vignette{i}", 0xE920+i)       # drawn as a title
-resized(glow(), 144, 69, "glow", 0xE926)
+for i, rows in enumerate((                             # Heart Accumulation, Bio Enhancement, Bloodlust
+        [".##.##..","#oo#oo#.","#ooooo#w",".#ooo#ww","..#o#www","...#..w.","......w.","......w."],
+        ["#......o",".#....o.","..#wwo..","...oo...","..oww#..",".o....#.","o......#","........"],
+        ["......ww",".....ww.","....ww..","o..ww...",".oww....","..oo....",".#.#o...","#...#..."])):
+    symbol(rows, {"#": GORE, "o": FRESH, "w": (226,150,255) if i == 1 else PINK}, f"blood_icon{i}", 0xE947+i)
+resized(edges(), 144, 69, "edges", 0xE920)             # drawn as a title
 
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)
 item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()]); item("fire_star", [fire_star(f) for f in range(4)], 4)
 item("stardust", [stardust(f) for f in range(4)], 5); item("stardust_summoner", [summoner(f) for f in range(4)], 5)
-item("wisp", [wisp(f) for f in range(4)], 4); black_hole()
+item("blood_star", [blood_star(f) for f in range(4)], 5); item("wisp", [wisp(f) for f in range(4)], 4); black_hole()
 json.dump(providers, open(os.path.join(OUT, "providers.json"), "w"))
 print("wrote", len(providers), "font providers")

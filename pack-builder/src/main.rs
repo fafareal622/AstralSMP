@@ -132,7 +132,7 @@ fn build() -> Result<Pack> {
     pack.providers.push(spaces()?);
 
     // The bars, screen overlays and item textures are drawn by art.py
-    // Minecraft 26.3's own text shader, with a few lines that draw the flow state glow
+    // Minecraft 26.3's own text shader, with a few lines that draw the dark screen edges
     pack.files.push(("assets/minecraft/shaders/core/text.vsh".into(), include_bytes!("../assets/text.vsh").to_vec()));
     pack.files.push(("assets/minecraft/shaders/core/text.fsh".into(), include_bytes!("../assets/text.fsh").to_vec()));
     add_generated(&mut pack, &Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/generated"))?;
@@ -176,9 +176,9 @@ fn cooldown_font_supports_both_plugin_formats() {
             let chars = chars.as_str().unwrap();
             let w = sheet.width() / chars.chars().count() as u32;
             for (column, ch) in chars.chars().enumerate() {
-                let label = matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{E940}'..='\u{E946}' | '\u{EA00}'..='\u{EC5A}');
+                let label = matches!(ch, '0'..='9' | ':' | '-' | '\u{E900}'..='\u{E904}' | '\u{E940}'..='\u{E949}' | '\u{EA00}'..='\u{EC5A}');
                 let bar = matches!(ch, '\u{E402}'..='\u{E409}' | '\u{E410}'..='\u{E474}'
-                    | '\u{E480}'..='\u{E54B}' | '\u{E550}'..='\u{E56F}' | '\u{E590}'..='\u{E591}' | '\u{E5E0}'..='\u{E605}' | '\u{E610}'..='\u{E611}' | '\u{E620}'..='\u{E621}' | '\u{E598}'..='\u{E59D}' | '\u{E5A0}'..='\u{E5D6}');
+                    | '\u{E480}'..='\u{E54B}' | '\u{E550}'..='\u{E56F}' | '\u{E590}'..='\u{E591}' | '\u{E5E0}'..='\u{E605}' | '\u{E610}'..='\u{E611}' | '\u{E620}'..='\u{E621}' | '\u{E598}'..='\u{E59D}' | '\u{E5A0}'..='\u{E5D6}' | '\u{ED00}'..='\u{ED54}' | '\u{EE00}'..='\u{F127}');
                 if !label && !bar {
                     continue;
                 }
@@ -201,7 +201,7 @@ fn cooldown_font_supports_both_plugin_formats() {
     assert_eq!(advances[&'\u{E904}'], 25);
     for ch in '\u{E900}'..='\u{E903}' { assert_eq!(advances[&ch], 9); }
     for ch in '\u{EA00}'..='\u{EC5A}' { assert_eq!(advances[&ch], 32); }
-    for ch in ('\u{E940}'..='\u{E941}').chain('\u{E944}'..='\u{E946}') { assert_eq!(advances[&ch], 9); }
+    for ch in ('\u{E940}'..='\u{E941}').chain('\u{E944}'..='\u{E949}') { assert_eq!(advances[&ch], 9); }
     // The widths Glyphs.voidBar relies on
     for ch in ('\u{E550}'..='\u{E56F}').chain('\u{E480}'..='\u{E54B}') { assert_eq!(advances[&ch], 92); }
     for ch in '\u{E402}'..='\u{E409}' { assert_eq!(advances[&ch], 35); }
@@ -209,6 +209,11 @@ fn cooldown_font_supports_both_plugin_formats() {
     // And Glyphs.fireBar
     for ch in ('\u{E590}'..='\u{E591}').chain('\u{E598}'..='\u{E59D}').chain('\u{E5E0}'..='\u{E605}').chain('\u{E610}'..='\u{E611}').chain('\u{E620}'..='\u{E621}') { assert_eq!(advances[&ch], 92); }
     for ch in '\u{E5A0}'..='\u{E5D6}' { assert_eq!(advances[&ch], 105); }
+    // And Glyphs.bloodBar, bloodDrop and bioHearts
+    for ch in ('\u{ED00}'..='\u{ED03}').chain('\u{ED10}'..='\u{ED15}').chain('\u{EE00}'..='\u{F127}') { assert_eq!(advances[&ch], 92); }
+    for ch in '\u{ED04}'..='\u{ED0B}' { assert_eq!(advances[&ch], 29); }
+    for ch in '\u{ED20}'..='\u{ED3B}' { assert_eq!(advances[&ch], 41); }
+    for ch in '\u{ED40}'..='\u{ED54}' { assert_eq!(advances[&ch], 82); }
 }
 
 fn main() -> Result<()> {

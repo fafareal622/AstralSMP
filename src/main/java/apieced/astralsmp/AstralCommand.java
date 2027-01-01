@@ -3,6 +3,7 @@ package apieced.astralsmp;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -30,7 +31,7 @@ public class AstralCommand implements TabExecutor {
         } else if (PLAYER_COMMANDS.contains(sub)) {
             reply = sender instanceof Player p ? player(p, sub, args) : Text.error("Only players can do that");
         } else {
-            reply = usage("<star|info|trust|withdraw|ability|recipe|own|start|set|give|rcd|flowstate>");
+            reply = help(sender);
         }
         if (reply != null) sender.sendMessage(reply);
         return true;
@@ -53,7 +54,7 @@ public class AstralCommand implements TabExecutor {
             case "recipe" -> plugin.recipes().open(p);
             case "ability" -> {
                 Ability ability = args.length > 1 ? Ability.parse(args[1]) : null;
-                if (ability == null) return usage("ability <primary|secondary|tertiary>");
+                if (ability == null) return usage("ability", "primary", "secondary", "tertiary");
                 plugin.stars().use(p, ability);
             }
             case "own" -> {
@@ -118,7 +119,7 @@ public class AstralCommand implements TabExecutor {
     }
 
     private Component give(String[] args) {
-        if (args.length < 2) return usage("give <player> [amount|reroll|summoner]");
+        if (args.length < 2) return usage("give <player>", "[amount]", "reroll", "summoner");
         Player p = Bukkit.getPlayerExact(args[1]);
         for (Relics.Relic relic : Relics.Relic.values()) {
             if (p != null && args.length > 2 && args[2].equalsIgnoreCase(relic.name())) {
@@ -185,17 +186,32 @@ public class AstralCommand implements TabExecutor {
                     : "You trust `" + String.join(", ", names) + "`");
         }
         boolean add = action.equals("add");
-        if (args.length != 3 || !(add || action.equals("remove"))) return usage("trust <add|remove|list> [player]");
+        if (args.length != 3 || !(add || action.equals("remove"))) return usage("trust", "add <player>", "remove <player>", "list");
         OfflinePlayer other = Bukkit.getOfflinePlayerIfCached(args[2]);
         if (other == null || other.getUniqueId().equals(p.getUniqueId())) {
             return Text.error("Pick another player who has joined this server");
         }
+        boolean before = plugin.data().trusted(p.getUniqueId()).contains(other.getUniqueId());
         plugin.data().setTrusted(p.getUniqueId(), other.getUniqueId(), add);
+        // Losing someone's trust is never announced
+        if (add && !before && other.getPlayer() instanceof Player friend) {
+            friend.sendMessage(Text.info("`" + p.getName() + "` now trusts you"));
+            friend.playSound(friend.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.4f);
+        }
         return Text.info((add ? "You now trust `" : "You no longer trust `") + args[2] + "`");
     }
 
-    private static Component usage(String text) {
-        return Text.info("Usage: `/astral " + text + "`");
+    /** The last part can be one of several things, which are kept well apart. */
+    private static Component usage(String text, String... choices) {
+        return Text.info("Usage: `/astral " + text + (choices.length == 0 ? "" : " " + String.join("  /  ", choices)) + "`");
+    }
+
+    /** Every command the sender can use, in short lines. */
+    private static Component help(CommandSender sender) {
+        Component lines = Text.info("Usage: `/astral <command>`");
+        lines = lines.append(Component.newline()).append(Text.info("Commands: `" + String.join(",  ", PLAYER_COMMANDS) + "`"));
+        if (!sender.hasPermission("astral.admin")) return lines;
+        return lines.append(Component.newline()).append(Text.info("Admin: `" + String.join(",  ", ADMIN_COMMANDS) + "`"));
     }
 
     private void hand(Player p, int amount) {

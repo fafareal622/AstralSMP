@@ -4,40 +4,41 @@ import org.bukkit.Color;
 
 /** Add new stars here, then create their class in {@link Stars}. Cooldowns are dying, lighted, shining. */
 public enum StarType {
-    OCEAN("Ocean", 0x8EF0FF, 0x2E9BFF, 0x73D9FD,
+    OCEAN("Ocean", 0x8EF0FF, 0x2E9BFF,
             "Water Vortex", new int[]{150, 105, 75},
             "Hot Bath", new int[]{105, 80, 60}),
-    VELOCITY("Velocity", 0xFFF6C8, 0xFFB81F, 0xFFB30B,
+    VELOCITY("Velocity", 0xFFF6C8, 0xFFB81F,
             "Sonic Dash", new int[]{35, 20, 15},
             "Supersonic Instinct", new int[]{140, 95, 70}),
-    VOID("Void", 0xD9B3FF, 0x6A2BD9, 0x45109B,
+    VOID("Void", 0xD9B3FF, 0x6A2BD9,
             "Shadow Swarm", new int[]{180, 150, 100},
             "Gravitational Burst", new int[]{120, 90, 70}),
-    FIRE("Fire", 0xFFD98A, 0xFF5A1F, 0xFF5A1D,
-            "Ember Wave", new int[]{130, 90, 60},
+    FIRE("Fire", 0xFFD98A, 0xFF5A1F,
+            "Ember Wave", new int[]{160, 120, 90},
             "Ignition Burst", new int[]{150, 110, 80},
-            "Fireball", new int[]{420, 360, 300});
+            "Fireball", new int[]{420, 360, 300}),
+    BLOOD("Blood", 0xFF8A8A, 0xB3001B,
+            "Heart Accumulation", new int[]{150, 100, 70},
+            "Bio Enhancement", new int[]{200, 150, 110},
+            "Bloodlust", new int[]{210, 130, 100});
 
     public final String display;
     /** The star's two colours. Text fades from light to main. */
     public final int light, main;
-    /** The light around the edges of the screen during flow state. */
-    public final int glow;
     public final Color color;
     private final String primary, secondary, tertiary;
     private final int[] primaryCooldown, secondaryCooldown, tertiaryCooldown;
 
-    StarType(String display, int light, int main, int glow, String primary, int[] primaryCooldown,
+    StarType(String display, int light, int main, String primary, int[] primaryCooldown,
              String secondary, int[] secondaryCooldown) {
-        this(display, light, main, glow, primary, primaryCooldown, secondary, secondaryCooldown, null, null);
+        this(display, light, main, primary, primaryCooldown, secondary, secondaryCooldown, null, null);
     }
 
-    StarType(String display, int light, int main, int glow, String primary, int[] primaryCooldown,
+    StarType(String display, int light, int main, String primary, int[] primaryCooldown,
              String secondary, int[] secondaryCooldown, String tertiary, int[] tertiaryCooldown) {
         this.display = display;
         this.light = light;
         this.main = main;
-        this.glow = glow;
         this.color = Color.fromRGB(main);
         this.primary = primary;
         this.primaryCooldown = primaryCooldown;

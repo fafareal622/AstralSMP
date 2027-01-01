@@ -118,7 +118,7 @@ public class FireStar implements Star, Listener {
         boolean before = rider.meter >= 1;
         rider.meter = Math.min(1, rider.meter + amount);
         if (before || rider.meter < 1) return;
-        p.sendMessage(Text.star(StarType.FIRE, "✹", "You are in flow state"));
+        p.sendMessage(Text.star(StarType.FIRE, "✹", "Fireball is ready to use"));
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BLAZE_AMBIENT, 1f, 0.6f);
         p.getWorld().playSound(p.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1f, 0.6f);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 1f, 1.2f);

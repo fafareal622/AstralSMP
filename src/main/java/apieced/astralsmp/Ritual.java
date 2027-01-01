@@ -558,6 +558,8 @@ public class Ritual implements Listener {
       } else if (type == StarType.VOID) {
          world.spawnParticle(Particle.REVERSE_PORTAL, at, 6, 0.1, 0.1, 0.1, 0.02);
          world.spawnParticle(Particle.SQUID_INK, at, 1, 0.1, 0.1, 0.1, 0.01);
+      } else if (type == StarType.BLOOD) {
+         world.spawnParticle(Particle.FALLING_DUST, at, 3, 0.12, 0.1, 0.12, 0, org.bukkit.Material.REDSTONE_BLOCK.createBlockData());
       } else if (type == StarType.FIRE) {
          world.spawnParticle(Particle.FLAME, at, 4, 0.12, 0.12, 0.12, 0.02);
       } else if (t % 2 == 0) {

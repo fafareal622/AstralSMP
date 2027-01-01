@@ -4,7 +4,7 @@ A Paper plugin for an SMP where every player is given a star. Stars are powered 
 
 ## Stars
 
-Every star has a **primary** ability (swap hands key, `F` by default) and a **secondary** ability (sneak + swap hands key). The Fire star also has a **tertiary** ability, used with `/astral ability tertiary`. Only you see the chat messages about your abilities, cooldowns and flow state. In flow state the edges of your screen glow in your star's colour. A ring of water, sparks, shadow or fire circles your legs, so that others can see which star you have. Set `halo: false` in the config to turn it off.
+Every star has a **primary** ability (swap hands key, `F` by default) and a **secondary** ability (sneak + swap hands key). The Fire and Blood stars also have a **tertiary** ability, used with `/astral ability tertiary`. Only you see the chat messages about your abilities, cooldowns and flow state. A ring of water, sparks, shadow, fire or blood circles your legs, so that others can see which star you have. Set `halo: false` in the config to turn it off.
 
 ### Ocean
 
@@ -17,13 +17,13 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 ### Velocity
 
 - **Passives:** Speed I and Haste I.
-- **Bar:** a segment sweeps back and forth. Hit something while it touches the line in the middle and the bar flashes and the speed meter goes up by a fifth, as long as your attack cooldown had recovered. The meter waits 2 seconds, then drains. From a third you have Speed II, and in flow state Speed III.
+- **Bar:** a segment sweeps back and forth. Hit something while it touches the line in the middle and the bar flashes and the speed meter goes up by a fifth, as long as your attack cooldown had recovered. The meter waits 2 seconds, then drains. From a third you have Speed II, and at maximum velocity Speed III.
 
 | Speed meter | What you get |
 | --- | --- |
 | 1/3 | Haste II, Weaving and a white and yellow trail |
 | 2/3 | Also sparks on the trail, and every hit takes 3 seconds off your cooldowns. Hit the same target 3 times without taking damage to flashbang it: 2 hearts, and players see only white for a moment |
-| Full | Flow state: the meter can't go up, drains much more slowly, and you keep everything above until it is empty. You leave white and yellow afterimages, and every hit also strikes the target with lightning and resets Sonic Dash |
+| Full | Maximum velocity, this star's flow state: the meter can't go up, drains much more slowly, and you keep everything above until it is empty. You leave white and yellow afterimages, and every hit also strikes the target with lightning and resets Sonic Dash |
 
 - **Primary, Sonic Dash:** dash 5 blocks. Anything you pass through is hit by an explosion of sparks.
 - **Secondary, Supersonic Instinct:** a yellow ring surrounds you for 5 seconds, sparks crackle over you and you leave yellow, orange and white afterimages. You have Speed III and dodge every hit, blinking out of sight for a moment. Falling, drowning and the void still hurt.
@@ -57,6 +57,14 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 | Orange | 6 blocks, 60° wide, 2½ hearts, 6 seconds of fire | A 12 block beam for 4 seconds. You can't move or be hurt. Each second it deals 1 heart that can't be reduced, stuns for 1.5 seconds and sets fire for 3 |
 | Red | 8 blocks, 80° wide, 4 hearts, 8 seconds of fire | Fills half of the small bar |
 
+### Blood
+
+- **Passive:** every 5th hit (attack cooldown recovered) pulls blood out of the target and into you. It then falls down your screen onto the bar. Sneak just as it lands, when the ring turns gold, to catch it: 10% for a player's blood, 5% for a mob's. Sneak too early or too late and it is lost.
+- **Blood Meter:** a full bar is this star's flow state. An ability drains it by 5% a second and lasts until it is empty, so only one can be going at a time. Catching more blood makes it last longer.
+- **Primary, Heart Accumulation:** takes hearts from the player within 8 blocks nearest your crosshair and adds them to yours: 2 below half a bar, 3 from half. A player you trust is given that many instead, at no cost to you. Everyone's hearts go back to normal when it ends. It always leaves at least 1 heart.
+- **Secondary, Bio Enhancement:** your 10 hearts turn purple and are worth 20, with Regeneration II, Weaving and Resistance I.
+- **Tertiary, Bloodlust:** needs a full bar. Strength II, Speed II, Weaving and a trail of blood, and hits heal you by the damage they deal, but you only have three quarters of your hearts.
+
 ## Crafting and the ritual
 
 `/astral recipe` shows both recipes. Right-click a **Star Reroll** to change stars. To summon stardust, put a beacon on a 3x3 of gold, iron, diamond, redstone, lapis, coal, copper, emerald and netherite blocks and drop 3 player heads on it. The beacon's own beam, more light and a nine-coloured spiral rise into the sky for as long as the ritual lasts. During the next 10 minutes, one player dropping a **Stardust Summoner** and a **Star Reroll** on the beacon summons 1 stardust only they can pick up.
@@ -67,16 +75,16 @@ Each ability's icon sits above the bar with a green `Ready`, a yellow `Active` w
 
 Abilities recharge faster with more stardust:
 
-| Stardust | State | Water Vortex | Hot Bath | Sonic Dash | Supersonic Instinct | Ember Wave | Ignition Burst | Fireball |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 4-5 | Shining | 75s | 60s | 15s | 70s | 60s | 80s | 300s |
-| 2-3 | Lighted | 105s | 80s | 20s | 95s | 90s | 110s | 360s |
-| 1 | Dying | 150s | 105s | 35s | 140s | 130s | 150s | 420s |
-| 0 | Dead | The star stops working | | | | | | |
+| Stardust | State | Water Vortex | Hot Bath | Sonic Dash | Supersonic Instinct | Ember Wave | Ignition Burst | Fireball | Heart Accumulation | Bio Enhancement | Bloodlust |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 4-5 | Shining | 75s | 60s | 15s | 70s | 90s | 80s | 300s | 70s | 110s | 100s |
+| 2-3 | Lighted | 105s | 80s | 20s | 95s | 120s | 110s | 360s | 100s | 150s | 130s |
+| 1 | Dying | 150s | 105s | 35s | 140s | 160s | 150s | 420s | 150s | 200s | 210s |
+| 0 | Dead | The star stops working | | | | | | | | | |
 
 ## Stardust
 
-- Players start with 5, which is also the maximum.
+- Players start with 5, which is also the maximum. It belongs to you, not your star: changing, rerolling or being given a star never changes it.
 - Dying costs 1 stardust, which drops as an item. Your head drops too, and works for the ritual.
 - Right-click stardust to feed it to your equipped star.
 
@@ -87,12 +95,12 @@ Abilities recharge faster with more stardust:
 | `/astral star` | Open the star slot to equip or unequip a star. Right-clicking an empty offhand slot in your inventory also works outside creative mode |
 | `/astral info` | Show your star and stardust |
 | `/astral withdraw [amount]` | Turn stored stardust into items |
-| `/astral trust <add\|remove\|list> [player]` | Choose who your Hot Bath heals |
+| `/astral trust <add\|remove\|list> [player]` | Choose who your Hot Bath heals and who Heart Accumulation gives hearts to. Players are told when you trust them, but not when you stop |
 | `/astral ability <primary\|secondary\|tertiary>` | Use an ability without the keybind |
 | `/astral recipe` | Look at the crafting recipes |
 | `/astral own [remove]` | Make the item you hold yours, which is written on it, or give it up. Admins can remove anyone's claim |
 | `/astral start` | Admin: give a star to everyone online without one. Later joiners get theirs automatically |
-| `/astral set <player> <star>` | Admin: set an online player's star to `ocean`, `velocity`, `void` or `fire` |
+| `/astral set <player> <star>` | Admin: set an online player's star to `ocean`, `velocity`, `void`, `fire` or `blood` |
 | `/astral rcd [player]` | Admin: reset a player's ability cooldowns |
 | `/astral flowstate [player]` | Admin: put a player in their star's flow state |
 | `/astral give <player> [amount\|reroll\|summoner]` | Admin: give stardust or a special item |

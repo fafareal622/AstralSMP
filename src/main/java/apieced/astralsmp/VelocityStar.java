@@ -147,7 +147,7 @@ public class VelocityStar implements Star {
     }
 
     private static void announceFlow(Player p) {
-        p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "You are in flow state"));
+        p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "You are at maximum velocity"));
         p.playSound(p.getLocation(), Sound.ITEM_TRIDENT_THUNDER, 0.7f, 1.6f);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 1f, 1.6f);
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BREEZE_CHARGE, 1f, 1.3f);
@@ -201,7 +201,7 @@ public class VelocityStar implements Star {
         Rider rider = rider(p.getUniqueId());
         SpeedMeter meter = rider.meter;
         if (meter.drain(plugin.settings().meterDrainTicks(), plugin.settings().velocityFlowTicks())) {
-            p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "Your flow state has ended"));
+            p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "Your maximum velocity has ended"));
             p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.7f, 1.6f);
         }
         int tier = meter.tier();
@@ -541,7 +541,7 @@ public class VelocityStar implements Star {
         AttributeInstance speed = p.getAttribute(Attribute.MOVEMENT_SPEED);
         if (speed != null) speed.removeModifier(speedKey);
         if (rider != null && rider.meter.inFlow()) {
-            p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "Your flow state has ended"));
+            p.sendMessage(Text.star(StarType.VELOCITY, "⚡", "Your maximum velocity has ended"));
         }
     }
 
@@ -578,6 +578,6 @@ public class VelocityStar implements Star {
         out.setCharAt(Sweep.step(now), '▰');
         out.insert(Sweep.STEPS / 2, Sweep.touching(now) ? '◆' : '│');
         return out + " " + Math.round(rider.meter.value() * 100) + "%"
-                + (rider.meter.inFlow() ? " " + Text.smallCaps("flow") : "");
+                + (rider.meter.inFlow() ? " " + Text.smallCaps("max") : "");
     }
 }

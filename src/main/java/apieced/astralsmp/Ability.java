@@ -1,6 +1,6 @@
 package apieced.astralsmp;
 
-/** Primary is the swap hands key, secondary is sneak + swap hands. Only the Fire star has a tertiary. */
+/** Primary is the swap hands key, secondary is sneak + swap hands. The Fire and Blood stars also have a tertiary. */
 public enum Ability {
     PRIMARY, SECONDARY, TERTIARY;
 

@@ -4,7 +4,6 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.*;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.util.Vector;
 
 import java.util.*;
 
@@ -59,7 +58,7 @@ public class VoidStar implements Star {
         if (meter.tier() > before && meter.tier() < 3) { // the next stage of the burst is ready
             p.playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 0.8f, 0.6f + meter.tier() * 0.2f);
         } else if (meter.tier() > before) {
-            p.sendMessage(Text.star(StarType.VOID, "✦", "The void is full. You are in flow state"));
+            p.sendMessage(Text.star(StarType.VOID, "✦", "Void meter is at 100%"));
             p.playSound(p.getLocation(), Sound.ENTITY_WARDEN_ROAR, 0.5f, 1.6f);
             p.playSound(p.getLocation(), Sound.BLOCK_END_PORTAL_SPAWN, 0.4f, 1.8f);
         }
@@ -103,29 +102,11 @@ public class VoidStar implements Star {
         fx.tick(now);
     }
 
-    /** The player within 10 blocks who is closest to where the caster is looking. */
-    private Player target(Player caster) {
-        Vector look = caster.getEyeLocation().getDirection();
-        Player best = null;
-        double closest = Double.MAX_VALUE;
-        for (Player p : caster.getWorld().getPlayers()) {
-            if (p.equals(caster) || !Combat.targetable(p)
-                    || p.getLocation().distanceSquared(caster.getLocation()) > SWARM_RANGE * SWARM_RANGE) continue;
-            Vector to = p.getEyeLocation().subtract(caster.getEyeLocation()).toVector();
-            double angle = to.lengthSquared() < 0.01 ? 0 : look.angle(to);
-            if (angle < closest) {
-                closest = angle;
-                best = p;
-            }
-        }
-        return best;
-    }
-
     @Override
     public String blocked(Player p, Ability ability) {
         int tier = rider(p.getUniqueId()).meter.tier();
         return switch (ability) {
-            case PRIMARY -> target(p) == null ? "No player within 10 blocks" : null;
+            case PRIMARY -> Combat.nearestToCrosshair(p, SWARM_RANGE) == null ? "No player within 10 blocks" : null;
             case SECONDARY -> tier == 0 ? "Your bar needs to be at least 30%" : null;
             case TERTIARY -> null;
         };
@@ -144,7 +125,7 @@ public class VoidStar implements Star {
     public void use(Player p, Ability ability) {
         VoidMeter meter = rider(p.getUniqueId()).meter;
         switch (ability) {
-            case PRIMARY -> shadows.swarm(p, target(p));
+            case PRIMARY -> shadows.swarm(p, Combat.nearestToCrosshair(p, SWARM_RANGE));
             case TERTIARY -> {} // this star has none
             case SECONDARY -> {
                 switch (meter.tier()) {

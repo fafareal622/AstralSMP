@@ -38,7 +38,7 @@ public interface Star {
     /** Forgets everything about the player's current fight, and takes away passives that would otherwise stay. */
     void reset(Player p);
 
-    /** Whether the player is in flow state, which also lights up the edges of their screen. */
+    /** Whether the player is in flow state. */
     boolean inFlow(UUID id);
 
     /** Puts the player in flow state at once. */
@@ -49,6 +49,9 @@ public interface Star {
 
     /** The bar drawn with the resource pack. It has to be {@link Glyphs#BAR_WIDTH} wide in total. */
     Component bar(UUID id, int now);
+
+    /** Anything drawn over the finished bar and its cooldowns. It must not add any width. */
+    default Component overlay(UUID id, int now) { return Component.empty(); }
 
     /** The bar as normal text, for playing without the pack. */
     String plainBar(UUID id, int now);
