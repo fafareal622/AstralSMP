@@ -21,9 +21,10 @@ public final class Glyphs {
     private static final int VOID_BACK = 0xE550, VOID_CORE = 0xE402, VOID_PERCENT = 0xE410, VOID_SEGMENT = 0xE480;
     // The Fire bar's layers, as halves like the Void bar's apart from the small bar. Its last four are for a full one
     private static final int FIRE_BACK = 0xE610, FIRE_FRAME = 0xE620, FIRE_SLIDE = 0xE5E0, FIRE_FILL = 0xE590, FIRE_FLASH = 0xE598, FIRE_METER = 0xE5A0;
-    // The Blood bar's layers. The filling has 101 levels, four times over so that it flows, as halves
-    private static final int BLOOD_BACK = 0xED00, BLOOD_FRAME = 0xED02, BLOOD_SPARK = 0xED04, BLOOD_FLASH = 0xED10,
-            BLOOD_DROP = 0xED20, BIO_HEARTS = 0xED40, BLOOD_FILL = 0xEE00;
+    // The Blood bar's layers. The filling has 101 levels, twelve times over so that it flows, as halves
+    private static final int BLOOD_BACK = 0xED00, BLOOD_FRAME = 0xED02, BLOOD_SPARK = 0xED04,
+            BLOOD_GLOW = 0xED20, BIO_HEARTS = 0xED40, BLOOD_FILL = 0xEE00;
+    private static final int BLOOD_GLOWS = 16;
     private static final int TIMER = 0xEA00, FLASHBANG = 0xE910;
     /** The longest cooldown the pack can show, in seconds. The labels for no dust and in use follow it. */
     static final int TIMER_LIMIT = 600;
@@ -129,42 +130,35 @@ public final class Glyphs {
     }
 
     /**
-     * The Blood bar: the empty bar, the blood in it, its rails and wings, the flash, the star in the middle, then how full it is.
+     * The Blood bar: the empty bar, the blood in it, its rails and wings, the glow, the star in the middle, then how full it is.
      *
      * @param level from 0 to 100
      * @param racing whether the star pulses fast
-     * @param flash which frame of the flash to show, or -1
+     * @param glow how strongly the whole bar glows, from 0 to 1
      */
-    static Component bloodBar(int level, int now, boolean racing, int flash) {
-        int flow = now / 3 % 4, spark = 77, number = 77, width = 29; // both are as wide, and centred
+    static Component bloodBar(int level, int now, boolean racing, double glow, TextColor light) {
+        int flow = now % 12, lit = (int) Math.round(Math.clamp(glow, 0, 1) * BLOOD_GLOWS), spark = 77, number = 77, width = 29; // both are as wide, and centred
         TextComponent.Builder bar = Component.text().append(halves(BLOOD_BACK))
                 .append(shift(-BAR_WIDTH)).append(halves(BLOOD_FILL + 202 * flow + 2 * level))
                 .append(shift(-BAR_WIDTH)).append(halves(BLOOD_FRAME));
-        if (flash >= 0) bar.append(shift(-BAR_WIDTH)).append(halves(BLOOD_FLASH + 2 * flash));
-        return bar.append(shift(spark - BAR_WIDTH)).append(image(BLOOD_SPARK + heartbeat(now, racing) + (level == 100 ? 4 : 0)))
+        if (lit > 0) bar.append(shift(-BAR_WIDTH)).append(halves(BLOOD_GLOW + 2 * (lit - 1), light));
+        return bar.append(shift(spark - BAR_WIDTH)).append(image(BLOOD_SPARK + heartbeat(now, racing) + (level == 100 ? 8 : 0)))
                 .append(shift(number - spark - width))
                 .append(image(VOID_PERCENT + level).color(TextColor.lerp(level / 100f,
                         TextColor.color(0xFFB3B3), TextColor.color(0xFF3B46))))
                 .append(shift(BAR_WIDTH - number - width)).build();
     }
 
-    /** How big the star in the middle is, from 0 to 3: two quick beats, then a rest. */
+    /** How big the star in the middle is, from 0 to 7: two soft beats, then a rest. */
     static int heartbeat(int now, boolean racing) {
-        int at = now % (racing ? 12 : 24);
-        return switch (at) {
-            case 0, 2, 5, 7 -> 2;
-            case 1 -> 3;
-            case 6 -> racing ? 3 : 2;
-            case 3, 8 -> 1;
-            default -> 0;
-        };
+        double at = now % (racing ? 14 : 28), width = racing ? 3 : 5;
+        double beat = Math.max(bump(at - width, width), 0.75 * bump(at - width * 2.6, width));
+        return (int) Math.round(7 * beat);
     }
 
-    /** Blood falling onto the middle of a finished bar. It adds no width. */
-    static Component bloodDrop(int frame) {
-        int left = 71, width = 41;
-        return Component.empty().append(shift(left - BAR_WIDTH)).append(image(BLOOD_DROP + frame))
-                .append(shift(BAR_WIDTH - left - width));
+    /** Rises smoothly from 0 to 1 and back, over this far on either side. */
+    private static double bump(double from, double width) {
+        return Math.abs(from) >= width ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * from / width);
     }
 
     /**

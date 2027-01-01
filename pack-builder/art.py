@@ -2,7 +2,7 @@
 """Draws the art the Rust pack builder can't: run `python3 pack-builder/art.py` (needs Pillow),
 commit what changes under assets/generated, then build the pack as usual. Glyph codes must match the Java."""
 import json, math, os, random, shutil
-from PIL import ImageOps, Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "generated")
 W, H, Y = 182, 34, 10          # glyph size, and the row where the Ocean bar starts
@@ -732,7 +732,9 @@ BUP, BEND = 28, 58                 # reach above the middle, and how far the blo
 BAR_X, BAR_Y = 64, 5.5             # half the size of the bar between the wings
 GORE, CLOTTED, FRESH, PINK, IRON = (176,8,26), (84,0,12), (236,34,44), (255,150,150), (34,10,16)
 HW, HUP, HLOW = 28, 13, 11         # the star's glyph
-DROP_W, DROP_UP, DROP_LOW = 40, 52, 11
+REACH = 32                          # how far the wings and the glow can reach above and below the middle
+FLOWS = 12                          # frames of the flowing blood, one interface pixel apart
+BEATS, GLOWS = 8, 16               # sizes of the star in the middle, and strengths of the glow
 FINE = 12                          # shapes are drawn this many times bigger, then shrunk to smooth their edges
 
 class Sketch:
@@ -819,18 +821,19 @@ def winding(x, top):
 
 def blood_frame():
     """The rails, the blood winding along them, then the wings."""
-    s = Sketch(182, BUP, VLOW)
+    s = Sketch(182, REACH, REACH)
     for y in (-BAR_Y, BAR_Y):
         s.line([(-BAR_X,y), (BAR_X,y)], (18,3,8), 1.9); s.line([(-BAR_X,y), (BAR_X,y)], (122,26,38), .9)
         vein = [(x/2, y + winding(x/2, y < 0)) for x in range(-130, 131)]
         s.line(vein, (18,2,7), 2.0); s.line(vein, GORE, 1.15); s.line([(x, v-.25) for x, v in vein], (246,70,74), .4)
-    wing = Sketch(182, BUP, VLOW); wings(wing); wing = wing.done()
+    wing = Sketch(182, REACH, REACH); wings(wing); wing = wing.done()
     img = s.done()
-    for w in (wing, ImageOps.mirror(wing)): img.alpha_composite(w)
+    img.alpha_composite(ImageOps.mirror(wing))
+    img.alpha_composite(ImageOps.flip(wing).crop((0, 0, wing.width, wing.height-VD)), (0, VD))   # upside down, clear of the cooldowns
     return img
 
 def blood_flow(frame):
-    """The full bar of blood. It flows outwards, and repeats after four frames."""
+    """The full bar of blood. It flows outwards, and repeats after FLOWS frames."""
     swirl = cloud(77, 4)
     bands = ((-5,(120,4,18)), (-3.4,(196,16,32)), (-2.2,(244,84,84)), (-1,(222,36,46)), (1.6,(150,4,20)), (5,(70,0,10)))
     def paint(x, y):
@@ -838,32 +841,33 @@ def blood_flow(frame):
         if abs(y) > BAR_Y-.4 or side > BEND+1: return []
         y = min(4.99, max(-4.99, y))
         c = next(mix(a, b, (y-y0)/(y1-y0)) for (y0,a), (y1,b) in zip(bands, bands[1:]) if y <= y1)
-        n = swirl(y/3 + 9, (side - frame*3)/3)*.6 + .4*(.5 + .5*math.sin((side - frame*3)/12*2*math.pi + y*.8))
+        n = swirl(y/3 + 9, (side - frame)/3)*.6 + .4*(.5 + .5*math.sin((side - frame)/12*2*math.pi + y*.8))
         c = mix(c, CLOTTED, .5*clamp((n-.55)*3)); c = mix(c, (255,130,122), .35*clamp((.34-n)*4))
         return [(c, 1)]
-    return layer(182, BUP, VLOW, paint)
+    return layer(182, 6, 11, paint)
 
 def blood_edge(y, frame):
     """The blood ends in a round, uneven edge that ripples as it flows."""
-    return -2.6*(abs(y)/BAR_Y)**3 + .55*math.sin(y*1.7 + frame*math.pi/2)
+    return -2.6*(abs(y)/BAR_Y)**3 + .55*math.sin(y*1.7 + frame*2*math.pi/FLOWS)
 
 def blood_fills():
     """Each level is cut out of the full bar, with a bright edge where the blood ends."""
-    for frame in range(4):
-        full = blood_flow(frame)
+    for frame in range(FLOWS):
+        full = blood_flow(frame); w = full.width
         for level in range(101):
-            img = Image.new("RGBA", full.size); src, dst = full.load(), img.load()
+            img = Image.new("RGBA", full.size)
             reach = 5 + (BEND-5)*level/100 if level else -9
-            for j in range((BUP-6)*VD, (BUP+6)*VD):
-                end = reach + blood_edge((j+.5)/VD - BUP, frame)
-                for i in range(img.width):
-                    left = end - abs((i+.5)/VD - 91)
-                    if left > 0 and src[i,j][3]: dst[i,j] = PINK + (255,) if left < .8 else src[i,j]
+            for j in range(VD, 11*VD):
+                end = reach + blood_edge((j+.5)/VD - 6, frame)
+                half = round(end*VD)
+                if half <= 0 or full.getpixel((w//2, j))[3] == 0: continue
+                img.paste(PINK + (255,), (w//2-half, j, w//2+half, j+1))
+                img.paste(full.crop((w//2-half+2, j, w//2+half-2, j+1)), (w//2-half+2, j))
             yield from halves(img)
 
 def blood_spark(beat, full):
     """The four-pointed star in the middle. It swells and glows with each heartbeat."""
-    glow = (0, .3, .6, .85)[beat]; size = (.9, .93, .97, 1)[beat]
+    t = beat/(BEATS-1); glow = .85*t; size = .88 + .12*t
     def halo(x, y):
         gap = math.hypot(x, y)
         return [(FRESH, clamp(glow*.8 + (.35 if full else 0))*clamp(1 - gap/11)**1.5)]
@@ -882,60 +886,22 @@ def blood_spark(beat, full):
     img.alpha_composite(s.done())
     return wide(img)
 
-def blood_flash(frame):
-    strength = (.95, .6, .28)[frame]
-    def paint(x, y):
-        gap = bar_gap(x, y)
-        if gap == 0: return [((255,200,196), strength*clamp((BAR_X+2-abs(x))/10))]
-        return [((255,70,70), strength*.8*clamp(1 - gap/8)**1.6)] if gap < 8 else []
-    return layer(182, BUP, VLOW, paint)
-
-def droplet(x, y, cx, cy, size, stretch):
-    """Below 1 inside a drop whose point is on top."""
-    dx, dy = (x-cx)/size, (y-cy)/size
-    if dy < 0: return abs(dx)/max(.001, (1 + dy/stretch))**1.1 if dy > -stretch else 9
-    return math.hypot(dx, dy)
-
-def target(x, y, radius, strength, colour):
-    """The ring that closes in on the star. It is time to sneak when it touches."""
-    return [(colour, strength*near(math.hypot(x, y+.5) - radius, 1.1))]
-
-def blood_drop(frame):
-    """0-15 falling, 16-19 landed and waiting, 20-23 caught, 24-27 missed."""
-    def paint(x, y):
-        out = []
-        if frame < 16:
-            t = frame/15; cy = -46 + 38*t*t                     # speeds up
-            out += target(x, y, 18 - 9.5*t, .25 + .6*t, mix((150,20,30), PINK, t))
-            size, stretch = 3.3, 1.7 + 1.1*t
-            for k in range(1, 4):                                # smaller drops trailing behind
-                if math.hypot(x - math.sin(k*2.4)*1.2, y - cy + 6 + k*4.2*(.5+t)) < 1.25 - k*.25: out.append((GORE, .9))
-            d = droplet(x, y, 0, cy, size, stretch)
-            if d < 1.32: out.append((IRON, 1))
-            if d < 1: out.append((PINK if math.hypot(x+1, y-cy-.1) < .85 else mix(FRESH, GORE, clamp((x+y-cy)/4 + .4)), 1))
-        elif frame < 20:
-            k = (frame-16)/4
-            out += target(x, y, 8.6 + .9*math.sin(k*2*math.pi), 1, (255,240,170))
-            out += target(x, y, 11.5 + 2*k, .6*(1-k), PINK)
-            for i in range(7):                                   # the splash
-                a = -math.pi*(i+.5)/7; r = 8 + 5*k
-                if math.hypot(x - math.cos(a)*r*1.1, y - math.sin(a)*r + 1 - 5*k*k) < 1.2 - k*.5: out.append((FRESH, 1))
-        elif frame < 24:
-            k = (frame-20)/3
-            out += target(x, y, 10 + 8*k, 1 - .75*k, (255,250,230))
-            out += target(x, y, 8 + 5*k, .8 - .6*k, FRESH)
-            for i in range(12):
-                a = i*math.pi/6 + .2; r = 9 + 8*k
-                if abs(math.cos(a)*(y+.5) - math.sin(a)*x) < .55 and r-3 < math.hypot(x, y+.5) < r and y < 9:
-                    if math.cos(a)*x + math.sin(a)*(y+.5) > 0: out.append((PINK if i % 2 else (255,240,200), 1 - .7*k))
-        else:
-            k = (frame-24)/3
-            for i in range(9):                                   # it runs off, dark and cold
-                a = -math.pi*(i+.5)/9; r = 9 + 2*k
-                if math.hypot(x - math.cos(a)*r*1.15, (y - math.sin(a)*r*.7 - 7*k*k)*.7) < 1.25: out.append(((92,70,76), 1 - .75*k))
-            out += target(x, y, 9.5, .5 - .5*k, (120,110,116))
-        return out
-    return wide(layer(DROP_W, DROP_UP, DROP_LOW, paint))
+def blood_glows():
+    """White light around the whole bar and over it, ever stronger. The plugin gives it its colour."""
+    shape = blood_frame(); d = ImageDraw.Draw(shape)
+    d.rectangle([(91-BAR_X)*VD, (REACH-BAR_Y)*VD, (91+BAR_X)*VD, (REACH+BAR_Y)*VD], fill=(0,0,0,255))
+    shape = shape.getchannel("A")
+    near_, far = (shape.filter(ImageFilter.GaussianBlur(r*VD)).load() for r in (1.6, 4.2)); on = shape.load()
+    w, h = shape.size; alpha = Image.new("L", shape.size); px = alpha.load()
+    for i in range(w):
+        for j in range(h):
+            light = clamp(.75*near_[i,j]/255 + .85*far[i,j]/255)
+            inside = .32 + .14*clamp((60 - abs((i+.5)/VD - 91))/14)     # the wings keep their feathers
+            light = light*(1-on[i,j]/255) + inside*on[i,j]/255
+            px[i,j] = round(255*light*clamp(min(i+1, j+1, w-i, h-j)/(3*VD)))   # never a hard edge
+    for k in range(1, GLOWS+1):
+        img = Image.new("RGBA", shape.size, (255,255,255,0)); img.putalpha(alpha.point(lambda a: round(a*k/GLOWS)))
+        yield from halves(img)
 
 # Minecraft's hardcore heart: # outline, - empty inside, o light, e eyes, d shaded
 HEART_BOX = ["..##.##..",".#--#--#.","#-------#","#-------#","#-------#",".#-----#.","..#---#..","...#-#...","....#...."]
@@ -1014,12 +980,11 @@ add("fire_flash", [h for f in range(3) for h in halves(fire_flash(f))], 4, VMID+
 add("fire_meter", [fire_meter(l) for l in range(51)] + [fire_meter(50, f) for f in range(4)], 4, 4, 0xE5A0, VD)
 
 add("blood_back", halves(blood_back()), 2, VMID+BUP, 0xED00, VD)
-add("blood_frame", halves(blood_frame()), 2, VMID+BUP, 0xED02, VD)
-add("blood_spark", [blood_spark(b, f) for f in (False, True) for b in range(4)], 4, VMID+HUP, 0xED04, VD)
-add("blood_flash", [h for f in range(3) for h in halves(blood_flash(f))], 2, VMID+BUP, 0xED10, VD)
-add("blood_drop", [blood_drop(f) for f in range(28)], 7, VMID+DROP_UP, 0xED20, VD)
+add("blood_frame", halves(blood_frame()), 2, VMID+REACH, 0xED02, VD)
+add("blood_spark", [blood_spark(b, f) for f in (False, True) for b in range(BEATS)], 4, VMID+HUP, 0xED04, VD)
+add("blood_glow", list(blood_glows()), 4, VMID+REACH, 0xED20, VD)
 add("bio_hearts", [bio_hearts(n) for n in range(21)], 3, -26, 0xED40)     # exactly over the player's own hearts
-add("blood_fill", list(blood_fills()), 8, VMID+BUP, 0xEE00, VD)
+add("blood_fill", list(blood_fills()), 16, VMID+6, 0xEE00, VD)
 
 def symbol(rows, colours, name, code):
     """An 8x8 cooldown icon."""

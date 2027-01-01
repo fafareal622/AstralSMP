@@ -287,34 +287,36 @@ class RulesTest {
     private static int width(net.kyori.adventure.text.Component text) {
         return PlainTextComponentSerializer.plainText().serialize(text).chars()
                 .map(c -> c >= 0xF830 ? -(1 << c - 0xF830) : c >= 0xF820 ? 1 << c - 0xF820
-                        : c >= 0xE410 && c <= 0xE474 || c >= 0xED04 && c <= 0xED0B ? 29
-                        : c >= 0xED20 && c <= 0xED3B ? 41 : c >= 0xED40 && c <= 0xED54 ? 82 : 92).sum();
+                        : c >= 0xE410 && c <= 0xE474 || c >= 0xED04 && c <= 0xED13 ? 29
+                        : c >= 0xED40 && c <= 0xED54 ? 82 : 92).sum();
     }
 
     @Test
     void bloodBarIsAsWideAsEveryOtherBar() {
         for (int now = 0; now < 48; now++) {
             for (int level : new int[]{0, 47, 100}) {
-                for (int flash = -1; flash < 3; flash++) {
-                    var bar = Glyphs.bloodBar(level, now, now % 2 == 0, flash);
+                for (double glow = 0; glow <= 1; glow += 0.25) {
+                    var bar = Glyphs.bloodBar(level, now, now % 2 == 0, glow, net.kyori.adventure.text.format.NamedTextColor.RED);
                     assertEquals(Glyphs.BAR_WIDTH, width(bar));
                     assertTrue(PlainTextComponentSerializer.plainText().serialize(bar).chars()
-                            .allMatch(c -> c == 0xE410 + level || c >= 0xED00 && c <= 0xED15 || c >= 0xEE00 && c <= 0xF127 || c >= 0xF820));
+                            .allMatch(c -> c == 0xE410 + level || c >= 0xED00 && c <= 0xED3F || c >= 0xEE00 && c <= 0xF777 || c >= 0xF820));
                 }
             }
         }
         // what is laid over it moves nothing
-        for (int frame = 0; frame < 28; frame++) assertEquals(0, width(Glyphs.bloodDrop(frame)));
         for (int halves = 0; halves <= 20; halves++) assertEquals(0, width(Glyphs.bioHearts(halves)));
     }
 
     @Test
-    void bloodIsCaughtAsItLands() {
-        assertEquals(BloodRules.Try.NOTHING, BloodRules.judge(5)); // long before it lands
-        assertEquals(BloodRules.Try.MISSED, BloodRules.judge(BloodRules.FALL - 4));
-        assertEquals(BloodRules.Try.CAUGHT, BloodRules.judge(BloodRules.FALL));
-        assertEquals(BloodRules.Try.CAUGHT, BloodRules.judge(BloodRules.FALL + 7));
-        assertEquals(BloodRules.Try.MISSED, BloodRules.judge(BloodRules.FALL + 8));
+    void bloodIsCaughtAtTheBrightestMoment() {
+        assertEquals(0, BloodRules.glow(0));
+        assertEquals(1, BloodRules.glow(BloodRules.RISE));
+        for (int age = 1; age <= BloodRules.RISE; age++) assertTrue(BloodRules.glow(age) > BloodRules.glow(age - 1));
+        assertEquals(BloodRules.Try.NOTHING, BloodRules.judge(5)); // long before
+        assertEquals(BloodRules.Try.MISSED, BloodRules.judge(BloodRules.RISE - 4));
+        assertEquals(BloodRules.Try.CAUGHT, BloodRules.judge(BloodRules.RISE));
+        assertEquals(BloodRules.Try.CAUGHT, BloodRules.judge(BloodRules.RISE + 7));
+        assertEquals(BloodRules.Try.MISSED, BloodRules.judge(BloodRules.RISE + 8));
         assertEquals(5, 20 / BloodRules.DRAIN_TICKS); // percent a second
     }
 

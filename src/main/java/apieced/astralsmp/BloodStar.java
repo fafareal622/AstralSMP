@@ -1,6 +1,8 @@
 package apieced.astralsmp;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -29,14 +31,16 @@ import java.util.function.Predicate;
 import static apieced.astralsmp.BloodRules.*;
 
 /**
- * Blood star: every third hit draws blood, which falls into the Blood Meter if the player sneaks as it lands.
+ * Blood star: every third hit draws blood, which makes the Blood Meter glow and fills it if the player sneaks at the brightest moment.
  * Each ability lasts for as long as there is blood in the meter, so only one can be going at a time.
  */
 public class BloodStar implements Star, Listener {
     private static final int HITS = 3, FROM_MOB = 5, FROM_PLAYER = 10, FULL = 100;
     /** Ticks blood takes to fly over from whoever was hit. */
     private static final int PULL = 8;
-    private static final int RESULT_TICKS = 8, FLASH_TICKS = 6;
+    private static final int RESULT_TICKS = 10, FLASH_TICKS = 14;
+    /** The bar's glow as blood arrives, when it can be caught, and once it is lost. */
+    private static final TextColor GLOW = TextColor.color(0xFF2638), CATCH = TextColor.color(0xFFD45E), LOST = TextColor.color(0x8A4A52);
     private static final double REACH = 8;
 
     private static final Color RED = Color.fromRGB(0xC4001D), DARK = Color.fromRGB(0x5A000C), BRIGHT = Color.fromRGB(0xFF3B46),
@@ -67,7 +71,7 @@ public class BloodStar implements Star, Listener {
         Location trail;
     }
 
-    /** Blood falling onto the bar. Times are in ticks. */
+    /** Blood waiting to be caught while the bar glows. Times are in ticks. */
     private static class Drop {
         final int amount;
         int age, result;
@@ -127,7 +131,7 @@ public class BloodStar implements Star, Listener {
     public void hit(Player p, LivingEntity victim, int now) {
         Rider rider = rider(p.getUniqueId());
         if (!combat.charged(p, now)) return;
-        // one drop at a time: the third hit waits until the last one has landed
+        // one drop at a time: the third hit waits until the last one is caught or lost
         if (++rider.hits < HITS || rider.pulling || rider.drop != null) {
             if (rider.hits <= HITS) {
                 p.playSound(p.getLocation(), Sound.BLOCK_HONEY_BLOCK_HIT, 0.7f, 0.6f + rider.hits * 0.25f);
@@ -255,28 +259,34 @@ public class BloodStar implements Star, Listener {
     @Override
     public Component bar(UUID id, int now) {
         Rider rider = rider(id);
-        int flash = now >= rider.flashUntil ? -1 : (FLASH_TICKS - (rider.flashUntil - now)) / 2;
-        return Glyphs.bloodBar(rider.shown, now, rider.active != null, flash);
+        double glow = 0;
+        TextColor light = CATCH;
+        if (now < rider.flashUntil) { // caught: a bright flash that fades
+            double left = (rider.flashUntil - now) / (double) FLASH_TICKS;
+            glow = left * left * (3 - 2 * left);
+            light = TextColor.lerp((float) left, GLOW, NamedTextColor.WHITE);
+        } else if (rider.drop != null && rider.drop.result == 0) { // red while it rises, gold when it is time to sneak
+            glow = BloodRules.glow(rider.drop.age);
+            light = TextColor.lerp(Math.clamp((rider.drop.age - CATCH_FROM + 3) / 3f, 0f, 1f), GLOW, CATCH);
+        } else if (rider.drop != null && !rider.drop.caught) { // missed: it dies down
+            glow = 0.7 * (1 - rider.drop.result / (double) RESULT_TICKS);
+            light = LOST;
+        }
+        return Glyphs.bloodBar(rider.shown, now, rider.active != null, glow, light);
     }
 
-    /** The blood falling towards the bar, and the dark red hearts of Bio Enhancement. */
+    /** The dark red hearts of Bio Enhancement. */
     @Override
     public Component overlay(UUID id, int now) {
         Rider rider = riders.get(id);
         if (rider == null) return Component.empty();
         Component out = Component.empty();
-        if (rider.drop != null) out = out.append(Glyphs.bloodDrop(dropFrame(rider.drop)));
         Player p = Bukkit.getPlayer(id);
         if (rider.active == Ability.SECONDARY && p != null && !p.isDead()
                 && (p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE)) {
             out = out.append(Glyphs.bioHearts((int) Math.ceil(p.getHealth() / maxHealth(p) * 20)));
         }
         return out;
-    }
-
-    private static int dropFrame(Drop drop) {
-        if (drop.result > 0) return (drop.caught ? 20 : 24) + Math.min(3, (drop.result - 1) / 2);
-        return drop.age < FALL ? Math.max(0, drop.age) * 16 / FALL : 16 + drop.age / 2 % 4;
     }
 
     @Override
@@ -580,7 +590,7 @@ public class BloodStar implements Star, Listener {
             return;
         }
         drop.age++;
-        if (drop.age == FALL) {
+        if (drop.age == RISE) {
             p.playSound(p.getLocation(), Sound.BLOCK_POINTED_DRIPSTONE_DRIP_WATER, 1f, 0.6f);
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.8f, 1.2f);
         }
