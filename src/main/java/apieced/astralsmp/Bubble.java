@@ -6,17 +6,21 @@ import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.Vector;
 import org.joml.Matrix4f;
 
 import java.util.List;
 
 /**
- * The clear ball, rippling like water, around the area where {@link SlowTime} works. The pack's item shader draws it
- * on the inside of a box (see ball.glsl). Without the pack, rings of dust run over it instead.
+ * The clear ball, rippling like water, around the area where {@link SlowTime} works. It stays where it was made.
+ * The pack's item shader draws it on the inside of a box (see ball.glsl). Without the pack, rings of dust run over
+ * it instead.
  */
 final class Bubble {
     /** How long it takes to shrink away, in ticks. Must match ball.glsl. */
@@ -27,27 +31,38 @@ final class Bubble {
 
     private final AstralPlugin plugin;
     private final ItemDisplay box; // null without the pack
-    private Location middle;
+    private final Location middle;
 
     Bubble(AstralPlugin plugin, Player p) {
         this.plugin = plugin;
-        middle = around(p);
+        middle = p.getLocation().add(0, 1, 0);
+        middle.setYaw(0); // the box must never be turned
+        middle.setPitch(0);
         box = !plugin.settings().resourcePack() ? null : p.getWorld().spawn(middle, ItemDisplay.class, d -> {
             d.setPersistent(false);
             d.setBrightness(new Display.Brightness(15, 15));
             d.addScoreboardTag(Combat.GHOST);
-            d.setTeleportDuration(1);
             d.setTransformationMatrix(new Matrix4f().scale(HALF * 2));
             d.setItemStack(item(false));
         });
     }
 
-    /** The middle of the area around someone. Their yaw and pitch are left out, as the box must never turn. */
-    static Location around(Player p) {
-        Location at = p.getLocation().add(0, 1, 0);
-        at.setYaw(0);
-        at.setPitch(0);
-        return at;
+    Location middle() {
+        return middle.clone();
+    }
+
+    /** Where the player's feet were when it was made. */
+    Location ground() {
+        return middle.clone().subtract(0, 1, 0);
+    }
+
+    /** Whether any part of it is inside. */
+    boolean holds(Entity e) {
+        if (e.getWorld() != middle.getWorld()) return false;
+        BoundingBox body = e.getBoundingBox();
+        Vector nearest = new Vector(Math.clamp(middle.getX(), body.getMinX(), body.getMaxX()),
+                Math.clamp(middle.getY(), body.getMinY(), body.getMaxY()), Math.clamp(middle.getZ(), body.getMinZ(), body.getMaxZ()));
+        return nearest.distanceSquared(middle.toVector()) <= SlowTime.REACH * SlowTime.REACH;
     }
 
     /** The shader needs to know when it began to open or close, which the tint tells it. */
@@ -68,12 +83,9 @@ final class Bubble {
         return (high * 4 + 2) << 16 | ((tick >> 6 & 63) * 4 + 2) << 8 | (tick & 63) * 4 + 2;
     }
 
-    void follow(Player p, int age) {
-        middle = around(p);
-        if (box != null) {
-            box.teleport(middle);
-            return;
-        }
+    /** Call every tick. The pack draws the ball by itself, so this is only for the rings. */
+    void tick(int age) {
+        if (box != null) return;
         for (int ring = 0; ring < 2; ring++) {
             double down = (age + ring * 20) % 40 / 40.0 * Math.PI, y = Math.cos(down), wide = Math.sin(down);
             int points = 4 + (int) (36 * wide);

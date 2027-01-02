@@ -93,11 +93,11 @@ Abilities recharge faster with more stardust:
 
 The **God Helmet**, **God Chestplate**, **God Leggings** and **God Boots** are netherite armor that only admins can hand out, with `/astral giveitem`. Wear all four and use `/astral ability quaternary` for its **Special**:
 
-- For 8 seconds, time runs five times slower for everything inside the clear, rippling ball around you, which reaches 10 blocks in every direction: mobs, other players, arrows, fireballs, falling blocks, TNT and dropped items. Walking, jumping, falling, attacking and mining are all slowed.
+- For 8 seconds, time runs five times slower for everything inside a clear, rippling ball that reaches 10 blocks in every direction: mobs, other players, arrows, fireballs, falling blocks, TNT and dropped items. The ball appears around you and stays where you used it, even if you walk out. Walking, jumping, falling, attacking and mining are all slowed.
 - You keep your speed, and so do what you ride, what you shoot and anyone else whose Special is on. Players in creative mode aren't slowed.
 - Slowed players see a faint rainbow turning around the edges of their screen.
 - You leave neon afterimages behind wherever you go, each in the pose you had there.
-- A wave in the same colours runs out over the ground to the edge of the area and back in at the end, and your hits burst into sparks.
+- A wave in the same colours runs out over the ground to the edge of the ball and back in at the end, and your hits burst into sparks.
 - It ends early if you take a piece off. The cooldown is 60 seconds from when you use it.
 
 Star abilities of slowed players still work at full speed, and so does swimming.
