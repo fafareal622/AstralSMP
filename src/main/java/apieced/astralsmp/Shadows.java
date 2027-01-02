@@ -55,12 +55,8 @@ public class Shadows implements Listener {
     private static class Field {
         int until, nextPush;
         Location last;
-        final Atom atom;
+        final Atom atom = new Atom();
         final Map<UUID, Integer> hurt = new HashMap<>(); // when those it has pushed can be hurt again
-
-        Field(Atom atom) {
-            this.atom = atom;
-        }
     }
 
     private record Push(UUID owner, LivingEntity victim) {}
@@ -319,10 +315,9 @@ public class Shadows implements Listener {
     // Stage one: the force field
 
     public void field(Player p, int ticks) {
-        Field field = new Field(new Atom(plugin));
+        Field field = new Field();
         field.until = now() + ticks;
-        Field old = fields.put(p.getUniqueId(), field);
-        if (old != null) old.atom.remove();
+        fields.put(p.getUniqueId(), field);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_END_PORTAL_FRAME_FILL, 1f, 0.5f);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 0.8f, 0.6f);
         p.getWorld().spawnParticle(Particle.REVERSE_PORTAL, p.getLocation().add(0, 1, 0), 60, 0.6, 0.8, 0.6, 0.2);
@@ -344,7 +339,7 @@ public class Shadows implements Listener {
                     new Particle.DustOptions(GREY, 1.1f));
         }
         if (now % 20 == 0) world.playSound(at, Sound.BLOCK_RESPAWN_ANCHOR_AMBIENT, 1f, 0.6f);
-        field.atom.tick(p, field.until - now);
+        field.atom.tick(p);
         boolean pushed = false;
         for (Entity e : p.getNearbyEntities(1.5, 1.5, 1.5)) {
             if (e instanceof Display || e instanceof Interaction || e.equals(p)
@@ -588,7 +583,6 @@ public class Shadows implements Listener {
         fields.entrySet().removeIf(entry -> {
             Player p = Bukkit.getPlayer(entry.getKey());
             if (p == null || p.isDead() || now >= entry.getValue().until) {
-                entry.getValue().atom.remove();
                 if (p != null) p.getWorld().playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 0.8f, 0.7f);
                 return true;
             }
@@ -634,8 +628,7 @@ public class Shadows implements Listener {
             remove(w);
             return true;
         });
-        Field field = fields.remove(id);
-        if (field != null) field.atom.remove();
+        fields.remove(id);
         thaw(id);
         holes.removeIf(h -> {
             if (!h.owner.equals(id)) return false;
@@ -650,7 +643,6 @@ public class Shadows implements Listener {
         new ArrayList<>(frozen.keySet()).forEach(this::thaw);
         holes.forEach(this::collapse);
         holes.clear();
-        fields.values().forEach(field -> field.atom.remove());
         fields.clear();
     }
 }

@@ -310,7 +310,7 @@ class RulesTest {
             assertEquals(Atom.RADIUS, now.length(), 1e-4);
             // its tail is where it has just been
             var before = Atom.spot(ring, 9, 0);
-            assertTrue(Atom.spot(ring, 10, 0.3f).distance(before) < 0.1);
+            assertTrue(Atom.spot(ring, 10, 0.45f).distance(before) < 0.1);
             assertTrue(now.distance(before) > 0.2);
         }
     }
