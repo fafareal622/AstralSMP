@@ -90,6 +90,7 @@ Abilities recharge faster with more stardust:
 - Players start with 5, which is also the maximum. It belongs to you, not your star: changing, rerolling or being given a star never changes it.
 - Dying costs 1 stardust, which drops as an item. Your head drops too, and works for the ritual.
 - Right-click stardust to feed it to your equipped star.
+- A star can be taken out of its slot, but not dropped. It also stays with you when you die.
 
 ## God armor
 

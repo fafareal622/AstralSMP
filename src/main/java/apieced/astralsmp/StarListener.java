@@ -16,6 +16,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.ItemStack;
@@ -134,6 +135,53 @@ public class StarListener implements Listener {
         StarState state = plugin.data().state(id);
         p.sendMessage(Text.error("Your star lost 1 stardust. It is now " + state.display
                 + (state == StarState.DEAD ? " and has stopped working" : "")));
+    }
+
+    /** A star can be taken out of its slot, but not thrown away. Here it stays in its slot or on the cursor. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onThrowFromMenu(InventoryClickEvent event) {
+        ItemStack thrown = switch (event.getAction()) {
+            case DROP_ALL_CURSOR, DROP_ONE_CURSOR -> event.getCursor();
+            case DROP_ALL_SLOT, DROP_ONE_SLOT -> event.getCurrentItem();
+            default -> null;
+        };
+        if (!plugin.starItem().is(thrown)) return;
+        event.setCancelled(true);
+        event.getWhoClicked().sendMessage(Text.error("You can't drop a star"));
+    }
+
+    /** Every other way: the drop key, or closing an inventory with the star on the cursor. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onThrow(PlayerDropItemEvent event) {
+        ItemStack item = event.getItemDrop().getItemStack();
+        if (!plugin.starItem().is(item)) return;
+        Player p = event.getPlayer();
+        if (!p.isDead() && p.isConnected() && p.getInventory().firstEmpty() != -1) {
+            event.setCancelled(true); // which puts it back into the inventory
+            p.sendMessage(Text.error("You can't drop a star"));
+            return;
+        }
+        // Without room the server would lose it, so it goes into the star slot
+        UUID id = p.getUniqueId();
+        StarType type = plugin.starItem().read(item);
+        if (type != null && plugin.data().type(id) == null) {
+            event.getItemDrop().remove();
+            plugin.data().setType(id, type);
+            plugin.stars().reset(p);
+            p.sendMessage(Text.star(type, "✦", "Your star went back into its slot"));
+        } else {
+            event.getItemDrop().setOwner(id); // nobody else can pick it up
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDeathWithStar(PlayerDeathEvent event) {
+        if (event.getKeepInventory()) return;
+        event.getDrops().removeIf(item -> {
+            if (!plugin.starItem().is(item)) return false;
+            event.getItemsToKeep().add(item);
+            return true;
+        });
     }
 
     @EventHandler
