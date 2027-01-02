@@ -20,7 +20,7 @@ public class AbilityCommand implements TabExecutor {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player p)) sender.sendMessage(Text.error("Only players can do that"));
         else if (args.length != 1 || !args[0].equalsIgnoreCase(QUATERNARY)) p.sendMessage(Text.info("Usage: `/ability " + QUATERNARY + "`"));
-        else plugin.sandevistan().use(p);
+        else plugin.special().use(p);
         return true;
     }
 

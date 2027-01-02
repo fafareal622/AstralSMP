@@ -36,7 +36,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Time runs five times slower for everything near someone whose {@link Sandevistan} is on, apart from themselves. */
+/** Time runs five times slower for everything near someone whose {@link Special} is on, apart from themselves. */
 public class SlowTime implements Listener {
     /** Blocks in every direction, so a 20x20 square. */
     static final double REACH = 10;
@@ -78,7 +78,7 @@ public class SlowTime implements Listener {
         key = new NamespacedKey(plugin, "slow_time");
     }
 
-    /** Call every tick with everyone whose Sandevistan is on. */
+    /** Call every tick with everyone whose Special is on. */
     void tick(List<Player> wearers, int now) {
         this.wearers = wearers;
         if (wearers.isEmpty() && slowed.isEmpty()) return;
@@ -99,7 +99,7 @@ public class SlowTime implements Listener {
         });
     }
 
-    /** Everyone whose own Sandevistan is on keeps their speed, and so do what they ride and what they shoot. */
+    /** Everyone whose own Special is on keeps their speed, and so do what they ride and what they shoot. */
     private boolean affects(Entity e) {
         if (e.getScoreboardTags().contains(Combat.GHOST)) return false;
         for (Player wearer : wearers) {

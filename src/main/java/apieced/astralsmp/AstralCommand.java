@@ -87,7 +87,7 @@ public class AstralCommand implements TabExecutor {
         Player p = Bukkit.getPlayerExact(args[1]);
         if (p == null) return Text.error("That player isn't online");
         plugin.stars().clearCooldowns(p);
-        plugin.sandevistan().clearCooldown(p);
+        plugin.special().clearCooldown(p);
         return Text.info("Reset `" + p.getName() + "`'s ability cooldowns");
     }
 

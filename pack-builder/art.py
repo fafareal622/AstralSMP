@@ -967,7 +967,7 @@ def button(name, img):
 MARK_LEVELS = 20                                       # must match Glyphs.java
 GHOST_FADES = 5                                        # must match FADES in Afterimages
 def ghost():
-    """A Sandevistan afterimage: a glowing head, body and limb, tinted by the plugin. The eyes and the spine are brightest."""
+    """An afterimage of the God armour: a glowing head, body and limb, tinted by the plugin. The eyes and the spine are brightest."""
     head = ["##oooo##","#......#","#......#","o,,,,,,o","owwooww,","o,,,,,,o","#,,..,,#","##oooo##"]
     chest = ["#oo..oo#","o.o##o.o","o..oo..o","o.,,,,.o","o......o",",,,oo,,,","o......o","o.,,,,.o","o......o",",,,oo,,,","o......o","#oooooo#"]
     spine = ["#oowwoo#","o..ww..o","o..,,..o","o.owwo.o","o..ww..o","o..,,..o","o.owwo.o","o..ww..o","o..,,..o","o.owwo.o","o..ww..o","#oooooo#"]

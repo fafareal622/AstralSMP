@@ -26,7 +26,7 @@ public class AstralPlugin extends JavaPlugin {
     private CombatMenu combatMenu;
     private CooldownMenu cooldownMenu;
     private GodArmor godArmor;
-    private Sandevistan sandevistan;
+    private Special special;
 
     @Override
     public void onEnable() {
@@ -52,7 +52,7 @@ public class AstralPlugin extends JavaPlugin {
         menu = new StarMenu(this);
         legRing = new LegRing(this);
         godArmor = new GodArmor(this);
-        sandevistan = new Sandevistan(this, godArmor);
+        special = new Special(this, godArmor);
         relics = new Relics(this);
         ritual = new Ritual(this);
         recipes = new RecipeMenu(this);
@@ -75,7 +75,7 @@ public class AstralPlugin extends JavaPlugin {
         getServer().getScheduler().runTaskTimer(this, () -> {
             combatTag.tick(getServer().getCurrentTick());
             stars.tick();
-            sandevistan.tick();
+            special.tick();
         }, 0, 1);
         getServer().getScheduler().runTaskTimer(this, data::saveIfChanged, 20, 20);
     }
@@ -84,7 +84,7 @@ public class AstralPlugin extends JavaPlugin {
     public void onDisable() {
         if (ritual != null) ritual.shutdown();
         if (animation != null) animation.cancelAll();
-        if (sandevistan != null) sandevistan.shutdown();
+        if (special != null) special.shutdown();
         if (stars != null) stars.shutdown();
         if (data != null) data.saveNow();
     }
@@ -103,7 +103,7 @@ public class AstralPlugin extends JavaPlugin {
     public Ownership ownership() { return ownership; }
     public Stars stars() { return stars; }
     public GodArmor godArmor() { return godArmor; }
-    public Sandevistan sandevistan() { return sandevistan; }
+    public Special special() { return special; }
 
     /** Stars, stardust and relics, which can't be crafted with or owned. */
     public boolean isStarItem(ItemStack item) {

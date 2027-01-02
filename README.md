@@ -91,11 +91,12 @@ Abilities recharge faster with more stardust:
 
 ## God armor
 
-The **God Helmet**, **God Chestplate**, **God Leggings** and **God Boots** are netherite armor that only admins can hand out, with `/astral giveitem`. Wear all four and use `/ability quaternary` for the **Sandevistan**:
+The **God Helmet**, **God Chestplate**, **God Leggings** and **God Boots** are netherite armor that only admins can hand out, with `/astral giveitem`. Wear all four and use `/ability quaternary` for its **Special**:
 
 - For 8 seconds, time runs five times slower for everything in the 20x20 area around you, up to 10 blocks above and below: mobs, other players, arrows, fireballs, falling blocks, TNT and dropped items. Walking, jumping, falling, attacking and mining are all slowed.
-- You keep your speed, and so do what you ride, what you shoot and anyone else whose Sandevistan is on. Players in creative mode aren't slowed.
+- You keep your speed, and so do what you ride, what you shoot and anyone else whose Special is on. Players in creative mode aren't slowed.
 - You leave neon afterimages behind wherever you go, each in the pose you had there.
+- A wave in the same colours runs out to the edge of the area and back in at the end, and your hits burst into sparks.
 - It ends early if you take a piece off. The cooldown is 60 seconds from when you use it.
 
 Star abilities of slowed players still work at full speed, and so does swimming.
@@ -284,8 +285,8 @@ Settings are in `plugins/AstralSMP/config.yml`. Restart the server after changin
 | `flashbang-damage` | 4 | Flashbang damage, ignoring armour |
 | `flashbang-seconds` | 1.5 | Time the screen stays white before it fades. 0 turns the white screen off |
 | `fireball-damage` | 48.6 | Fireball damage on a direct hit, before armour. This is 6 hearts to full Protection IV diamond |
-| `sandevistan-seconds` | 8 | How long the God armor slows time |
-| `sandevistan-cooldown-seconds` | 60 | Time until it can be used again, counted from when it was used |
+| `special-seconds` | 8 | How long the God armor slows time |
+| `special-cooldown-seconds` | 60 | Time until it can be used again, counted from when it was used |
 
 Damage is in health points, so 2 is one heart. Player data is saved in `plugins/AstralSMP/players.yml`, and what you change in the combat and item cooldown menus in `plugins/AstralSMP/combat.yml`.
 
