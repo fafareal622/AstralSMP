@@ -965,6 +965,48 @@ def button(name, img):
     json.dump({"model":{"type":"minecraft:model","model":f"astral:item/menu_{name}"}}, open(f"{ITEMS}/items/menu_{name}.json","w"))
 
 MARK_LEVELS = 20                                       # must match Glyphs.java
+GHOST_FADES = 5                                        # must match FADES in Afterimages
+def ghost():
+    """A Sandevistan afterimage: a glowing head, body and limb, tinted by the plugin. The eyes and the spine are brightest."""
+    head = ["##oooo##","#......#","#......#","o,,,,,,o","owwooww,","o,,,,,,o","#,,..,,#","##oooo##"]
+    chest = ["#oo..oo#","o.o##o.o","o..oo..o","o.,,,,.o","o......o",",,,oo,,,","o......o","o.,,,,.o","o......o",",,,oo,,,","o......o","#oooooo#"]
+    spine = ["#oowwoo#","o..ww..o","o..,,..o","o.owwo.o","o..ww..o","o..,,..o","o.owwo.o","o..ww..o","o..,,..o","o.owwo.o","o..ww..o","#oooooo#"]
+    limb = ["#oo#","o..o","o..o","o,,o","o..o","ooo,","o..o","o..o","o,,o","o..o","ooo,","#oo#"]
+    back, flank = head[:3] + ["o......o"]*3 + head[6:], [r[0] + r[2:4] + r[0] for r in chest]
+    sheet = [[" "]*32 for _ in range(32)]
+    spots = {"face": (0,0,head), "skull": (8,0,back), "chest": (0,8,chest), "spine": (8,8,spine), "flank": (16,8,flank), "limb": (20,8,limb),
+             "slab": (0,20,["#oooooo#","o......o","o......o","#oooooo#"]), "end": (8,20,["#oo#","o..o","o..o","#oo#"])}
+    for x, y, rows in spots.values():
+        for j, row in enumerate(rows):
+            for i, c in enumerate(row): sheet[y+j][x+i] = c
+    def uv(name):
+        x, y, rows = spots[name]
+        return {"uv": [x/2, y/2, (x+len(rows[0]))/2, (y+len(rows))/2], "texture": "#m", "tintindex": 0}
+    # An item is shown turned half round, so the side to the north looks ahead
+    parts = ({"north": "face", "south": "skull", "east": "skull", "west": "skull", "up": "skull", "down": "skull"},
+             {"north": "chest", "south": "spine", "east": "flank", "west": "flank", "up": "slab", "down": "slab"},
+             {"north": "limb", "south": "limb", "east": "limb", "west": "limb", "up": "end", "down": "end"})
+    entries = []
+    for fade in range(GHOST_FADES):
+        left = (1, .76, .54, .34, .18)[fade]
+        look = {".": (214, 165), ",": (196, 158), "o": (238, 190), "#": (250, 205), "w": (255, 255), " ": (255, 0)}
+        img = Image.new("RGBA", (32,32))
+        for y, row in enumerate(sheet):
+            for x, c in enumerate(row):
+                shade, alpha = look[c]
+                img.putpixel((x,y), (shade, shade, shade, max(30, round(alpha*left)) if alpha else 0))
+        img.save(f"{ITEMS}/textures/item/ghost_{fade}.png")
+    for p, faces in enumerate(parts):
+        for fade in range(GHOST_FADES):
+            name = f"ghost_{p}_{fade}"
+            json.dump({"textures": {"m": f"astral:item/ghost_{fade}", "particle": f"astral:item/ghost_{fade}"},
+                       "elements": [{"from": [0,0,0], "to": [16,16,16], "shade": False, "light_emission": 15,
+                                     "faces": {side: uv(look) for side, look in faces.items()}}]}, open(f"{ITEMS}/models/item/{name}.json", "w"))
+            entries.append({"threshold": p*GHOST_FADES+fade, "model": {"type": "minecraft:model", "model": f"astral:item/{name}",
+                            "tints": [{"type": "minecraft:custom_model_data", "index": 0, "default": 0xFFFFFF}]}})
+    json.dump({"model": {"type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data", "index": 0,
+                         "entries": entries, "fallback": entries[0]["model"]}}, open(f"{ITEMS}/items/ghost.json", "w"))
+
 def combat_mark(level):
     """A slot like the offhand's, with crossed swords over red that sinks as the time runs out."""
     img = Image.new("RGBA", (22,22)); d = ImageDraw.Draw(img)
@@ -1108,7 +1150,7 @@ resized(edges(), 144, 69, "edges", 0xE920)             # drawn as a title
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)
 item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()]); item("fire_star", [fire_star(f) for f in range(4)], 4)
 item("stardust", [stardust(f) for f in range(4)], 5); item("stardust_summoner", [summoner(f) for f in range(4)], 5)
-item("blood_star", [blood_star(f) for f in range(4)], 5); item("wisp", [wisp(f) for f in range(4)], 4); black_hole()
+item("blood_star", [blood_star(f) for f in range(4)], 5); item("wisp", [wisp(f) for f in range(4)], 4); black_hole(); ghost()
 
 # The mark starts level with the top of the hotbar, and the numbers stand in the middle of it
 add("combat_mark", [combat_mark(l) for l in range(MARK_LEVELS+1)], 7, -43, 0xED60)

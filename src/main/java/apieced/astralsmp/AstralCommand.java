@@ -8,11 +8,13 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import java.util.*;
 
 public class AstralCommand implements TabExecutor {
     private static final List<String> PLAYER_COMMANDS = List.of("star", "info", "trust", "withdraw", "ability", "recipe");
-    private static final List<String> ADMIN_COMMANDS = List.of("start", "set", "give", "rcd", "flowstate", "combat", "itemcd");
+    private static final List<String> ADMIN_COMMANDS = List.of("start", "set", "give", "giveitem", "rcd", "flowstate", "combat", "itemcd");
+    private static final String FULL_SET = "god_set";
     private final AstralPlugin plugin;
 
     public AstralCommand(AstralPlugin plugin) {
@@ -26,6 +28,7 @@ public class AstralCommand implements TabExecutor {
         if (ADMIN_COMMANDS.contains(sub)) {
             boolean selfByDefault = sub.equals("rcd") || sub.equals("flowstate");
             if (selfByDefault && args.length < 2 && sender instanceof Player self) args = new String[]{sub, self.getName()};
+            if (sub.equals("giveitem") && args.length == 2 && sender instanceof Player self) args = new String[]{sub, args[1], self.getName()};
             reply = sender.hasPermission("astral.admin") ? admin(sender, sub, args) : Text.error("You don't have permission");
         } else if (PLAYER_COMMANDS.contains(sub)) {
             reply = sender instanceof Player p ? player(p, sub, args) : Text.error("Only players can do that");
@@ -43,6 +46,7 @@ public class AstralCommand implements TabExecutor {
             case "set" -> set(args);
             case "rcd" -> resetCooldowns(args);
             case "flowstate" -> flowState(args);
+            case "giveitem" -> giveItem(args);
             default -> give(args);
         };
     }
@@ -83,6 +87,7 @@ public class AstralCommand implements TabExecutor {
         Player p = Bukkit.getPlayerExact(args[1]);
         if (p == null) return Text.error("That player isn't online");
         plugin.stars().clearCooldowns(p);
+        plugin.sandevistan().clearCooldown(p);
         return Text.info("Reset `" + p.getName() + "`'s ability cooldowns");
     }
 
@@ -128,16 +133,41 @@ public class AstralCommand implements TabExecutor {
         Player p = Bukkit.getPlayerExact(args[1]);
         for (Relics.Relic relic : Relics.Relic.values()) {
             if (p != null && args.length > 2 && args[2].equalsIgnoreCase(relic.name())) {
-                p.getInventory().addItem(plugin.relics().create(relic)).values()
-                        .forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
+                hand(p, plugin.relics().create(relic));
                 return Text.info("Gave `" + p.getName() + "` a " + relic.display);
             }
         }
         int amount = args.length > 2 ? number(args[2]) : 1;
         if (p == null) return Text.error("That player isn't online");
         if (amount < 1 || amount > 64) return Text.error("The amount has to be 1 to 64");
-        hand(p, amount);
+        hand(p, plugin.stardust().create(amount));
         return Text.info("Gave `" + p.getName() + "` " + amount + " stardust");
+    }
+
+    private Component giveItem(String[] args) {
+        if (args.length != 3) return usage("giveitem <item> [player]");
+        Player p = Bukkit.getPlayerExact(args[2]);
+        if (p == null) return Text.error("That player isn't online");
+        if (args[1].equalsIgnoreCase(FULL_SET)) {
+            for (GodArmor.Piece piece : GodArmor.Piece.values()) hand(p, plugin.godArmor().create(piece));
+            return Text.info("Gave `" + p.getName() + "` the full God armor set");
+        }
+        for (GodArmor.Piece piece : GodArmor.Piece.values()) {
+            if (!args[1].equalsIgnoreCase(itemName(piece))) continue;
+            hand(p, plugin.godArmor().create(piece));
+            return Text.info("Gave `" + p.getName() + "` " + piece.display);
+        }
+        return Text.error("There is no item called `" + args[1] + "`");
+    }
+
+    private static String itemName(GodArmor.Piece piece) {
+        return piece.display.toLowerCase(Locale.ROOT).replace(' ', '_');
+    }
+
+    private static List<String> itemNames() {
+        List<String> names = new ArrayList<>(List.of(FULL_SET));
+        for (GodArmor.Piece piece : GodArmor.Piece.values()) names.add(itemName(piece));
+        return names;
     }
 
     private Component info(Player p) {
@@ -156,7 +186,7 @@ public class AstralCommand implements TabExecutor {
         if (p.isDead() || amount > plugin.data().dust(id)) return Text.error("You don't have that much stardust");
         plugin.data().setDust(id, plugin.data().dust(id) - amount);
         if (plugin.data().dust(id) == 0) plugin.stars().reset(p);
-        hand(p, amount);
+        hand(p, plugin.stardust().create(amount));
         return Text.info("Withdrew " + amount + " stardust. Your star is now " + plugin.data().state(id).display);
     }
 
@@ -197,8 +227,9 @@ public class AstralCommand implements TabExecutor {
         return lines.append(Component.newline()).append(Text.info("Admin: `" + String.join(",  ", ADMIN_COMMANDS) + "`"));
     }
 
-    private void hand(Player p, int amount) {
-        p.getInventory().addItem(plugin.stardust().create(amount)).values()
+    /** Into their inventory, or onto the ground if it is full. */
+    private static void hand(Player p, ItemStack item) {
+        p.getInventory().addItem(item).values()
                 .forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
     }
 
@@ -228,6 +259,7 @@ public class AstralCommand implements TabExecutor {
         if (args.length == 2) {
             return switch (sub) {
                 case "set", "give", "rcd", "flowstate" -> admin ? onlineNames() : List.of();
+                case "giveitem" -> admin ? itemNames() : List.of();
                 case "trust" -> List.of("add", "remove", "list");
                 case "ability" -> names(Ability.values());
                 default -> List.of();
@@ -235,6 +267,7 @@ public class AstralCommand implements TabExecutor {
         }
         if (args.length == 3 && sub.equals("trust")) return onlineNames();
         if (args.length == 3 && sub.equals("give") && admin) return List.of("1", "reroll", "summoner");
+        if (args.length == 3 && sub.equals("giveitem") && admin) return onlineNames();
         if (args.length == 3 && sub.equals("set") && admin) return names(StarType.values());
         return List.of();
     }

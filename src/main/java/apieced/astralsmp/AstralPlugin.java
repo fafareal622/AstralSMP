@@ -25,6 +25,8 @@ public class AstralPlugin extends JavaPlugin {
     private RecipeMenu recipes;
     private CombatMenu combatMenu;
     private CooldownMenu cooldownMenu;
+    private GodArmor godArmor;
+    private Sandevistan sandevistan;
 
     @Override
     public void onEnable() {
@@ -49,6 +51,8 @@ public class AstralPlugin extends JavaPlugin {
         stars = new Stars(this);
         menu = new StarMenu(this);
         legRing = new LegRing(this);
+        godArmor = new GodArmor(this);
+        sandevistan = new Sandevistan(this, godArmor);
         relics = new Relics(this);
         ritual = new Ritual(this);
         recipes = new RecipeMenu(this);
@@ -65,9 +69,13 @@ public class AstralPlugin extends JavaPlugin {
         AstralCommand command = new AstralCommand(this);
         getCommand("astral").setExecutor(command);
         getCommand("astral").setTabCompleter(command);
+        AbilityCommand ability = new AbilityCommand(this);
+        getCommand("ability").setExecutor(ability);
+        getCommand("ability").setTabCompleter(ability);
         getServer().getScheduler().runTaskTimer(this, () -> {
             combatTag.tick(getServer().getCurrentTick());
             stars.tick();
+            sandevistan.tick();
         }, 0, 1);
         getServer().getScheduler().runTaskTimer(this, data::saveIfChanged, 20, 20);
     }
@@ -76,6 +84,7 @@ public class AstralPlugin extends JavaPlugin {
     public void onDisable() {
         if (ritual != null) ritual.shutdown();
         if (animation != null) animation.cancelAll();
+        if (sandevistan != null) sandevistan.shutdown();
         if (stars != null) stars.shutdown();
         if (data != null) data.saveNow();
     }
@@ -93,6 +102,8 @@ public class AstralPlugin extends JavaPlugin {
     public CooldownMenu cooldownMenu() { return cooldownMenu; }
     public Ownership ownership() { return ownership; }
     public Stars stars() { return stars; }
+    public GodArmor godArmor() { return godArmor; }
+    public Sandevistan sandevistan() { return sandevistan; }
 
     /** Stars, stardust and relics, which can't be crafted with or owned. */
     public boolean isStarItem(ItemStack item) {

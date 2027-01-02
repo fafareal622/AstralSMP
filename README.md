@@ -89,6 +89,17 @@ Abilities recharge faster with more stardust:
 - Dying costs 1 stardust, which drops as an item. Your head drops too, and works for the ritual.
 - Right-click stardust to feed it to your equipped star.
 
+## God armor
+
+The **God Helmet**, **God Chestplate**, **God Leggings** and **God Boots** are netherite armor that only admins can hand out, with `/astral giveitem`. Wear all four and use `/ability quaternary` for the **Sandevistan**:
+
+- For 8 seconds, time runs five times slower for everything in the 20x20 area around you, up to 10 blocks above and below: mobs, other players, arrows, fireballs, falling blocks, TNT and dropped items. Walking, jumping, falling, attacking and mining are all slowed.
+- You keep your speed, and so do what you ride, what you shoot and anyone else whose Sandevistan is on. Players in creative mode aren't slowed.
+- You leave neon afterimages behind wherever you go, each in the pose you had there.
+- It ends early if you take a piece off. The cooldown is 60 seconds from when you use it.
+
+Star abilities of slowed players still work at full speed, and so does swimming.
+
 ## Owned items
 
 Tools, weapons, armour, buckets and potions belong to whoever crafts them, upgrades them at a smithing table, takes them out of a brewing stand or takes them from the creative menu. The owner is written on the item and never changes. Other items, and ones you find, trade for or pick up, get no owner.
@@ -106,7 +117,7 @@ Players who fight are in combat for 15 seconds after the last hit. Crossed sword
 | Blocked in combat | Ender pearls, chorus fruit, elytra, Riptide, flying, teleports, portals, commands, ender chests, totems, building, changing star | Elytra, flying, teleports, commands, changing star |
 | Leaving in combat | Dying on the spot, telling everyone, whether lost connections and kicks count, extra stardust dropped, and a ban of 5 minutes to 7 days | Dying, telling everyone, lost connections |
 
-Admins can always use commands. The commands everyone can still use are `allowed-commands` in `plugins/AstralSMP/combat.yml`. Stopping the server never punishes anyone.
+Admins can always use commands, and everyone can always use `/ability`. The other commands everyone can still use are `allowed-commands` in `plugins/AstralSMP/combat.yml`. Stopping the server never punishes anyone.
 
 ### Item cooldowns
 
@@ -127,12 +138,14 @@ A death caused by a star names the player and the ability, such as "Steve was bo
 | `/astral withdraw [amount]` | Turn stored stardust into items |
 | `/astral trust <add\|remove\|list> [player]` | Choose who your Hot Bath heals and who Heart Accumulation gives hearts to. Players are told when you trust them, but not when you stop |
 | `/astral ability <primary\|secondary\|tertiary>` | Use an ability without the keybind |
+| `/ability quaternary` | Use the ability of a special item, for now the God armor |
 | `/astral recipe` | Look at the crafting recipes |
 | `/astral start` | Admin: give a star to everyone online without one. Later joiners get theirs automatically |
 | `/astral set <player> <star>` | Admin: set an online player's star to `ocean`, `velocity`, `void`, `fire` or `blood` |
 | `/astral rcd [player]` | Admin: reset a player's ability cooldowns |
 | `/astral flowstate [player]` | Admin: put a player in their star's flow state |
 | `/astral give <player> [amount\|reroll\|summoner]` | Admin: give stardust or a special item |
+| `/astral giveitem <item> [player]` | Admin: give `god_helmet`, `god_chestplate`, `god_leggings`, `god_boots`, or all of them with `god_set` |
 | `/astral combat` | Admin: open the combat tagging menu |
 | `/astral itemcd` | Admin: open the item cooldown menu |
 
@@ -271,6 +284,8 @@ Settings are in `plugins/AstralSMP/config.yml`. Restart the server after changin
 | `flashbang-damage` | 4 | Flashbang damage, ignoring armour |
 | `flashbang-seconds` | 1.5 | Time the screen stays white before it fades. 0 turns the white screen off |
 | `fireball-damage` | 48.6 | Fireball damage on a direct hit, before armour. This is 6 hearts to full Protection IV diamond |
+| `sandevistan-seconds` | 8 | How long the God armor slows time |
+| `sandevistan-cooldown-seconds` | 60 | Time until it can be used again, counted from when it was used |
 
 Damage is in health points, so 2 is one heart. Player data is saved in `plugins/AstralSMP/players.yml`, and what you change in the combat and item cooldown menus in `plugins/AstralSMP/combat.yml`.
 

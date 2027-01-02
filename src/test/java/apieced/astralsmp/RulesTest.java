@@ -8,6 +8,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import org.bukkit.util.Vector;
 import java.util.*;
 import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.*;
@@ -270,6 +271,55 @@ class RulesTest {
         }
     }
 
+    /** An arrow, as the game moves it: 1% slower every tick, then pulled down. */
+    private static void fly(Vector at, Vector speed) {
+        at.add(speed);
+        speed.multiply(0.99).setY(speed.getY() - 0.05);
+    }
+
+    @Test
+    void slowTimeKeepsTheCurveOfAnArrow() {
+        Vector start = new Vector(2, 0.6, 0);
+        Vector at = new Vector(), speed = start.clone();
+        for (int tick = 0; tick < 40; tick++) fly(at, speed);
+
+        SlowFlight flight = new SlowFlight(start, 5);
+        Vector slowAt = new Vector(), slow = flight.slowed();
+        for (int tick = 0; tick < 200; tick++) {
+            fly(slowAt, slow);
+            flight.step(slow, 0.05);
+            slow = flight.slowed();
+        }
+        assertEquals(0, at.distance(slowAt), 2); // after flying 65 blocks
+        assertEquals(0, speed.distance(flight.real()), 0.05);
+    }
+
+    @Test
+    void slowTimeLetsThingsBounceAndStop() {
+        SlowFlight flight = new SlowFlight(new Vector(2, 0, 0), 5);
+        flight.step(new Vector(-0.04, 0, 0), 0.05);
+        assertEquals(-0.2, flight.real().getX(), 1e-9);
+        flight.step(new Vector(), 0);
+        assertTrue(flight.real().length() < 1e-9);
+        SlowFlight fireball = new SlowFlight(new Vector(0.1, 0, 0), 5);
+        for (int tick = 0; tick < 2000; tick++) fireball.drive(fireball.slowed(), 0.1);
+        assertEquals(1.9, fireball.real().getX(), 0.01); // as fast as one ever gets
+    }
+
+    @Test
+    void strideSwingsOnlyWhileWalking() {
+        Stride stride = new Stride();
+        for (int tick = 0; tick < 20; tick++) stride.move(0);
+        assertEquals(0, stride.rightLeg(), 1e-6);
+        float most = 0;
+        for (int tick = 0; tick < 60; tick++) {
+            stride.move(0.28);
+            most = Math.max(most, Math.abs(stride.rightLeg()));
+            assertEquals(0, stride.rightLeg() / 1.4f + stride.rightArm(), 1e-6);
+        }
+        assertTrue(most > 1.2 && most <= 1.4);
+    }
+
     @Test
     void ritualWaitsForTheNextBeam() {
         assertEquals(0, RitualLight.untilBeam(0));
@@ -518,7 +568,7 @@ class RulesTest {
     @Test
     void someCommandsWorkInCombat() {
         CombatRules rules = new CombatRules();
-        for (String command : List.of("msg Steve hi", "minecraft:MSG Steve hi", "astral ability primary")) assertTrue(rules.allows(command), command);
+        for (String command : List.of("msg Steve hi", "minecraft:MSG Steve hi", "astral ability primary", "ability quaternary")) assertTrue(rules.allows(command), command);
         for (String command : List.of("home", "tpa msg", "spawn", "")) assertFalse(rules.allows(command), command);
     }
 

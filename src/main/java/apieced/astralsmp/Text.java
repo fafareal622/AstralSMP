@@ -61,6 +61,16 @@ public final class Text {
         return line(icon, text, type.light, type.main);
     }
 
+    /** News about the God armour, in its colours. */
+    public static Component chrome(String icon, String text) {
+        return line(icon, text, 0x3DF5FF, 0xFF4FD8);
+    }
+
+    /** Part of an item's lore that has to be typed exactly like this. */
+    public static Component typed(String text) {
+        return Component.text(text, NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false);
+    }
+
     /** For item names and lore. */
     public static Component grey(String text) {
         return Component.text(smallCaps(text), NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false);

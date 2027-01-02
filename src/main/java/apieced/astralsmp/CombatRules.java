@@ -86,7 +86,7 @@ public class CombatRules {
     private final Map<Material, Map<String, Integer>> items = new LinkedHashMap<>();
     private boolean enabled = true;
     private int seconds = 15, dust, banMinutes;
-    private List<String> allowedCommands = List.of("astral", "msg", "tell", "w", "r", "reply", "me", "help", "list", "rules");
+    private List<String> allowedCommands = List.of("astral", "msg", "tell", "w", "r", "reply", "me", "help", "list", "rules", "ability");
     private Path file; // null in tests
     private Logger logger;
 
@@ -143,7 +143,9 @@ public class CombatRules {
     /** Whether a command, as typed without the slash, may be used in combat. */
     public boolean allows(String command) {
         String label = command.strip().split(" ", 2)[0].toLowerCase(Locale.ROOT);
-        return allowedCommands.contains(label.substring(label.indexOf(':') + 1));
+        label = label.substring(label.indexOf(':') + 1);
+        // Made for fighting. Lists saved before this command existed don't have it
+        return label.equals("ability") || allowedCommands.contains(label);
     }
 
     // Item cooldowns

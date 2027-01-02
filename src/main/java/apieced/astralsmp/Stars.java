@@ -77,7 +77,7 @@ public class Stars {
             p.sendMessage(Text.error("Your star has no " + ability.name().toLowerCase() + " ability"));
             return;
         }
-        if (isFrozen(p) || stun.isHeld(p)) return;
+        if (isHeld(p)) return;
         if (stars.get(type).useAgain(p, ability, now())) {
             show(p);
             return;
@@ -122,6 +122,11 @@ public class Stars {
     /** Whether the Void star's Cosmic Force is holding this. */
     public boolean isFrozen(Entity e) {
         return voidStar.shadows().isFrozen(e);
+    }
+
+    /** Whether an ability is keeping this from moving or doing anything. */
+    public boolean isHeld(Entity e) {
+        return isFrozen(e) || stun.isHeld(e);
     }
 
     /** Whether someone is being hurt by a fire they already caught, which can't be dodged any more. */

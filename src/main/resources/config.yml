@@ -34,6 +34,11 @@ flashbang-seconds: 1.5
 # A direct hit from the Fireball, before armour. 48.6 is 6 hearts to full Protection IV diamond
 fireball-damage: 48.6
 
+# God armour, used with /ability quaternary
+# How long time is slowed, and how long until it can be used again, counted from when it was used
+sandevistan-seconds: 8
+sandevistan-cooldown-seconds: 60
+
 # The water, sparks, shadow, fire or blood circling each player's legs, which shows their star
 halo: true
 # How long a stardust summoning ritual stays open
