@@ -2,6 +2,7 @@ package apieced.astralsmp;
 
 import apieced.astralsmp.CombatRules.Rule;
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
+import io.papermc.paper.event.entity.EntityLungeEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -53,6 +54,7 @@ public class CombatTag implements Listener {
         int until;
         /** Who they last fought, or null for a mob. */
         UUID rival;
+        boolean lunged;
     }
 
     private final AstralPlugin plugin;
@@ -223,6 +225,17 @@ public class CombatTag implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onRiptide(PlayerRiptideEvent event) {
         limit(event, event.getPlayer(), Rule.RIPTIDE);
+    }
+
+    /** Every jab of the spear would lunge, so they are only told once a fight. */
+    @EventHandler(ignoreCancelled = true)
+    public void onLunge(EntityLungeEvent event) {
+        if (!(event.getEntity() instanceof Player p) || !isTagged(p.getUniqueId()) || !rules().on(Rule.LUNGES)) return;
+        event.setCancelled(true);
+        Tag tag = tags.get(p.getUniqueId());
+        if (tag.lunged) return;
+        tag.lunged = true;
+        p.sendMessage(Text.error("Your spear can't lunge in combat"));
     }
 
     @EventHandler(ignoreCancelled = true)

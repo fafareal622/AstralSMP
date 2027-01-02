@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
-/** A six row admin menu made of buttons. Nothing can be put into it or taken out of it. */
+/** A six row menu made of buttons, for admins unless it says otherwise. Nothing can be put into it or taken out of it. */
 public final class Menu implements InventoryHolder {
     /** The backgrounds in the pack, in the order art.py draws them: open sky, a grid of slots, and the cooldown table. */
     enum Backdrop { PLAIN, GRID, TABLE }
@@ -34,12 +34,19 @@ public final class Menu implements InventoryHolder {
     private final Inventory inventory;
     private final Map<Integer, Consumer<ClickType>> buttons = new HashMap<>();
     private Consumer<ItemStack> picked;
+    private boolean forEveryone;
 
     Menu(AstralPlugin plugin, String title, Backdrop backdrop) {
         this.plugin = plugin;
         boolean pack = plugin.settings().resourcePack();
         Component name = Text.fade(title, pack ? 0xF4E6FF : 0x8F4BD8, pack ? 0xB9A6FF : 0x4B4FD8);
         inventory = Bukkit.createInventory(this, 6 * ROW, pack ? Glyphs.menu(backdrop.ordinal(), name) : name);
+    }
+
+    /** Lets players who aren't admins use it too. */
+    Menu forEveryone() {
+        forEveryone = true;
+        return this;
     }
 
     @Override
@@ -124,8 +131,11 @@ public final class Menu implements InventoryHolder {
         return Text.fade(text, color, color);
     }
 
-    /** The slots that centre this many icons in a row, with a gap between them if there is room. */
+    /** The slots that centre this many icons in a row, with gaps between them or one in the middle if there is room. */
     static List<Integer> centred(int row, int count) {
+        if (count > 4 && count % 2 == 0) { // the same on both sides of an empty middle
+            return IntStream.range(0, count).mapToObj(i -> row * ROW + (ROW - count) / 2 + i + (i < count / 2 ? 0 : 1)).toList();
+        }
         int step = count <= 4 ? 2 : 1, first = (ROW - (count - 1) * step) / 2;
         return IntStream.range(0, count).mapToObj(i -> row * ROW + first + i * step).toList();
     }
@@ -137,7 +147,7 @@ public final class Menu implements InventoryHolder {
             if (!(event.getView().getTopInventory().getHolder(false) instanceof Menu menu)) return;
             event.setCancelled(true);
             if (!(event.getWhoClicked() instanceof Player p) || event.getClick() == ClickType.DOUBLE_CLICK) return; // both clicks already counted
-            if (!p.hasPermission("astral.admin")) {
+            if (!menu.forEveryone && !p.hasPermission("astral.admin")) {
                 menu.plugin.getServer().getScheduler().runTask(menu.plugin, () -> p.closeInventory());
                 return;
             }

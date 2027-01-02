@@ -43,6 +43,7 @@ public class CombatRules {
         CHORUS(Group.LIMIT, false, Material.CHORUS_FRUIT, "Chorus fruit", "Eating chorus fruit"),
         ELYTRA(Group.LIMIT, true, Material.ELYTRA, "Elytra", "Gliding. Anyone gliding when tagged falls"),
         RIPTIDE(Group.LIMIT, false, Material.TRIDENT, "Riptide", "Flying with a Riptide trident"),
+        LUNGES(Group.LIMIT, false, Material.DIAMOND_SPEAR, "Spear lunges", "Dashing with a Lunge spear"),
         FLIGHT(Group.LIMIT, true, Material.FEATHER, "Flying", "Flying with a command like /fly"),
         TELEPORTS(Group.LIMIT, true, Material.ENDER_EYE, "Teleports", "Being teleported by a command like /home or /tpa"),
         PORTALS(Group.LIMIT, false, Material.OBSIDIAN, "Portals", "Going through Nether and End portals"),

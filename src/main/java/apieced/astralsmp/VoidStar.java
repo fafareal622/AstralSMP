@@ -10,7 +10,7 @@ import java.util.*;
 /** Void star: every third clean hit curses, and the bar it fills pays for the abilities. */
 public class VoidStar implements Star {
     private static final double SWARM_RANGE = 10;
-    private static final int[] FIELD = {120, 90, 70}, COSMIC = {170, 140, 110}, BLACK_HOLE = {230, 190, 150};
+    static final int[] FIELD = {120, 90, 70}, COSMIC = {170, 140, 110}, BLACK_HOLE = {230, 190, 150};
 
     private final AstralPlugin plugin;
     private final Combat combat;

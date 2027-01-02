@@ -554,6 +554,52 @@ class RulesTest {
     }
 
     @Test
+    void starInfoCoversEveryAbility() {
+        var plain = PlainTextComponentSerializer.plainText();
+        for (StarType star : StarType.values()) {
+            StarInfo info = StarInfo.of(star, config());
+            for (Ability ability : Ability.values()) {
+                long found = info.abilities().stream().filter(topic -> topic.ability() == ability).count();
+                assertEquals(star.has(ability) ? 1 : 0, found, star + " " + ability);
+            }
+            var topics = new ArrayList<>(info.basics());
+            topics.addAll(info.abilities());
+            topics.addAll(info.stages());
+            for (StarInfo.Topic topic : topics) {
+                if (topic.cooldown() != null) assertEquals(3, topic.cooldown().length, topic.name());
+                for (String text : topic.text()) {
+                    assertEquals(0, text.chars().filter(c -> c == '`').count() % 2, text);
+                    for (Component line : Text.lore(text, star.light)) {
+                        assertTrue(plain.serialize(line).length() <= Text.LORE_WIDTH, text);
+                    }
+                }
+            }
+        }
+        var vortex = StarInfo.of(StarType.OCEAN, config()).abilities().getFirst();
+        assertArrayEquals(new int[]{150, 105, 75}, vortex.cooldown());
+        assertTrue(vortex.text().contains("• Deals `1½ hearts` a second through armor"), vortex.text().toString());
+    }
+
+    @Test
+    void loreWraps() {
+        var plain = PlainTextComponentSerializer.plainText();
+        var lines = Text.lore("• aaaaaaaaaaaaaaaaaaaa `bbbbbbbbbbbbbbbbbbbb 12 hearts` d", 0xFFFFFF).stream().map(plain::serialize).toList();
+        assertEquals(List.of("• ᴀᴀᴀᴀᴀᴀᴀᴀᴀᴀᴀᴀᴀᴀᴀᴀᴀᴀᴀᴀ ʙʙʙʙʙʙʙʙʙʙʙʙʙʙʙʙʙʙʙʙ", "  12 ʜᴇᴀʀᴛꜱ ᴅ"), lines);
+        assertEquals("1 heart", StarInfo.hearts(2));
+        assertEquals("14.3 hearts", StarInfo.hearts(28.6));
+        assertEquals("½ heart", StarInfo.hearts(1));
+    }
+
+    @Test
+    void menuRowsAreTheSameOnBothSides() {
+        for (int count = 1; count <= 9; count++) {
+            var slots = Menu.centred(1, count);
+            assertEquals(count, Set.copyOf(slots).size());
+            for (int slot : slots) assertTrue(slots.contains(26 - slot), count + ": " + slots);
+        }
+    }
+
+    @Test
     void combatRulesAreSaved() throws Exception {
         CombatRules rules = new CombatRules();
         for (CombatRules.Rule rule : CombatRules.Rule.values()) rules.toggle(rule);

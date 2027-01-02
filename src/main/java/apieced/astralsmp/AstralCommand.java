@@ -12,7 +12,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.*;
 
 public class AstralCommand implements TabExecutor {
-    private static final List<String> PLAYER_COMMANDS = List.of("star", "info", "trust", "withdraw", "ability", "recipe");
+    private static final List<String> PLAYER_COMMANDS = List.of("star", "starinfo", "info", "trust", "withdraw", "ability", "recipe");
     private static final List<String> ADMIN_COMMANDS = List.of("start", "set", "give", "giveitem", "rcd", "flowstate", "combat", "itemcd");
     private static final String FULL_SET = "god_set";
     /** The ability of a special item, such as the God armour. The others are the star's. */
@@ -58,6 +58,15 @@ public class AstralCommand implements TabExecutor {
         switch (sub) {
             case "star" -> plugin.menu().open(p);
             case "recipe" -> plugin.recipes().open(p);
+            case "starinfo" -> {
+                if (args.length < 2) {
+                    plugin.starInfo().open(p);
+                    return null;
+                }
+                StarType star = StarType.parse(args[1]);
+                if (star == null) return noStar(args[1]);
+                plugin.starInfo().open(p, star);
+            }
             case "ability" -> {
                 if (args.length > 1 && args[1].equalsIgnoreCase(QUATERNARY)) {
                     plugin.special().use(p);
@@ -124,7 +133,7 @@ public class AstralCommand implements TabExecutor {
         Player p = Bukkit.getPlayerExact(args[1]);
         StarType type = StarType.parse(args[2]);
         if (p == null) return Text.error("That player isn't online");
-        if (type == null) return Text.error("There is no star called `" + args[2] + "`");
+        if (type == null) return noStar(args[2]);
         // Remove unequipped star items so setting a star can't duplicate one
         for (var item : p.getInventory().getContents()) {
             if (plugin.starItem().is(item)) item.setAmount(0);
@@ -220,6 +229,10 @@ public class AstralCommand implements TabExecutor {
         return Text.info((add ? "You now trust `" : "You no longer trust `") + args[2] + "`");
     }
 
+    private static Component noStar(String name) {
+        return Text.error("There is no star called `" + name + "`");
+    }
+
     /** The last part can be one of several things, which are kept well apart. */
     private static Component usage(String text, String... choices) {
         return Text.info("Usage: `/astral " + text + (choices.length == 0 ? "" : " " + String.join("  /  ", choices)) + "`");
@@ -266,6 +279,7 @@ public class AstralCommand implements TabExecutor {
             return switch (sub) {
                 case "set", "give", "rcd", "flowstate" -> admin ? onlineNames() : List.of();
                 case "giveitem" -> admin ? itemNames() : List.of();
+                case "starinfo" -> names(StarType.values());
                 case "trust" -> List.of("add", "remove", "list");
                 case "ability" -> {
                     List<String> abilities = new ArrayList<>(names(Ability.values()));

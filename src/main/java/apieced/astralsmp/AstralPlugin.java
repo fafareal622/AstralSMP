@@ -23,6 +23,7 @@ public class AstralPlugin extends JavaPlugin {
     private Relics relics;
     private Ritual ritual;
     private RecipeMenu recipes;
+    private StarInfoMenu starInfo;
     private CombatMenu combatMenu;
     private CooldownMenu cooldownMenu;
     private GodArmor godArmor;
@@ -41,6 +42,7 @@ public class AstralPlugin extends JavaPlugin {
         combatRules = CombatRules.load(getDataFolder().toPath().resolve("combat.yml"), getLogger());
         combatTag = new CombatTag(this);
         killCredit = new KillCredit(this);
+        starInfo = new StarInfoMenu(this);
         combatMenu = new CombatMenu(this);
         cooldownMenu = new CooldownMenu(this);
         for (Listener listener : List.of(combatTag, killCredit, new ItemCooldowns(this), new Menu.Clicks())) {
@@ -95,6 +97,7 @@ public class AstralPlugin extends JavaPlugin {
     public CombatRules combatRules() { return combatRules; }
     public CombatTag combatTag() { return combatTag; }
     public KillCredit killCredit() { return killCredit; }
+    public StarInfoMenu starInfo() { return starInfo; }
     public CombatMenu combatMenu() { return combatMenu; }
     public CooldownMenu cooldownMenu() { return cooldownMenu; }
     public Ownership ownership() { return ownership; }

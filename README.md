@@ -4,6 +4,8 @@ A Paper plugin for an SMP where every player is given a star. Stars are powered 
 
 ## Stars
 
+`/astral starinfo` explains all of this in game.
+
 Every star has a **primary** ability (swap hands key, `F` by default) and a **secondary** ability (sneak + swap hands key). The Ocean, Fire and Blood stars also have a **tertiary** ability, used with `/astral ability tertiary`. Only you see the chat messages about your abilities, cooldowns and flow state. A ring of water, sparks, shadow, fire or blood circles your legs, so that others can see which star you have. Set `halo: false` in the config to turn it off.
 
 ### Ocean
@@ -116,7 +118,7 @@ Players who fight are in combat for 15 seconds after the last hit. Crossed sword
 | --- | --- | --- |
 | Front | Whether tagging is on, and how long it lasts | On, 15 seconds |
 | When you get tagged | Hits, projectiles, star abilities, explosions and mobs, and whether the attacker, the victim or both are tagged | All but mobs, for both |
-| Blocked in combat | Ender pearls, chorus fruit, elytra, Riptide, flying, teleports, portals, commands, ender chests, totems, building, changing star | Elytra, flying, teleports, commands, changing star |
+| Blocked in combat | Ender pearls, chorus fruit, elytra, Riptide, spear lunges, flying, teleports, portals, commands, ender chests, totems, building, changing star | Elytra, flying, teleports, commands, changing star |
 | Leaving in combat | Dying on the spot, telling everyone, whether lost connections and kicks count, extra stardust dropped, and a ban of 5 minutes to 7 days | Dying, telling everyone, lost connections |
 
 Admins can always use commands. The commands everyone can still use are `allowed-commands` in `plugins/AstralSMP/combat.yml`. Stopping the server never punishes anyone.
@@ -136,6 +138,7 @@ A death caused by a star names the player and the ability, such as "Steve was bo
 | Command | What it does |
 | --- | --- |
 | `/astral star` | Open the star slot to equip or unequip a star. Right-clicking an empty offhand slot in your inventory also works outside creative mode |
+| `/astral starinfo [star]` | Open a menu that explains every star: its passives, bar, flow state, abilities and cooldowns |
 | `/astral info` | Show your star and stardust |
 | `/astral withdraw [amount]` | Turn stored stardust into items |
 | `/astral trust <add\|remove\|list> [player]` | Choose who your Hot Bath heals and who Heart Accumulation gives hearts to. Players are told when you trust them, but not when you stop |

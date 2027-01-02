@@ -1,5 +1,7 @@
 package apieced.astralsmp;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
@@ -9,6 +11,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** The God armour: netherite that gives whoever wears all four pieces the {@link Special}. */
@@ -30,6 +33,7 @@ public class GodArmor {
         }
     }
 
+    private static final int LIGHT = 0x3DF5FF;
     private final NamespacedKey key;
 
     public GodArmor(Plugin plugin) {
@@ -39,8 +43,11 @@ public class GodArmor {
     public ItemStack create(Piece piece) {
         ItemStack item = new ItemStack(piece.material);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Text.fade(piece.display, 0x3DF5FF, 0xFF4FD8));
-        meta.lore(List.of(Text.grey("Full set: Special"), Text.grey("Use it with ").append(Text.typed("/astral ability quaternary"))));
+        meta.displayName(Text.fade(piece.display, LIGHT, 0xFF4FD8).decorate(TextDecoration.BOLD));
+        List<Component> lore = new ArrayList<>(Text.lore("Wear the `full set` to slow time for everyone around you, but not for yourself.", LIGHT));
+        lore.add(Component.empty());
+        lore.add(Text.typed("/astral ability quaternary"));
+        meta.lore(lore);
         meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, piece.name());
         item.setItemMeta(meta);
         return item;
