@@ -1,5 +1,5 @@
 name: AstralSMP
-version: '1.0.16'
+version: '1.0.17'
 main: apieced.astralsmp.AstralPlugin
 api-version: '26.3'
 commands:

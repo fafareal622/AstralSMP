@@ -12,10 +12,11 @@ import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Fireball;
-import org.bukkit.entity.Flying;
+import org.bukkit.entity.Ghast;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
+import org.bukkit.entity.Phantom;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.TNTPrimed;
@@ -124,7 +125,7 @@ public class SlowTime implements Listener {
         slowed.put(e.getUniqueId(), s);
         if (e instanceof LivingEntity living) {
             for (Change change : CHANGES) {
-                if (change.attribute == Attribute.AIR_DRAG_MODIFIER && e instanceof Flying) continue; // thinking less slows them enough
+                if (change.attribute == Attribute.AIR_DRAG_MODIFIER && (e instanceof Ghast || e instanceof Phantom)) continue; // thinking less slows them enough
                 AttributeInstance value = living.getAttribute(change.attribute);
                 if (value == null) continue;
                 value.removeModifier(key);
