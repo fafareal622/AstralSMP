@@ -1,7 +1,7 @@
 # Restart the server after changing anything here.
 
-# Stardust given with a player's first star (0-5)
-starting-stardust: 5
+# Stardust every new player starts with (0-5)
+default-stardust: 5
 animation-seconds: 5
 # false = plain text bar for testing without the resource pack
 use-resource-pack: true
@@ -11,7 +11,8 @@ use-resource-pack: true
 # Ocean Star
 flow-seconds: 15
 drown-damage: 2
-vortex-damage: 8
+# Every second in Water Vortex. Ignores armour
+vortex-forced-damage: 3
 hot-bath-damage: 3
 hot-bath-seconds: 10
 
@@ -28,3 +29,17 @@ lightning-damage: 5
 flashbang-damage: 4
 # Time the screen stays fully white. It then fades out. 0 turns the white screen off
 flashbang-seconds: 1.5
+
+# Fire Star
+# A direct hit from the Fireball, before armour. 48.6 is 6 hearts to full Protection IV diamond
+fireball-damage: 48.6
+
+# God armour, used with /astral ability quaternary
+# How long time is slowed, and how long until it can be used again, counted from when it was used
+special-seconds: 8
+special-cooldown-seconds: 100
+
+# The water, sparks, shadow, fire or blood circling each player's legs, which shows their star
+halo: true
+# How long a stardust summoning ritual stays open
+ritual-minutes: 10

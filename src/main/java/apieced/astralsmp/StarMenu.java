@@ -35,6 +35,7 @@ public class StarMenu implements Listener {
     }
 
     public void open(Player p) {
+        if (plugin.combatTag().stops(p, CombatRules.Rule.STAR_CHANGES)) return;
         Holder holder = new Holder();
         holder.inventory = Bukkit.createInventory(holder, 9, Text.fade("Star Slot", 0x8F4BD8, 0x4B4FD8));
         for (int i = 0; i < 9; i++) holder.inventory.setItem(i, named(Material.BLACK_STAINED_GLASS_PANE, " "));
@@ -77,7 +78,7 @@ public class StarMenu implements Listener {
         if (!(top.getHolder() instanceof Holder)) return;
         event.setCancelled(true);
         UUID id = p.getUniqueId();
-        if (plugin.animation().isRunning(id)) return;
+        if (plugin.animation().isRunning(id) || plugin.combatTag().stops(p, CombatRules.Rule.STAR_CHANGES)) return;
         StarType equipped = plugin.data().type(id);
 
         if (event.getRawSlot() == SLOT && equipped != null) {

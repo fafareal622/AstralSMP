@@ -60,9 +60,3 @@ jobs:
           name: AstralPack
           path: target/AstralPack.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        with:
-          name: bar-previews
-          path: |
-            target/*.png
-            target/*.gif

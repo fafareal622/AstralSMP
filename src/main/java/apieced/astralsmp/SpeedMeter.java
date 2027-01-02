@@ -10,13 +10,19 @@ public class SpeedMeter {
     private int hold;
     private boolean flow;
 
-    /** Adds a third. Returns true if this fills the meter and starts flow state. */
+    /** Adds a fifth. Returns true if this fills the meter and starts flow state. */
     public boolean boost() {
         if (flow) return false;
-        value = Math.min(1, value + 1 / 3.0);
+        value = Math.min(1, value + 0.2);
         hold = HOLD_TICKS;
         flow = value >= 1 - CLOSE;
         return flow;
+    }
+
+    /** Fills the meter and starts flow state, or fills it up again. */
+    public void fill() {
+        value = 1;
+        flow = true;
     }
 
     /** Drains one tick. The arguments are how long a full meter lasts. Returns true if flow state just ended. */
@@ -48,8 +54,4 @@ public class SpeedMeter {
         return value >= 1 / 3.0 - CLOSE ? 1 : 0;
     }
 
-    /** Extra speed on top of Speed I (+20%), so that a full meter equals Speed III (+60%). */
-    public double speedBonus() {
-        return value / 3;
-    }
 }

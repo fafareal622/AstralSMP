@@ -16,7 +16,7 @@ public class StarData {
     private static class Profile {
         StarType type;
         boolean equipped = true;
-        int dust;
+        int dust; // belongs to the player, whatever star they have
         final Set<UUID> trusted = new HashSet<>();
     }
 
@@ -51,7 +51,9 @@ public class StarData {
             Profile profile = new Profile();
             profile.type = StarType.parse(section.getString("type", ""));
             profile.equipped = section.getBoolean("equipped", true);
-            profile.dust = Math.clamp(section.getInt("dust"), 0, StarState.MAX_DUST);
+            // Before version 2, players got their stardust with their first star
+            profile.dust = yaml.getInt("version") < 2 && profile.type == null ? plugin.settings().defaultStardust()
+                    : Math.clamp(section.getInt("dust"), 0, StarState.MAX_DUST);
             section.getStringList("trusted").forEach(id -> profile.trusted.add(UUID.fromString(id)));
             profiles.put(UUID.fromString(key), profile);
         }
@@ -59,7 +61,11 @@ public class StarData {
 
     private Profile edit(UUID id) {
         changed = true;
-        return profiles.computeIfAbsent(id, k -> new Profile());
+        return profiles.computeIfAbsent(id, k -> {
+            Profile profile = new Profile();
+            profile.dust = plugin.settings().defaultStardust();
+            return profile;
+        });
     }
 
     /** The player's star, equipped or not. Null if they never had one, or it was removed from the game. */
@@ -76,7 +82,7 @@ public class StarData {
 
     public int dust(UUID id) {
         Profile profile = profiles.get(id);
-        return profile == null ? 0 : profile.dust;
+        return profile == null ? plugin.settings().defaultStardust() : profile.dust;
     }
 
     public StarState state(UUID id) {
@@ -92,10 +98,9 @@ public class StarData {
         edit(id).dust = Math.clamp(amount, 0, StarState.MAX_DUST);
     }
 
-    /** Sets and equips a star. Existing stardust is kept. */
+    /** Sets and equips a star. This never changes the player's stardust. */
     public void setType(UUID id, StarType type) {
         Profile profile = edit(id);
-        if (profile.type == null) profile.dust = plugin.settings().startingStardust();
         profile.type = type;
         profile.equipped = true;
     }
@@ -153,6 +158,7 @@ public class StarData {
         changed = false;
         version++;
         YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("version", 2);
         yaml.set("started", started);
         profiles.forEach((id, profile) -> {
             String path = "players." + id + ".";

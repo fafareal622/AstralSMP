@@ -19,6 +19,11 @@ public class Cooldowns {
         return (int) Math.ceil(left.getOrDefault(id, Map.of()).getOrDefault(new Key(star, ability), 0.0) / 20);
     }
 
+    /** Forgets all of a player's cooldowns. */
+    public void clear(UUID id) {
+        left.remove(id);
+    }
+
     /** Shortens both of a star's cooldowns. */
     public void reduce(UUID id, StarType star, int seconds) {
         for (Ability ability : Ability.values()) reduce(id, star, ability, seconds * 20.0);

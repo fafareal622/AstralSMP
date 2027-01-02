@@ -1,10 +1,14 @@
 package apieced.astralsmp;
 
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.Sound;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.AbstractWindCharge;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Trident;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -12,9 +16,12 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.Material;
 import java.util.*;
 
 public class StarListener implements Listener {
@@ -30,6 +37,11 @@ public class StarListener implements Listener {
         this.plugin = plugin;
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPreAttack(PrePlayerAttackEntityEvent event) {
+        plugin.stars().attacking(event.getPlayer(), event.getPlayer().getAttackCooldown());
+    }
+
     @EventHandler
     public void onSwap(PlayerSwapHandItemsEvent event) {
         Player p = event.getPlayer();
@@ -42,13 +54,19 @@ public class StarListener implements Listener {
     public void onIncoming(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player p)) return;
         boolean isHit = event instanceof EntityDamageByEntityEvent || DODGEABLE.contains(event.getCause());
-        if (isHit && plugin.stars().dodge(p)) event.setCancelled(true);
+        if (!isHit || plugin.stars().isAfterburn()) return;
+        LivingEntity attacker = event.getDamageSource().getCausingEntity() instanceof LivingEntity e ? e : null;
+        if (plugin.stars().dodge(p, attacker, event.getDamage())) event.setCancelled(true);
     }
 
     /** Lets arrows fly past a dodging player instead of bouncing off. */
     @EventHandler(ignoreCancelled = true)
     public void onProjectile(ProjectileHitEvent event) {
-        if (event.getHitEntity() instanceof Player p && plugin.stars().dodge(p)) event.setCancelled(true);
+        if (!(event.getHitEntity() instanceof Player p)) return;
+        LivingEntity shooter = event.getEntity().getShooter() instanceof LivingEntity e ? e : null;
+        // an arrow hits harder the faster it flies
+        double damage = event.getEntity() instanceof AbstractArrow arrow ? arrow.getDamage() * arrow.getVelocity().length() : 0;
+        if (plugin.stars().dodge(p, shooter, damage)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -59,17 +77,38 @@ public class StarListener implements Listener {
         plugin.stars().damaged(p, realHit && living ? event.getDamageSource().getCausingEntity().getUniqueId() : null);
     }
 
+    /** Ocean star passive: weapons of the water deal double damage, thrown or in hand. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onWaterWeapon(EntityDamageByEntityEvent event) {
+        if (plugin.combat().isAbilityDamage()) return;
+        Player p;
+        ItemStack weapon;
+        if (event.getDamager() instanceof Trident trident && trident.getShooter() instanceof Player thrower) {
+            p = thrower;
+            weapon = trident.getItemStack();
+        } else if (event.getDamager() instanceof Player attacker && event.getCause() != DamageCause.THORNS) {
+            p = attacker;
+            weapon = attacker.getInventory().getItemInMainHand();
+        } else {
+            return;
+        }
+        if (plugin.data().powered(p.getUniqueId()) == StarType.OCEAN && Weapons.isWater(weapon)) {
+            event.setDamage(event.getDamage() * 2);
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent event) {
-        if (!isRealHit(event.getCause())) return;
+        if (!isRealHit(event.getCause()) || event.getDamager() instanceof AbstractWindCharge) return;
         if (!(event.getDamageSource().getCausingEntity() instanceof Player p)) return;
-        if (!(event.getEntity() instanceof LivingEntity victim) || victim instanceof ArmorStand || victim == p) return;
+        if (!(event.getEntity() instanceof LivingEntity victim) || victim instanceof ArmorStand || victim == p
+                || victim.getScoreboardTags().contains(Combat.GHOST)) return;
         // Fully blocked by a shield
         if (victim instanceof Player v && v.isBlocking() && event.getFinalDamage() == 0) return;
         plugin.stars().hit(p, victim);
     }
 
-    /** Abilities, sweeping edge and thorns don't count towards the bars. */
+    /** Abilities, sweeping edge and thorns don't count towards the bars. Neither do wind charges, see onHit. */
     private boolean isRealHit(DamageCause cause) {
         return !plugin.combat().isAbilityDamage()
                 && cause != DamageCause.ENTITY_SWEEP_ATTACK && cause != DamageCause.THORNS;
@@ -82,6 +121,11 @@ public class StarListener implements Listener {
         plugin.animation().cancel(id);
         if (event.isCancelled()) return;
         plugin.stars().reset(p);
+        ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+        SkullMeta skull = (SkullMeta) head.getItemMeta();
+        skull.setPlayerProfile(p.getPlayerProfile());
+        head.setItemMeta(skull);
+        p.getWorld().dropItemNaturally(p.getLocation(), head);
         // Unequipping doesn't protect stardust
         if (plugin.data().owned(id) == null || plugin.data().dust(id) == 0) return;
         plugin.data().setDust(id, plugin.data().dust(id) - 1);
@@ -91,6 +135,53 @@ public class StarListener implements Listener {
         StarState state = plugin.data().state(id);
         p.sendMessage(Text.error("Your star lost 1 stardust. It is now " + state.display
                 + (state == StarState.DEAD ? " and has stopped working" : "")));
+    }
+
+    /** A star can be taken out of its slot, but not thrown away. Here it stays in its slot or on the cursor. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onThrowFromMenu(InventoryClickEvent event) {
+        ItemStack thrown = switch (event.getAction()) {
+            case DROP_ALL_CURSOR, DROP_ONE_CURSOR -> event.getCursor();
+            case DROP_ALL_SLOT, DROP_ONE_SLOT -> event.getCurrentItem();
+            default -> null;
+        };
+        if (!plugin.starItem().is(thrown)) return;
+        event.setCancelled(true);
+        event.getWhoClicked().sendMessage(Text.error("You can't drop a star"));
+    }
+
+    /** Every other way: the drop key, or closing an inventory with the star on the cursor. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onThrow(PlayerDropItemEvent event) {
+        ItemStack item = event.getItemDrop().getItemStack();
+        if (!plugin.starItem().is(item)) return;
+        Player p = event.getPlayer();
+        if (!p.isDead() && p.isConnected() && p.getInventory().firstEmpty() != -1) {
+            event.setCancelled(true); // which puts it back into the inventory
+            p.sendMessage(Text.error("You can't drop a star"));
+            return;
+        }
+        // Without room the server would lose it, so it goes into the star slot
+        UUID id = p.getUniqueId();
+        StarType type = plugin.starItem().read(item);
+        if (type != null && plugin.data().type(id) == null) {
+            event.getItemDrop().remove();
+            plugin.data().setType(id, type);
+            plugin.stars().reset(p);
+            p.sendMessage(Text.star(type, "✦", "Your star went back into its slot"));
+        } else {
+            event.getItemDrop().setOwner(id); // nobody else can pick it up
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDeathWithStar(PlayerDeathEvent event) {
+        if (event.getKeepInventory()) return;
+        event.getDrops().removeIf(item -> {
+            if (!plugin.starItem().is(item)) return false;
+            event.getItemsToKeep().add(item);
+            return true;
+        });
     }
 
     @EventHandler
@@ -153,7 +244,7 @@ public class StarListener implements Listener {
     }
 
     private boolean isOurs(ItemStack item) {
-        return plugin.stardust().is(item) || plugin.starItem().is(item);
+        return plugin.isStarItem(item);
     }
 
     @EventHandler
