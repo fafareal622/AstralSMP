@@ -58,6 +58,8 @@ public class Stars {
         return type == null ? null : stars.get(type);
     }
 
+    public VoidFx fx() { return fx; }
+
     public void use(Player p, Ability ability) {
         UUID id = p.getUniqueId();
         StarType type = plugin.data().type(id);

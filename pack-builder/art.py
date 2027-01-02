@@ -525,8 +525,8 @@ def void_core(phase, full):
     return wide(big)
 
 def edges():
-    """Holds the place of the dark screen edges. text.vsh stretches it over the whole screen and text.fsh
-    draws the darkness, so only its size and outline matter."""
+    """Holds the place of the dark and rainbow screen edges. text.vsh stretches it over the whole screen and text.fsh
+    draws them, so only its size and outline matter."""
     img = Image.new("RGBA", (256, 144))
     ImageDraw.Draw(img).rectangle((0, 0, 255, 143), outline=(255,255,255,255))
     return img

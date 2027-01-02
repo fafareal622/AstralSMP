@@ -18,12 +18,12 @@ import org.joml.Vector3f;
 import java.time.Duration;
 import java.util.*;
 
-/** Dark screen edges, the heartbeat, shadows on the body, afterimages and block-display silhouettes. */
+/** Dark and rainbow screen edges, the heartbeat, shadows on the body, afterimages and block-display silhouettes. */
 public class VoidFx {
     static final Color BLACK = Color.fromRGB(0x08050F), VIOLET = Color.fromRGB(0x6A2BD9),
             LILAC = Color.fromRGB(0xC79BFF);
-    /** Covers the screen as a title. The pack's text shader draws the darkness, and reads how dark from the colour. */
-    private static final int EDGES = 0xE920, EDGE_COLOR = 0x070310;
+    /** Covers the screen as a title. The pack's text shader draws the edges, and reads how strong they are from the colour. */
+    private static final int EDGES = 0xE920, EDGE_COLOR = 0x070310, RAINBOW_COLOR = 0x070210;
     /** How dark the edges get, out of 100, and how many ticks a curse takes to darken and to clear. */
     private static final int FROZEN = 100, CURSED = 65, WATCHED = 30, BEAT = 55, FADE = 12;
     /** Head, body, arms and legs of an afterimage: sideways, up, spread sideways, spread up, particles. */
@@ -36,8 +36,8 @@ public class VoidFx {
     private final Map<UUID, Integer> shrouded = new HashMap<>();
 
     private static class Screen {
-        int veilStart, veilEnd, frozenEnd, watchedStart, watchedEnd, keepEnd, sent;
-        int shown = -1;
+        int veilStart, veilEnd, frozenEnd, watchedStart, watchedEnd, rainbowStart, rainbowEnd, keepEnd, sent;
+        int shown = -1; // the colour of the title
         Float walkSpeed; // the player's own, while the heartbeat is changing it
     }
 
@@ -70,6 +70,14 @@ public class VoidFx {
         Screen s = screen(p);
         if (now() >= s.watchedEnd) s.watchedStart = now();
         s.watchedEnd = now() + 5;
+    }
+
+    /** Call every tick for as long as time is slow for the player. The edges get a faint rainbow, which needs the pack. */
+    public void rainbow(Player p) {
+        if (!plugin.settings().resourcePack()) return;
+        Screen s = screen(p);
+        if (now() >= s.rainbowEnd) s.rainbowStart = now();
+        s.rainbowEnd = now() + FADE + 1; // it starts to fade once this is no longer called
     }
 
     /** Leaves the screen alone while it shows something else, such as a flashbang. */
@@ -152,22 +160,26 @@ public class VoidFx {
             s.shown = -1;
             return false;
         }
-        int dark;
+        int dark, base = EDGE_COLOR;
         if (now < s.frozenEnd) {
             dark = FROZEN;
         } else if (now < s.watchedEnd) {
             dark = WATCHED + (int) Math.round(Heartbeat.strength(now - s.watchedStart) * BEAT);
         } else if (now < s.veilEnd) {
             dark = (int) Math.round(CURSED * veilStrength(now - s.veilStart, s.veilEnd - now));
+        } else if (now < s.rainbowEnd) {
+            dark = (int) Math.round(100 * veilStrength(now - s.rainbowStart, s.rainbowEnd - now));
+            base = RAINBOW_COLOR;
         } else {
             if (s.shown >= 0) p.clearTitle();
             return true;
         }
-        if (dark == s.shown && now - s.sent < 20) return false;
-        s.shown = dark;
+        int color = base + dark;
+        if (color == s.shown && now - s.sent < 20) return false;
+        s.shown = color;
         s.sent = now;
         if (plugin.settings().resourcePack()) {
-            p.showTitle(Title.title(Glyphs.image(EDGES).color(TextColor.color(EDGE_COLOR + dark)), Component.empty(),
+            p.showTitle(Title.title(Glyphs.image(EDGES).color(TextColor.color(color)), Component.empty(),
                     Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ofMillis(200))));
         } else {
             // the edges can't be drawn without the pack

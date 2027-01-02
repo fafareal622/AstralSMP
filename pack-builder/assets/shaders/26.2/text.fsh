@@ -5,6 +5,9 @@
 #endif
 
 #moj_import <minecraft:dynamictransforms.glsl>
+#ifdef IS_GUI
+#moj_import <minecraft:globals.glsl>
+#endif
 
 uniform sampler2D Sampler0;
 
@@ -38,7 +41,7 @@ void main() {
 #endif
 #ifdef IS_GUI
     if (darkEdges.z > -0.5) {
-        fragColor = vec4(vec3(0.016, 0.006, 0.031), vertexColor.a * edgeAlpha()) * ColorModulator;
+        fragColor = edgeColor() * vec4(1.0, 1.0, 1.0, vertexColor.a) * ColorModulator;
         return;
     }
 #endif

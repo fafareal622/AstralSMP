@@ -143,7 +143,7 @@ fn overlay(version: &str) -> String {
     format!("v{}", version.replace('.', "_"))
 }
 
-/// Adds Minecraft's own text and item shaders, with a few lines that draw the dark screen edges and the smooth ball of
+/// Adds Minecraft's own text and item shaders, with a few lines that draw the coloured screen edges and the smooth ball of
 /// the Void star's black hole. They differ in every version. A line like `//!ball` stands for all of ball.glsl.
 fn add_shaders(pack: &mut Pack, folder: &Path) -> Result<()> {
     let mut parts = Vec::new();

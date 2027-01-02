@@ -25,7 +25,7 @@ out vec4 vertexColor;
 out vec2 texCoord0;
 
 #ifdef IS_GUI
-out vec3 darkEdges; // -1 to 1 across the screen, then how dark its edges are from 0 to 1
+out vec3 darkEdges; // -1 to 1 across the screen, then how dark its edges are from 0 to 1, or 2 to 3 for a rainbow
 
 //!darkness
 #endif

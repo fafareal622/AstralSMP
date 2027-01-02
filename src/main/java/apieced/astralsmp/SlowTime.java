@@ -60,6 +60,7 @@ public class SlowTime implements Listener {
             new Change(Attribute.AIR_DRAG_MODIFIER, 5), new Change(Attribute.ATTACK_SPEED, 0.2),
             new Change(Attribute.BLOCK_BREAK_SPEED, 0.2));
 
+    private final AstralPlugin plugin;
     private final NamespacedKey key;
     private final Map<UUID, Slowed> slowed = new HashMap<>();
     private List<Player> wearers = List.of();
@@ -77,6 +78,7 @@ public class SlowTime implements Listener {
     }
 
     public SlowTime(AstralPlugin plugin) {
+        this.plugin = plugin;
         key = new NamespacedKey(plugin, "slow_time");
     }
 
@@ -185,6 +187,7 @@ public class SlowTime implements Listener {
             e.getWorld().spawnParticle(Particle.DUST, e.getLocation().add(0, e.getHeight() / 2, 0), 3,
                     e.getWidth() / 2, e.getHeight() / 3, e.getWidth() / 2, 0, new Particle.DustOptions(Afterimages.color(now / 8), 0.8f));
         }
+        if (e instanceof Player p) plugin.stars().fx().rainbow(p);
         // Mobs only think one tick in five, which slows their attacks too
         if (s.dazed) ((Mob) e).setAware(!skips(now));
         if (e instanceof Creeper creeper && skips(now) && creeper.getFuseTicks() > 0) creeper.setFuseTicks(creeper.getFuseTicks() - 1);

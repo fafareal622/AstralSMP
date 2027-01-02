@@ -26,7 +26,7 @@ layout(location = 2) out vec4 vertexColor;
 layout(location = 3) out vec2 texCoord0;
 
 #ifdef IS_GUI
-layout(location = 4) out vec3 darkEdges; // -1 to 1 across the screen, then how dark its edges are from 0 to 1
+layout(location = 4) out vec3 darkEdges; // -1 to 1 across the screen, then how dark its edges are from 0 to 1, or 2 to 3 for a rainbow
 
 //!darkness
 #endif

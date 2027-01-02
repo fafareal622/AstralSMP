@@ -2,6 +2,7 @@
 
 #moj_import <minecraft:fog.glsl>
 #moj_import <minecraft:dynamictransforms.glsl>
+#moj_import <minecraft:globals.glsl>
 
 uniform sampler2D Sampler0;
 
@@ -19,7 +20,7 @@ in vec3 darkEdges;
 void main() {
     vec4 color = texture(Sampler0, texCoord0) * vertexColor * ColorModulator;
     if (darkEdges.z > -0.5) {
-        fragColor = vec4(vec3(0.016, 0.006, 0.031), vertexColor.a * edgeAlpha()) * ColorModulator;
+        fragColor = edgeColor() * vec4(1.0, 1.0, 1.0, vertexColor.a) * ColorModulator;
         return;
     }
     if (color.a < 0.1) {
