@@ -707,13 +707,13 @@ def black_hole():
               open(f"{ITEMS}/models/item/black_hole.json","w"))
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
 
-ROUND, BANDS, PANEL, SPLASH = 24, 12, 32, 32           # panels round the ball and from top to bottom, their pixels, and frames
+ROUND, BANDS, PANEL, SPLASH = 24, 12, 32, 48           # panels round the ball and from top to bottom, their pixels, and frames
 def area_bubble():
-    """The clear ball of the God armour: flat panels, each cut to its shape by its own piece of the texture, which is
-    animated with rings running over it like drops on water. Its radius is 16, or one block. Most of it is left empty,
+    """The clear ball of the God armour: flat panels, each cut to its shape by the texture, which is animated. A drop
+    lands on top of it, and its rings run down to the bottom. Its radius is 16, or one block. Most of it is left empty,
     because Minecraft doesn't draw water or clouds behind a see-through pixel of an item."""
-    half = ROUND//2                                     # the two halves are the same
-    elements, at, inside = [], np.zeros((BANDS*PANEL, half*PANEL, 3)), np.zeros((BANDS*PANEL, half*PANEL), bool)
+    elements, rows = [], BANDS*PANEL
+    down, inside = np.zeros((rows, PANEL)), np.zeros((rows, PANEL), bool)    # how far from the top, as an angle
     delta = math.pi/ROUND
     for band in range(BANDS):
         low, high = (math.pi*(band + k)/BANDS - math.pi/2 for k in (0, 1))
@@ -722,53 +722,41 @@ def area_bubble():
         out, along = ((y1-y0)/long, (r0-r1)/long), ((r1-r0)/long, (y1-y0)/long)   # away from the middle, and up the panel
         away, a, b = out[0]*r0 + out[1]*y0, along[0]*r0 + along[1]*y0, along[0]*r1 + along[1]*y1
         w0, w1 = 16*math.cos(low)*math.sin(delta), 16*math.cos(high)*math.sin(delta)
-        wide, tilt = max(w0, w1), math.degrees(math.atan2(out[1], out[0]))
+        wide, tilt, v = max(w0, w1), math.degrees(math.atan2(out[1], out[0])), (BANDS-1-band)*16/BANDS
+        uv = [0, v, 16, v+16/BANDS]
         for k in range(ROUND):
-            col, turn = k % half, 360*k/ROUND
-            u, v, size = col*16/half, (BANDS-1-band)*16/BANDS, (16/half, 16/BANDS)
-            uv = [u, v, u+size[0], v+size[1]]
             elements.append({"from":[round(8-wide,4), round(8+a,4), round(8-away,4)], "to":[round(8+wide,4), round(8+b,4), round(8-away,4)],
-                             "rotation":{"origin":[8,8,8], "x":round(tilt,4), "y":turn, "z":0}, "shade":False, "shade_direction_override":"up",
-                             "light_emission":15, "faces":{"south":{"uv":uv,"texture":"#s"}, "north":{"uv":[uv[2],v,u,uv[3]],"texture":"#s"}}})
-            if k >= half: continue
-            for py in range(PANEL):
-                t = 1 - (py+.5)/PANEL
-                for px in range(PANEL):
-                    x = ((px+.5)/PANEL*2 - 1)*wide
-                    y, x0, c, s_ = a + (b-a)*t, (BANDS-1-band)*PANEL+py, math.cos(math.radians(turn)), math.sin(math.radians(turn))
-                    rho, up = out[0]*away + along[0]*y, out[1]*away + along[1]*y
-                    at[x0, col*PANEL+px] = (x*c - rho*s_, up, -x*s_ - rho*c)       # where this pixel ends up
-                    inside[x0, col*PANEL+px] = abs(x) <= w0 + (w1-w0)*t + .02
-    at /= np.linalg.norm(at, axis=2, keepdims=True)
-    lon, height = np.arctan2(at[...,2], at[...,0]), at[...,1]
-    rows, cols = np.indices(inside.shape)
-    neon = np.array([(74,240,255), (96,170,255), (176,120,255), (255,110,226), (176,120,255), (96,170,255)], float)   # round the ball
-    hue = neon[np.floor((lon*2/(2*math.pi) + height*.35) % 1*6).astype(int)]
-    drops = [(.5,.62,0), (2.2,.2,.4), (1.3,.9,.6), (2.9,.48,.2), (1.6,.05,.8)]       # where they fall, and when
-    sheet = Image.new("RGBA", (4*half*PANEL, SPLASH//4*BANDS*PANEL))
+                             "rotation":{"origin":[8,8,8], "x":round(tilt,4), "y":360*k/ROUND, "z":0}, "shade":False, "shade_direction_override":"up",
+                             "light_emission":15, "faces":{"south":{"uv":uv,"texture":"#s"}, "north":{"uv":[16,uv[1],0,uv[3]],"texture":"#s"}}})
+        for py in range(PANEL):
+            t, row = 1 - (py+.5)/PANEL, (BANDS-1-band)*PANEL + py
+            for px in range(PANEL):
+                x, y = ((px+.5)/PANEL*2 - 1)*wide, a + (b-a)*t
+                up = out[1]*away + along[1]*y
+                down[row, px] = math.acos(up/math.sqrt(x*x + away*away + y*y))
+                inside[row, px] = abs(x) <= w0 + (w1-w0)*t + .02
+    neon = np.array([(150,246,255), (74,240,255), (96,190,255), (130,150,255), (176,120,255), (226,112,240), (255,110,226)], float)
+    hue = neon[np.clip(down/1.75*len(neon), 0, len(neon)-1).astype(int)]     # from the top to the ground
+    y, x = np.indices(inside.shape)
+    film = np.where((y % 2 == 0) & (x % 2 == 0), .22, 0)                      # just enough to see where the ball is
+    sheet = Image.new("RGBA", (12*PANEL, SPLASH//12*rows))
     for frame in range(SPLASH):
         glow = np.zeros(inside.shape)
-        for around, up, when in drops:
-            part = (frame/SPLASH + when) % 1
-            # the same drop on both halves, and the nearer one counts
-            near = np.abs(at[...,0]*math.cos(around) + at[...,2]*math.sin(around))*math.sqrt(1-up*up) + height*up
-            far = np.arccos(np.clip(near, -1, 1))
-            fade = min(1, part*12)*(1-part)**.8
-            for ring, power in enumerate((1, .62, .36)):
-                front = part*1.5 - ring*.17
-                if front <= 0: continue
-                glow = np.maximum(glow, power*fade*np.clip(1.25 - np.abs(far-front)/.03, 0, 1))
-        base = np.clip(1 - np.abs(height+.1)/.07, 0, 1)                        # a brighter foot, where it meets the ground
-        film = np.where((rows % 2 == 0) & (cols % 2 == 0), .3, 0)
-        film = np.where(((rows+cols) % 2 == 0) & (base > 0), np.maximum(film, .2 + .3*base), film)
-        level = np.select([glow > .66, glow > .4, glow > .2, glow > .09], [.95, .74, .5, .3], 0)  # a few steps, as in pixel art
+        for drop in (0, 1):                                                   # the last one is still on its way down
+            front = (frame/SPLASH + drop)*1.6
+            for ring, power in enumerate((1, .7, .45, .25)):
+                at = front - ring*.19
+                if at <= 0: continue
+                behind = at - down                                            # steep in front, and softer behind
+                glow = np.maximum(glow, power*(1 - .25*min(at/1.7, 1))*np.clip(1.2 - np.where(behind < 0, -behind/.035, behind/.075), 0, 1))
+        level = np.select([glow > .8, glow > .6, glow > .42, glow > .27, glow > .12], [.92, .76, .58, .42, .28], 0)  # a few steps, as in pixel art
         alpha = np.maximum(level, film)*inside
-        white = np.select([glow > .66, glow > .4], [.85, .4], 0)[...,None]
+        white = np.select([glow > .8, glow > .6], [.8, .4], 0)[...,None]
         rgba = np.dstack([hue + (255-hue)*white, alpha*255]).round().astype(np.uint8)
         rgba[alpha == 0] = 0
-        sheet.paste(Image.fromarray(rgba, "RGBA"), (frame%4*half*PANEL, frame//4*BANDS*PANEL))
+        sheet.paste(Image.fromarray(rgba, "RGBA"), (frame%12*PANEL, frame//12*rows))
     sheet.save(f"{ITEMS}/textures/item/bubble.png", optimize=True)
-    json.dump({"animation":{"width":half*PANEL,"height":BANDS*PANEL,"frametime":2,"interpolate":True}}, open(f"{ITEMS}/textures/item/bubble.png.mcmeta","w"))
+    json.dump({"animation":{"width":PANEL,"height":rows,"frametime":1}}, open(f"{ITEMS}/textures/item/bubble.png.mcmeta","w"))
     json.dump({"textures":{"s":"astral:item/bubble","particle":"astral:item/bubble"},"elements":elements}, open(f"{ITEMS}/models/item/bubble.json","w"))
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/bubble"}}, open(f"{ITEMS}/items/bubble.json","w"))
 

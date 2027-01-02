@@ -19,7 +19,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Letters of an enchanting table circling whoever wears the full God armour. They spell "void" again and again.
+ * Letters of an enchanting table circling someone for a moment after they put on the full God armour. They spell
+ * "void" again and again.
  * The game's own enchanting particles pick their letters at random, so these are texts in its enchanting font.
  * Text can only be seen from its front, which faces outwards, so the wearer's own view stays clear.
  */
@@ -31,10 +32,10 @@ final class VoidRunes {
     private static final Key FONT = Key.key("minecraft", "alt");
     private static final int PALE = 0xF1DEFF, VIOLET = 0xA868FF;
     private static final double TURN = 2.4; // degrees each tick
-    private static final float RADIUS = 0.95f, SIZE = 1.5f;
+    private static final float RADIUS = 0.95f, SIZE = 1.5f, CLOSED = 0.05f;
     /** How tall a letter of size 1 is, in blocks. */
     private static final float LETTER = 0.2f;
-    private static final int OPENING = 10;
+    private static final int OPENING = 10, LIFE = 60;
 
     private static class Ring {
         final List<TextDisplay> letters = new ArrayList<>();
@@ -44,6 +45,7 @@ final class VoidRunes {
     private final AstralPlugin plugin;
     private final GodArmor armor;
     private final Map<UUID, Ring> rings = new HashMap<>();
+    private final Map<UUID, Boolean> worn = new HashMap<>(); // whether everyone online wore the full set a tick ago
     private int tick;
 
     VoidRunes(AstralPlugin plugin, GodArmor armor) {
@@ -56,12 +58,18 @@ final class VoidRunes {
         tick++;
         rings.entrySet().removeIf(entry -> {
             Player p = plugin.getServer().getPlayer(entry.getKey());
-            if (p != null && shows(p) && entry.getValue().letters.stream().allMatch(l -> l.isValid() && l.getWorld() == p.getWorld())) return false;
-            remove(entry.getValue());
+            Ring ring = entry.getValue();
+            if (p != null && ring.age < LIFE && shows(p) && ring.letters.stream().allMatch(l -> l.isValid() && l.getWorld() == p.getWorld())) return false;
+            remove(ring);
             return true;
         });
+        worn.keySet().removeIf(id -> plugin.getServer().getPlayer(id) == null);
         for (Player p : plugin.getServer().getOnlinePlayers()) {
-            if (rings.containsKey(p.getUniqueId()) || shows(p)) move(p, rings.computeIfAbsent(p.getUniqueId(), id -> create(p)));
+            UUID id = p.getUniqueId();
+            boolean wears = armor.wornBy(p);
+            Boolean before = worn.put(id, wears); // null for someone who has just joined, who may have worn it all along
+            if (wears && Boolean.FALSE.equals(before) && shows(p)) rings.put(id, create(p));
+            if (rings.containsKey(id)) move(p, rings.get(id));
         }
     }
 
@@ -89,7 +97,7 @@ final class VoidRunes {
                 d.setBrightness(new Display.Brightness(15, 15));
                 d.setViewRange(0.6f);
                 d.setTeleportDuration(2);
-                d.setTransformationMatrix(shape(0.05f));
+                d.setTransformationMatrix(shape(CLOSED));
             }));
         }
         return ring;
@@ -99,13 +107,16 @@ final class VoidRunes {
         ring.age++;
         for (int i = 0; i < ring.letters.size(); i++) {
             TextDisplay d = ring.letters.get(i);
-            if (ring.age == 2) { // by now everyone has been told about the small ones
-                d.setInterpolationDelay(0);
-                d.setInterpolationDuration(OPENING);
-                d.setTransformationMatrix(shape(1));
-            }
+            if (ring.age == 2) grow(d, 1); // by now everyone has been told about the small ones
+            if (ring.age == LIFE - OPENING) grow(d, CLOSED);
             d.teleport(at(p, i));
         }
+    }
+
+    private static void grow(TextDisplay d, float open) {
+        d.setInterpolationDelay(0);
+        d.setInterpolationDuration(OPENING);
+        d.setTransformationMatrix(shape(open));
     }
 
     /** All letters are in the middle of the body, and each is drawn some way out in front of itself. */
