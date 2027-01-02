@@ -3,7 +3,7 @@ package apieced.astralsmp;
 import org.bukkit.Color;
 import org.bukkit.Material;
 
-/** The nine blocks under a ritual beacon and the colour of their light. item.fsh has the same colours in the same order. */
+/** The nine blocks under a ritual beacon and the colour of their sparks. */
 public enum Ore {
     GOLD(Material.GOLD_BLOCK, 0xFFD83D),
     IRON(Material.IRON_BLOCK, 0xF2F2F2),

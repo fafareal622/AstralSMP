@@ -1,14 +1,9 @@
 package apieced.astralsmp;
 
-import org.bukkit.Color;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
-import org.bukkit.entity.ItemDisplay;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -16,69 +11,42 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The light of one summoning ritual: the beam and the circle, which the pack's item shader draws, and nine small ore
- * blocks circling the beacon. The colour of the two items tells the shader what is going on and since when, so that
- * it can move everything smoothly by itself.
- */
+/** What one summoning ritual looks like: nine small ore blocks circling the beacon, and when which {@link RitualSparks} fly. */
 final class RitualLight {
     private static final int OPENING = 1, STEADY = 2, CLOSING = 3, SUMMONING = 4, BURST = 5;
     private static final int OPEN = 60, PULSE = 100, CLOSE = 30, FLASH = 30;
-    private static final int DAY = 24000; // how often the game clock that shaders get starts over
+    /** Players' games only switch a beacon's beam on when the time is a multiple of this. */
+    private static final int BEAM = 80;
 
     /** The blocks move every STEP ticks, and take a tick longer to get there so that they never wait for the next move. */
     private static final int STEP = 2;
     private static final double SLOT = Math.PI * 2 / 9;
     private static final float SIZE = 0.42f;
-    /** Where the nine blocks lie, going round the beacon like their places in the circle. The one in the middle is last. */
+    /** Where the nine blocks lie, going round the beacon. The one in the middle is last. */
     private static final int[][] BASE = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}, {0, 0}};
 
-    private final AstralPlugin plugin;
     private final Block beacon;
     private final List<BlockDisplay> ores = new ArrayList<>();
-    private ItemDisplay beam, circle;
-    private int phase, age;
+    private int phase, age;         // the age is below 0 while the opening waits for its moment
     private int summoned = -1;       // ticks since the offering, or -1 without one
     private int risen, flown = FLASH; // ticks since the blocks left the ground, and since they were blown away
     private double angle, spin, bob; // how far the blocks have gone round, turned and bobbed
     private double pull;             // 0 to 1: how much a summoning has drawn them in
 
-    RitualLight(AstralPlugin plugin, Block beacon) {
-        this.plugin = plugin;
+    RitualLight(Block beacon) {
         this.beacon = beacon;
-        if (plugin.settings().resourcePack()) {
-            beam = show(1, new Vector3f(0, 176, 0), new Vector3f(1, 128, 1));
-            circle = show(floor(beacon) + 0.02, new Vector3f(), new Vector3f(3, 1, 3));
-        }
         for (int i = 0; i < BASE.length; i++) ores.add(ore(i));
-        enter(OPENING, 0);
+        enter(OPENING, -untilBeam(beacon.getWorld().getGameTime() + RitualSparks.FIRE));
     }
 
-    /** What the shader reads from the colour of the two items: the phase, then the time of day at which it began. */
-    static int tint(int phase, long began) {
-        return phase << 16 | (int) Math.floorMod(began, (long) DAY);
+    /** How many ticks after this time beams can be switched on next. */
+    static int untilBeam(long time) {
+        return (int) Math.floorMod(-time, (long) BEAM);
     }
 
-    /** How high the circle lies: on the ground around the ore blocks, whether they are sunk into it or stand on it. */
-    private static int floor(Block beacon) {
-        int solid = 0;
-        for (int x = -2; x <= 2; x++) {
-            for (int z = -2; z <= 2; z++) {
-                if (Math.max(Math.abs(x), Math.abs(z)) == 2 && beacon.getRelative(x, -1, z).getType().isOccluding()) solid++;
-            }
-        }
-        return solid > 8 ? 0 : -1;
-    }
-
-    private ItemDisplay show(double up, Vector3f translation, Vector3f scale) {
-        Location at = beacon.getLocation().add(0.5, up, 0.5);
-        return at.getWorld().spawn(at, ItemDisplay.class, d -> {
-            d.setPersistent(false);
-            d.setBrightness(new Display.Brightness(15, 15));
-            d.setViewRange(10);
-            d.setTransformation(new Transformation(translation, new Quaternionf(), scale, new Quaternionf()));
-            d.addScoreboardTag(Combat.GHOST);
-        });
+    /** Whether the next beam to be switched on is the one that the opening builds up to. */
+    boolean beamDue() {
+        return phase != OPENING || age >= 0;
     }
 
     private BlockDisplay ore(int i) {
@@ -103,21 +71,6 @@ final class RitualLight {
     private void enter(int phase, int age) {
         this.phase = phase;
         this.age = age;
-        if (beam == null) return;
-        Color tint = Color.fromRGB(tint(phase, beacon.getWorld().getGameTime() - age));
-        beam.setItemStack(item("ritual_beam", tint));
-        circle.setItemStack(item("ritual_circle", tint));
-    }
-
-    private ItemStack item(String model, Color tint) {
-        ItemStack stack = new ItemStack(Material.PAPER);
-        ItemMeta meta = stack.getItemMeta();
-        Models.apply(plugin, meta, model);
-        var data = meta.getCustomModelDataComponent();
-        data.setColors(List.of(tint));
-        meta.setCustomModelDataComponent(data);
-        stack.setItemMeta(meta);
-        return stack;
     }
 
     /** Two offerings have been made. If the light is still opening, it finishes that first. */
@@ -235,8 +188,5 @@ final class RitualLight {
     /** Takes everything away at once. */
     void remove() {
         ores.forEach(BlockDisplay::remove);
-        if (beam == null) return;
-        beam.remove();
-        circle.remove();
     }
 }

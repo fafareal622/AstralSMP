@@ -19,6 +19,3 @@ How ours works: the model is a square whose texture is invisible, in a colour no
 to the camera, the vertex shader recognises the colour, and the fragment shader draws the ball and its clouds. The plain
 ball of voxels is inside it, and is what you see if something like an Iris shader pack replaces the item shader.
 Both files are copies of Minecraft 26.3's own with parts added, so compare them again with every new Minecraft version.
-
-The ritual beacon's light and circle are drawn the same way, on a box and a flat square. The plugin tells the shader what
-the ritual is doing through the tint of the two items (see `RitualLight`), and the movement comes from the game clock.

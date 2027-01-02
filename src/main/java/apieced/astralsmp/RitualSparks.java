@@ -20,8 +20,9 @@ import java.util.concurrent.ThreadLocalRandom;
 final class RitualSparks {
     /** Marks the rockets, which mustn't hurt anyone. */
     static final String ROCKET = "astral_ritual_rocket";
-    /** When the beam fires, and when a summoning bursts. */
-    private static final int FIRE = 30, FULL = 270;
+    /** When the beam comes on, and when a summoning bursts. */
+    static final int FIRE = 30;
+    private static final int FULL = 270;
     /** In half steps from the lowest pitch. Four chords that lead into each other, and a scale that climbs. */
     private static final int[][] CHORDS = {{0, 7, 16, 19}, {9, 16, 21, 24}, {5, 12, 17, 21}, {7, 14, 19, 23}};
     private static final int[] SCALE = {0, 4, 7, 9, 12, 14, 16, 19, 24};
@@ -35,6 +36,12 @@ final class RitualSparks {
     static void opening(Block beacon, int age) {
         World world = beacon.getWorld();
         Location top = top(beacon);
+        if (age < 0) { // the blocks only smoulder until it is time
+            own(ore(beacon, Math.floorMod(age, 9)), surface(beacon, Math.floorMod(age, 9)), 2, 0.3);
+            world.spawnParticle(Particle.PORTAL, top, 3, 0.2, 0.2, 0.2, 1);
+            if (age % 10 == 0) world.playSound(top, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1f, 0.6f);
+            return;
+        }
         if (age == 0) {
             world.playSound(top, Sound.ENTITY_WARDEN_SONIC_CHARGE, 2f, 1.2f);
             world.playSound(top, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 2f, 0.6f);
@@ -173,13 +180,14 @@ final class RitualSparks {
             Location to = heart.clone().add(random.nextDouble(-0.2, 0.2), random.nextDouble(-0.2, 0.2), random.nextDouble(-0.2, 0.2));
             trail(from, to, ore(beacon, i).color, 26 - (int) (p * 14), false);
         }
-        // Everything around is pulled in, souls rise from the ground, and a ring of fire grows on it
+        // Everything around is pulled in, and souls and flames rise from the ground
         world.spawnParticle(Particle.PORTAL, heart, 3 + (int) (p * 20), 0.2, 0.2, 0.2, 1 + p * 2);
         if (age % 6 == 0) world.spawnParticle(Particle.SCULK_SOUL, top(beacon).add(0, -0.8, 0), 1 + (int) (p * 4), 2, 0, 2, 0.04);
         if (age % 2 == 0) {
-            double a = age * 0.9; // jumps about, so the whole ring burns
             Particle[] fires = {Particle.FLAME, Particle.SOUL_FIRE_FLAME, Particle.COPPER_FIRE_FLAME};
-            for (int k = 0; k < 3; k++) fly(world, fires[k], around(top(beacon), a + k * Math.PI * 2 / 3, 4, -0.9), 0, 0.02 + p * 0.08, 0);
+            for (Particle fire : fires) {
+                fly(world, fire, around(top(beacon), random.nextDouble(Math.PI * 2), random.nextDouble(1.8, 4.5), -0.9), 0, 0.02 + p * 0.08, 0);
+            }
         }
         // Waves running inwards, closer and closer together
         if (age % (age < 110 ? 40 : age < 215 ? 25 : 12) == 0) {

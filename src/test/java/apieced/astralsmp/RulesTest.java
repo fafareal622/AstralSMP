@@ -271,23 +271,11 @@ class RulesTest {
     }
 
     @Test
-    void ritualLightReachesTheTopWithoutGaps() {
-        for (SkyLine line : List.of(new SkyLine(0.5, 256), new SkyLine(0.6, 64))) {
-            assertEquals(0, line.height(0));
-            assertEquals(SkyLine.TOP, line.height(line.points()), 9);
-            for (int k = 1; k <= line.points(); k++) {
-                double gap = line.height(k) - line.height(k - 1);
-                assertTrue(gap >= line.step() - 1e-9 && gap <= Math.max(line.step(), line.height(k) / line.even()) + 1e-9);
-            }
-        }
-    }
-
-    @Test
-    void ritualTintHoldsThePhaseAndWhenItBegan() {
-        assertEquals(0x010000, RitualLight.tint(1, 0));
-        assertEquals(0x02012C, RitualLight.tint(2, 7 * 24000L + 300));
-        assertEquals(5 << 16 | 23999, RitualLight.tint(5, 23999));
-        assertEquals(4 << 16 | 23990, RitualLight.tint(4, -10));
+    void ritualWaitsForTheNextBeam() {
+        assertEquals(0, RitualLight.untilBeam(0));
+        assertEquals(79, RitualLight.untilBeam(1));
+        assertEquals(1, RitualLight.untilBeam(24079));
+        for (int time = 0; time < 200; time++) assertEquals(0, (time + RitualLight.untilBeam(time)) % 80);
     }
 
     @Test

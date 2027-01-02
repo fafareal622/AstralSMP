@@ -68,7 +68,7 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 
 ## Crafting and the ritual
 
-`/astral recipe` shows both recipes. Right-click a **Star Reroll** to change stars. To summon stardust, put a beacon on a 3x3 of gold, iron, diamond, redstone, lapis, coal, copper, emerald and netherite blocks and drop 3 player heads on it. For as long as the ritual lasts, a beam in the colours of all nine blocks rises into the sky over a circle of light, with small copies of the blocks circling the beacon and a pulse of light every 5 seconds. Each block gives off a Minecraft effect of its own, and rockets go up when the ritual begins and when stardust forms. During the next 10 minutes, one player dropping a **Stardust Summoner** and a **Star Reroll** on the beacon summons 1 stardust only they can pick up.
+`/astral recipe` shows both recipes. Right-click a **Star Reroll** to change stars. To summon stardust, put a beacon on a 3x3 of gold, iron, diamond, redstone, lapis, coal, copper, emerald and netherite blocks and drop 3 player heads on it. The beacon's own beam rises for as long as the ritual lasts, with small copies of the nine blocks circling it, each giving off a Minecraft effect of its own. A wave of sparks rolls out every 5 seconds, and rockets go up when the ritual begins and when stardust forms. During the next 10 minutes, one player dropping a **Stardust Summoner** and a **Star Reroll** on the beacon summons 1 stardust only they can pick up.
 
 ### Cooldowns
 

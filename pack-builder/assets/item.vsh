@@ -32,42 +32,28 @@ layout(location = 4) out vec4 overlayColor;
 
 layout(location = 5) out vec2 texCoord0;
 #if !defined(OIT) && !defined(GLINT)
-// AstralSMP: things the fragment shader draws by itself, on models with an invisible texture. Its colour tells each
-// corner which one it is, and of what (see mark in art.py):
-// 42 the black hole, a square that always faces the camera
-// 43 the light of the ritual beacon, a box 3 wide seen from the inside, from 16 below to 368 above its foot
-// 44 the circle around the ritual beacon, a square 9 wide lying flat
-// 45 a plain version of that light, for when this shader isn't used. Here it is hidden
-// The plugin tints 43 and 44. Red is the phase, green and blue are when it began. See RitualLight
+// AstralSMP: the smooth ball. Its model is a square that always faces the camera, with an invisible texture whose
+// colour tells each corner which one it is (see black_hole in art.py). The fragment shader draws the ball on it
 #define ASTRAL_BALL
 uniform sampler2D Sampler0;
-layout(location = 7) out vec3 ballView;           // where this is, seen from the camera. Not turned with it for 43
+layout(location = 7) out vec3 ballView;           // where this is, seen from the camera
 layout(location = 8) out vec2 ballAt;             // -1 to 1 across the square
-layout(location = 9) flat out vec3 ballCorner;    // both of these again at one of the corners, or the foot of the light
-layout(location = 10) flat out vec3 ballCornerAt; // and then 1 for 42, 2 for 43 and so on, or 0 for any other item
+layout(location = 9) flat out vec3 ballCorner;    // both of these again at one of the corners
+layout(location = 10) flat out vec3 ballCornerAt; // and then 1 if this is a ball, or 0 if it is any other item
 layout(location = 11) flat out vec3 ballEye;
-layout(location = 12) flat out vec2 ballPhase;    // which one, and the tick of the day it began
 
 void astralBall() {
     ivec4 mark = ivec4(round(texelFetch(Sampler0, ivec2(UV0 * vec2(textureSize(Sampler0, 0))), 0) * 255.0));
-    bool ours = mark.a < 4 && mark.r == 137 && mark.g >= 42 && mark.g < 46 && mark.b >= 200 && mark.b < 204;
+    bool ball = mark.a == 0 && mark.r == 137 && mark.g == 42 && mark.b >= 200 && mark.b < 204;
     int corner = mark.b - 200;
     ballView = (ModelViewMat * vec4(Position, 1.0)).xyz;
     ballAt = vec2(corner % 2, corner / 2) * 2.0 - 1.0;
     ballCorner = ballView;
-    ballCornerAt = vec3(ballAt, ours ? float(mark.g - 41) : 0.0);
+    ballCornerAt = vec3(ballAt, ball ? 1.0 : 0.0);
     ballEye = vec3(0.0);
-    ballPhase = round(Color.rg * 255.0) * vec2(1.0, 256.0) + vec2(0.0, round(Color.b * 255.0));
-    if (ours) {
+    if (ball) {
         vec4 eye = inverse(ProjMat) * vec4(0.0, 0.0, 1.0, 0.0); // not quite 0 while the view bobs
         ballEye = eye.xyz / eye.w;
-        if (mark.g == 43) {
-            vec3 inwards = round(Normal);
-            vec3 foot = Position + 1.5 * (inwards + cross(inwards, vec3(0.0, 1.0, 0.0)) * ballAt.x);
-            ballCorner = vec3(foot.x, foot.y + (ballAt.y > 0.0 ? 16.0 : -368.0), foot.z);
-            ballView = Position;
-            ballEye = transpose(mat3(ModelViewMat)) * (ballEye - ModelViewMat[3].xyz);
-        }
     }
 }
 #endif

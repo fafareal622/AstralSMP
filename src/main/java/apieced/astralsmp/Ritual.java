@@ -47,10 +47,6 @@ public class Ritual implements Listener {
    private static final DustOptions WISP = new DustOptions(Color.fromRGB(0xD9A8FF), 1.2F);
    private static final DustOptions GLINT = new DustOptions(Color.fromRGB(0xFFFFFF), 0.8F);
 
-   private static final SkyLine LIGHT = new SkyLine(0.5, 256);
-   /** Ticks each particle of the light lasts. */
-   private static final int GLOW = 60;
-
    private final AstralPlugin plugin;
    private final NamespacedKey reward;
    private final Map<Block, Session> sessions = new HashMap<>();
@@ -151,10 +147,13 @@ public class Ritual implements Listener {
             continue;
          }
 
-         this.beam(s);
          s.light.tick();
-         if (s.age % 20 == 10) {
+         if (s.age % 20 == 10 && s.light.beamDue()) {
             showBase(s, true);
+         }
+
+         if (s.age % 80 == 0) {
+            s.beacon.getWorld().playSound(s.beacon.getLocation(), Sound.BLOCK_BEACON_AMBIENT, 2.0F, 1.0F);
          }
 
          if (s.summon != null) {
@@ -165,8 +164,9 @@ public class Ritual implements Listener {
             Bukkit.broadcast(Text.info("The stardust summoning ritual ends in 1 minute"));
          }
 
-         // A summoning in progress is allowed to finish
-         if (s.left <= 0 && s.summon == null) {
+         // A summoning in progress is allowed to finish, and then the end waits up to 4 seconds to be just before the
+         // moment when the beam can go out
+         if (s.left <= 0 && s.summon == null && (s.left < -80 || RitualLight.untilBeam(s.beacon.getWorld().getGameTime()) == 12)) {
             this.end(s, "The stardust summoning ritual has ended");
          }
       }
@@ -265,7 +265,7 @@ public class Ritual implements Listener {
          light.remove();
          return true;
       });
-      s.light = new RitualLight(this.plugin, beacon);
+      s.light = new RitualLight(beacon);
       Location top = beacon.getLocation().add(0.5, 1.2, 0.5);
       world.strikeLightningEffect(top);
       world.playSound(top, Sound.BLOCK_BEACON_ACTIVATE, 3.0F, 0.8F);
@@ -325,25 +325,6 @@ public class Ritual implements Listener {
    }
 
    /**
-    * A column of light in nine colours inside the beam, which can still be seen from very far away. Every tick sends
-    * one point in each GLOW, and each particle climbs until it goes out, just as its point's turn comes again.
-    */
-   private void beam(Session s) {
-      Location base = s.beacon.getLocation().add(0.5, 1.0, 0.5);
-      int due = s.age % GLOW;
-
-      for (int k = due; k < LIGHT.points(); k += GLOW) {
-         int color = k % ORES.length;
-         double a = color * Math.PI * 2.0 / ORES.length + s.age * 0.04;
-         glow(around(base, a, 0.25, LIGHT.height(k)), around(base, a, 0.25, LIGHT.height(k + 4)), ORES[color]);
-      }
-
-      if (s.age % 80 == 0) {
-         s.beacon.getWorld().playSound(s.beacon.getLocation(), Sound.BLOCK_BEACON_AMBIENT, 2.0F, 1.0F);
-      }
-   }
-
-   /**
     * The beacon's own beam. Each player's game draws it only over a base of beacon blocks, and four of
     * these nine aren't, so players are told that those are iron. The real blocks are drawn over them.
     */
@@ -356,8 +337,6 @@ public class Ritual implements Listener {
             d.setTransformation(new Transformation(new Vector3f(-0.002F), new AxisAngle4f(), new Vector3f(1.004F), new AxisAngle4f()));
          }));
       }
-
-      showBase(s, true);
    }
 
    /** The game checks the base every 80 ticks, so this is repeated for anyone who has seen the real blocks since. */
@@ -390,16 +369,6 @@ public class Ritual implements Listener {
       return found;
    }
 
-   private static Location around(Location base, double angle, double radius, double up) {
-      return base.clone().add(Math.cos(angle) * radius, up, Math.sin(angle) * radius);
-   }
-
-   /** Trail particles shine in the dark and drift to a target. Forced, so they are seen from far away. */
-   private static void glow(Location from, Location to, Ore ore) {
-      from.getWorld().spawnParticle(Particle.TRAIL, from, 1, 0.0, 0.0, 0.0, 0.0,
-            new Particle.Trail(to, ore.color, GLOW), true);
-   }
-
    private static void dust(World world, Location at, int rgb, float size) {
       world.spawnParticle(Particle.DUST, at, 1, new DustOptions(Color.fromRGB(rgb), size));
    }
@@ -411,18 +380,6 @@ public class Ritual implements Listener {
       Location base = s.beacon.getLocation().add(0.5, 1.0, 0.5);
       Location heart = base.clone().add(0.0, 3.0, 0.0);
       StarType[] types = StarType.values();
-
-      // A turning circle of light on the altar, in every star's colour
-      if (t < 270 && t % 3 == 0) {
-         for (int i = 0; i < 48; i++) {
-            double a = i * Math.PI / 24.0 + t * 0.03;
-            dust(world, base.clone().add(Math.cos(a) * 3.2, 0.1, Math.sin(a) * 3.2), types[(i / 6) % types.length].main, 1.2F);
-            if (i % 2 == 0) {
-               double b = i * Math.PI / 24.0 - t * 0.05;
-               dust(world, base.clone().add(Math.cos(b) * 2.0, 0.1, Math.sin(b) * 2.0), 0xD9A8FF, 0.8F);
-            }
-         }
-      }
 
       // The two offerings rise, circle each other and melt together
       if (t < 60) {
@@ -475,7 +432,7 @@ public class Ritual implements Listener {
          }
       }
 
-      // The wisp grows, breathes, and trails a double helix
+      // The wisp grows, breathes, and sheds light into the beam under it
       if (t > 60 && t < 270) {
          float grow = (float) Math.min(1.0, (t - 60) / 180.0);
          float breath = (float) (Math.sin(t * (t < 215 ? 0.2 : 0.7)) * 0.1);
@@ -485,14 +442,8 @@ public class Ritual implements Listener {
          Location bob = heart.clone().add(0.0, Math.sin(t * 0.08) * 0.2, 0.0);
          m.wisp.teleport(bob);
 
-         for (int side = 0; side < 2; side++) {
-            for (int k = 0; k < 5; k++) {
-               double a = t * 0.3 + side * Math.PI - k * 0.45;
-               double r = 0.4 + grow * 0.5;
-               world.spawnParticle(Particle.DUST, bob.clone().add(Math.cos(a) * r, -0.3 - k * 0.45, Math.sin(a) * r), 1,
-                     side == 0 ? WISP : GLINT);
-            }
-         }
+         world.spawnParticle(Particle.DUST, bob.clone().add(0.0, -1.0, 0.0), 5, 0.2, 0.5, 0.2, WISP);
+         world.spawnParticle(Particle.DUST, bob.clone().add(0.0, -1.0, 0.0), 5, 0.2, 0.5, 0.2, GLINT);
 
          if (t % 4 == 0) {
             world.spawnParticle(Particle.END_ROD, bob, 3, 0.2, 0.2, 0.2, 0.03);
