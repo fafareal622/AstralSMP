@@ -685,8 +685,8 @@ public class FireStar implements Star, Listener {
         removeBall(balls.remove(id));
         if (riders.remove(id) == null) return;
         PotionEffect immune = p.getPotionEffect(PotionEffectType.FIRE_RESISTANCE);
-        // leave one from a potion alone
-        if (immune != null && immune.isAmbient() && immune.getDuration() <= 300) p.removePotionEffect(PotionEffectType.FIRE_RESISTANCE);
+        // leave one from a potion or the God armour alone
+        if (immune != null && immune.isAmbient() && !immune.isInfinite() && immune.getDuration() <= 300) p.removePotionEffect(PotionEffectType.FIRE_RESISTANCE);
     }
 
     @Override

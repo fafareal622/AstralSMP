@@ -94,14 +94,14 @@ Abilities recharge faster with more stardust:
 
 ## God armor
 
-The **God Helmet**, **God Chestplate**, **God Leggings** and **God Boots** are netherite armor that only admins can hand out, with `/astral giveitem`. Putting on all four makes the letters of an enchanting table circle your body for 3 seconds, and they spell "void". Use `/astral ability quaternary` for its **Special**:
+The **God Helmet**, **God Chestplate**, **God Leggings** and **God Boots** are netherite armor that only admins can hand out, with `/astral giveitem`. Putting on all four makes the letters of an enchanting table circle your body for 3 seconds, and they spell "void". For as long as you wear them you have endless Fire Resistance, Speed I and Strength II. Use `/astral ability quaternary` for its **Special**:
 
 - For 8 seconds, time runs five times slower for everything inside a clear ball, with rings running down it as if a drop of water landed on top, that reaches 10 blocks in every direction: mobs, other players, arrows, fireballs, falling blocks, TNT and dropped items. The ball appears around you and stays where you used it, even if you walk out. Walking, jumping, falling, attacking and mining are all slowed.
-- You keep your speed, and so do what you ride, what you shoot and anyone else whose Special is on. Players in creative mode aren't slowed.
+- You have Speed II. Your own time isn't slowed, and neither is that of what you ride, what you shoot and anyone else whose Special is on. Players in creative mode aren't slowed.
 - Slowed players see a faint rainbow turning around the edges of their screen.
 - You leave neon afterimages behind wherever you go, each in the pose you had there.
 - A wave in the same colours runs out over the ground to the edge of the ball and back in at the end, and your hits burst into sparks.
-- It ends early if you take a piece off. The cooldown is 60 seconds from when you use it.
+- It ends early if you take a piece off. The cooldown is 100 seconds from when you use it.
 
 Star abilities of slowed players still work at full speed, and so does swimming.
 
@@ -291,7 +291,7 @@ Settings are in `plugins/AstralSMP/config.yml`. Restart the server after changin
 | `flashbang-seconds` | 1.5 | Time the screen stays white before it fades. 0 turns the white screen off |
 | `fireball-damage` | 48.6 | Fireball damage on a direct hit, before armour. This is 6 hearts to full Protection IV diamond |
 | `special-seconds` | 8 | How long the God armor slows time |
-| `special-cooldown-seconds` | 60 | Time until it can be used again, counted from when it was used |
+| `special-cooldown-seconds` | 100 | Time until it can be used again, counted from when it was used |
 
 Damage is in health points, so 2 is one heart. Player data is saved in `plugins/AstralSMP/players.yml`, and what you change in the combat and item cooldown menus in `plugins/AstralSMP/combat.yml`.
 

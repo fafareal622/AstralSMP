@@ -37,7 +37,7 @@ fireball-damage: 48.6
 # God armour, used with /astral ability quaternary
 # How long time is slowed, and how long until it can be used again, counted from when it was used
 special-seconds: 8
-special-cooldown-seconds: 60
+special-cooldown-seconds: 100
 
 # The water, sparks, shadow, fire or blood circling each player's legs, which shows their star
 halo: true

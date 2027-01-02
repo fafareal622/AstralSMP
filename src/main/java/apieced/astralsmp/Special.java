@@ -28,6 +28,8 @@ public class Special implements Listener {
     /** Ticks between two afterimages, and how far the player has to have moved for one. */
     private static final int EVERY = 2;
     private static final double MOVED = 0.2, TELEPORTED = 10;
+    /** Ticks between two looks at who should have the effects of the armour. */
+    private static final int PASSIVES = 5;
 
     private final AstralPlugin plugin;
     private final GodArmor armor;
@@ -118,6 +120,11 @@ public class Special implements Listener {
         slowTime.tick(wearers, bubbles, now);
         images.tick();
         runes.tick();
+        if (now % PASSIVES == 0) {
+            for (Player p : plugin.getServer().getOnlinePlayers()) {
+                if (!p.isDead()) GodPassives.update(p, armor.wornBy(p), running.containsKey(p.getUniqueId()));
+            }
+        }
         ready.entrySet().removeIf(entry -> {
             if (now < entry.getValue()) return false;
             Player p = plugin.getServer().getPlayer(entry.getKey());
@@ -237,6 +244,7 @@ public class Special implements Listener {
 
     public void shutdown() {
         running.values().forEach(run -> run.bubble.remove());
+        plugin.getServer().getOnlinePlayers().forEach(p -> GodPassives.update(p, false, false));
         running.clear();
         slowTime.shutdown();
         images.shutdown();
