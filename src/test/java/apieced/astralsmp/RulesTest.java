@@ -304,6 +304,18 @@ class RulesTest {
     }
 
     @Test
+    void atomRingsGoRoundTheBody() {
+        for (int ring = 0; ring < 3; ring++) {
+            var now = Atom.spot(ring, 10, 0);
+            assertEquals(Atom.RADIUS, now.length(), 1e-4);
+            // its tail is where it has just been
+            var before = Atom.spot(ring, 9, 0);
+            assertTrue(Atom.spot(ring, 10, 0.3f).distance(before) < 0.1);
+            assertTrue(now.distance(before) > 0.2);
+        }
+    }
+
+    @Test
     void runesReadFromLeftToRight() {
         for (int tick : new int[]{0, 77, 12345}) {
             for (int i = 0; i + 1 < VoidRunes.WORD.length(); i++) {

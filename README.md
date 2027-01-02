@@ -40,9 +40,9 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 
 | Bar | Effect | Uses | Cooldown (shining / lighted / dying) |
 | --- | --- | --- | --- |
-| 30-64% | A 3x3 force field and shadow afterimages for 4 seconds | 30% | 70s / 90s / 120s |
+| 30-64% | A 3x3 force field for 4 seconds, with atomic rings circling you and shadow afterimages. Each push deals 1.5 hearts, which armor doesn't reduce. Someone stuck in it is hurt once a second | 30% | 70s / 90s / 120s |
 | 65-99% | A 6 block sphere: everything in it takes 2.5 hearts and is frozen as a black figure for 5 seconds, with dark screen edges | 65% | 110s / 140s / 170s |
-| 100% | A black hole above you for 6 seconds that drags in players within 8 blocks | 100% | 150s / 190s / 230s |
+| 100% | A black hole above you for 6 seconds that drags in players within 8 blocks and deals them 2.5 hearts a second, which armor doesn't reduce | 100% | 150s / 190s / 230s |
 
 ### Fire
 

@@ -25,7 +25,9 @@ public class Shadows implements Listener {
     private static final int SWARM_TICKS = 300, FREEZE_TICKS = 100, HOLE_TICKS = 120;
     /** A wisp bites this often. It spends the last ticks before that swooping in, and the first after it tearing out behind. */
     private static final int BITE_EVERY = 20, SWOOP_TICKS = 8, TEAR_TICKS = 4;
-    private static final double BITE_DAMAGE = 2;
+    private static final double BITE_DAMAGE = 2, PUSH_DAMAGE = 3, HOLE_DAMAGE = 5;
+    /** Someone who can't get out of a force field is only hurt again after this long. */
+    private static final int PUSH_AGAIN = 20;
     private static final double WISP_DISTANCE = 1.7, COSMIC_RADIUS = 6, HOLE_RADIUS = 8;
     private static final Color GREY = Color.fromRGB(0x6E6E78);
 
@@ -36,6 +38,7 @@ public class Shadows implements Listener {
     private final List<Wisp> wisps = new ArrayList<>(), biting = new ArrayList<>();
     private final Map<UUID, Field> fields = new HashMap<>();
     private final Map<UUID, Frozen> frozen = new HashMap<>();
+    private final List<Push> pushes = new ArrayList<>();
     private final List<Hole> holes = new ArrayList<>();
     private final List<Wave> waves = new ArrayList<>();
     private final Set<UUID> consumed = new HashSet<>();
@@ -52,7 +55,15 @@ public class Shadows implements Listener {
     private static class Field {
         int until, nextPush;
         Location last;
+        final Atom atom;
+        final Map<UUID, Integer> hurt = new HashMap<>(); // when those it has pushed can be hurt again
+
+        Field(Atom atom) {
+            this.atom = atom;
+        }
     }
+
+    private record Push(UUID owner, LivingEntity victim) {}
 
     private static class Frozen {
         int until;
@@ -308,9 +319,10 @@ public class Shadows implements Listener {
     // Stage one: the force field
 
     public void field(Player p, int ticks) {
-        Field field = new Field();
+        Field field = new Field(new Atom(plugin));
         field.until = now() + ticks;
-        fields.put(p.getUniqueId(), field);
+        Field old = fields.put(p.getUniqueId(), field);
+        if (old != null) old.atom.remove();
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_END_PORTAL_FRAME_FILL, 1f, 0.5f);
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, 0.8f, 0.6f);
         p.getWorld().spawnParticle(Particle.REVERSE_PORTAL, p.getLocation().add(0, 1, 0), 60, 0.6, 0.8, 0.6, 0.2);
@@ -332,14 +344,7 @@ public class Shadows implements Listener {
                     new Particle.DustOptions(GREY, 1.1f));
         }
         if (now % 20 == 0) world.playSound(at, Sound.BLOCK_RESPAWN_ANCHOR_AMBIENT, 1f, 0.6f);
-        if (now % 2 == 0) {
-            for (int i = 0; i < 18; i++) {
-                double a = i * Math.PI / 9 + now * 0.15;
-                double lift = 1 + Math.sin(a * 2 + now * 0.2) * 0.9;
-                world.spawnParticle(Particle.DUST, at.clone().add(Math.cos(a) * 1.5, lift, Math.sin(a) * 1.5), 1,
-                        new Particle.DustOptions(i % 3 == 0 ? VoidFx.VIOLET : VoidFx.BLACK, 1.5f));
-            }
-        }
+        field.atom.tick(p, field.until - now);
         boolean pushed = false;
         for (Entity e : p.getNearbyEntities(1.5, 1.5, 1.5)) {
             if (e instanceof Display || e instanceof Interaction || e.equals(p)
@@ -350,11 +355,27 @@ public class Shadows implements Listener {
             if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
             e.setVelocity(away.normalize().multiply(0.75).setY(0.25));
             pushed = true;
+            if (e instanceof LivingEntity victim && Combat.targetable(victim) && now >= field.hurt.getOrDefault(e.getUniqueId(), 0)) {
+                field.hurt.put(e.getUniqueId(), now + PUSH_AGAIN);
+                pushes.add(new Push(p.getUniqueId(), victim));
+            }
         }
         if (pushed && now >= field.nextPush) {
             field.nextPush = now + 8;
             world.playSound(at, Sound.ENTITY_BREEZE_DEFLECT, 0.8f, 0.5f);
         }
+    }
+
+    /** The velocity they were given stays. */
+    private void crush(Push push) {
+        LivingEntity victim = push.victim;
+        if (!Combat.targetable(victim)) return;
+        Location body = victim.getLocation().add(0, victim.getHeight() * 0.6, 0);
+        World world = victim.getWorld();
+        world.spawnParticle(Particle.DUST, body, 12, 0.25, 0.35, 0.25, new Particle.DustOptions(VoidFx.LILAC, 1.1f));
+        world.spawnParticle(Particle.ELECTRIC_SPARK, body, 12, 0.2, 0.3, 0.2, 0.4);
+        world.playSound(body, Sound.BLOCK_AMETHYST_BLOCK_BREAK, 1f, 0.6f);
+        force(victim, push.owner, PUSH_DAMAGE, DamageType.MAGIC, Blow.COSMIC_FORCE);
     }
 
     // Stage two: cosmic force
@@ -533,7 +554,7 @@ public class Shadows implements Listener {
             }
             p.setFallDistance(0);
             if (h.age % 20 == 10) {
-                force(p, h.owner, 3, DamageType.MAGIC, Blow.BLACK_HOLE);
+                force(p, h.owner, HOLE_DAMAGE, DamageType.MAGIC, Blow.BLACK_HOLE);
                 world.playSound(p.getLocation(), Sound.ENTITY_PHANTOM_BITE, 1f, 0.5f);
                 if (!p.isDead()) fx.curse(p, h.owner);
             }
@@ -567,12 +588,17 @@ public class Shadows implements Listener {
         fields.entrySet().removeIf(entry -> {
             Player p = Bukkit.getPlayer(entry.getKey());
             if (p == null || p.isDead() || now >= entry.getValue().until) {
+                entry.getValue().atom.remove();
                 if (p != null) p.getWorld().playSound(p.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 0.8f, 0.7f);
                 return true;
             }
             shield(p, entry.getValue(), now);
             return false;
         });
+        // Only now, as a death changes the force fields
+        List<Push> crushed = List.copyOf(pushes);
+        pushes.clear();
+        crushed.forEach(this::crush);
         for (var entry : new ArrayList<>(frozen.entrySet())) {
             Frozen f = entry.getValue();
             Entity e = Bukkit.getEntity(entry.getKey());
@@ -608,7 +634,8 @@ public class Shadows implements Listener {
             remove(w);
             return true;
         });
-        fields.remove(id);
+        Field field = fields.remove(id);
+        if (field != null) field.atom.remove();
         thaw(id);
         holes.removeIf(h -> {
             if (!h.owner.equals(id)) return false;
@@ -623,6 +650,7 @@ public class Shadows implements Listener {
         new ArrayList<>(frozen.keySet()).forEach(this::thaw);
         holes.forEach(this::collapse);
         holes.clear();
+        fields.values().forEach(field -> field.atom.remove());
         fields.clear();
     }
 }

@@ -119,7 +119,8 @@ public record StarInfo(String tagline, List<Topic> basics, List<Topic> abilities
                     List.of(
                             stage(Material.SHULKER_SHELL, "30-64% · Force Field", VoidStar.FIELD,
                                     "A `3x3` field around you pushes everything away for `4 seconds`.",
-                                    "• You leave shadow afterimages",
+                                    "• Each push deals `1½ hearts` through armor",
+                                    "• `Atomic rings` circle you, and you leave shadow afterimages",
                                     "• Uses `30%` of your bar"),
                             stage(Material.ENDER_PEARL, "65-99% · Cosmic Force", VoidStar.COSMIC,
                                     "Hits everything within `6 blocks`, for `2½ hearts` through armor.",
@@ -127,7 +128,7 @@ public record StarInfo(String tagline, List<Topic> basics, List<Topic> abilities
                                     "• Uses `65%` of your bar"),
                             stage(Material.CRYING_OBSIDIAN, "100% · Black Hole", VoidStar.BLACK_HOLE,
                                     "Opens above you for `6 seconds` and drags in players within `8 blocks`.",
-                                    "• Deals `1½ hearts` a second through armor, and curses them",
+                                    "• Deals `2½ hearts` a second through armor, and curses them",
                                     "• Uses your `whole` bar")));
             case FIRE -> new StarInfo("Your bar keeps changing color, and its color decides what your abilities do.",
                     List.of(

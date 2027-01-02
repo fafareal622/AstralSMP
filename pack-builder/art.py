@@ -760,6 +760,28 @@ def area_bubble():
     json.dump({"textures":{"s":"astral:item/bubble","particle":"astral:item/bubble"},"elements":elements}, open(f"{ITEMS}/models/item/bubble.json","w"))
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/bubble"}}, open(f"{ITEMS}/items/bubble.json","w"))
 
+def atom():
+    """One ring of the Void star's force field (Atom.java): short rods in a circle of 16, or one block, and a bright cube
+    with a tail that fades behind it. It is turned by the plugin, towards larger angles."""
+    steps, rods = 16, 32
+    tail = [(250,240,255), (232,206,255), (199,155,255), (172,120,246), (148,86,236), (126,60,226), (106,43,217), (90,36,188),
+            (76,31,160), (64,27,136), (54,24,115), (46,21,98), (40,19,85), (35,17,74), (31,15,65), (28,14,58)]
+    im = Image.new("RGBA", (steps, steps))
+    for x in range(steps):
+        for y in range(steps): im.putpixel((x, y), (*mix(tail[x], (255,255,255) if y < 5 else (0,0,0), .18 if y < 5 or y > 10 else 0), 255))
+    im.save(f"{ITEMS}/textures/item/atom.png", optimize=True)
+    elements = []
+    def box(wide, thick, at, turn, step):
+        faces = {side:{"uv":[step+.1, 0, step+.9, 16],"texture":"#s"} for side in ("north","south","east","west","up","down")}
+        elements.append({"from":[round(8-wide/2,4), round(8-thick/2,4), round(8+at-thick/2,4)], "to":[round(8+wide/2,4), round(8+thick/2,4), round(8+at+thick/2,4)],
+                         "rotation":{"origin":[8,8,8],"x":0,"y":turn,"z":0}, "shade":False, "shade_direction_override":"up", "light_emission":15, "faces":faces})
+    for k in range(rods):
+        behind = -k % rods
+        box(2*16*math.tan(math.pi/rods) + .1, max(.24, .5 - behind*.022), 16, 360*k/rods, behind*steps//rods)
+    box(1.7, 1.7, 16, 0, 0)
+    json.dump({"textures":{"s":"astral:item/atom","particle":"astral:item/atom"},"elements":elements}, open(f"{ITEMS}/models/item/atom.json","w"))
+    json.dump({"model":{"type":"minecraft:model","model":"astral:item/atom"}}, open(f"{ITEMS}/items/atom.json","w"))
+
 # ---- Blood star ----
 # Pixel art with one image pixel for each interface pixel, like Minecraft's own: a few flat colours,
 # hard edges, light from the upper left. Two rails with blood winding along them, a wing at each end, the
@@ -1212,7 +1234,7 @@ resized(edges(), 144, 69, "edges", 0xE920)             # drawn as a title
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)
 item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()]); item("fire_star", [fire_star(f) for f in range(4)], 4)
 item("stardust", [stardust(f) for f in range(4)], 5); item("stardust_summoner", [summoner(f) for f in range(4)], 5)
-item("blood_star", [blood_star(f) for f in range(4)], 5); item("wisp", [wisp(f) for f in range(4)], 4); item("wisp_bite", [wisp(f, True) for f in range(4)], 2); black_hole(); ghost(); area_bubble()
+item("blood_star", [blood_star(f) for f in range(4)], 5); item("wisp", [wisp(f) for f in range(4)], 4); item("wisp_bite", [wisp(f, True) for f in range(4)], 2); black_hole(); ghost(); area_bubble(); atom()
 
 # The mark starts level with the top of the hotbar, and the numbers stand in the middle of it
 add("combat_mark", [combat_mark(l) for l in range(MARK_LEVELS+1)], 7, -43, 0xED60)
