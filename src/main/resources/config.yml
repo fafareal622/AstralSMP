@@ -34,7 +34,7 @@ flashbang-seconds: 1.5
 # A direct hit from the Fireball, before armour. 48.6 is 6 hearts to full Protection IV diamond
 fireball-damage: 48.6
 
-# God armour, used with /ability quaternary
+# God armour, used with /astral ability quaternary
 # How long time is slowed, and how long until it can be used again, counted from when it was used
 special-seconds: 8
 special-cooldown-seconds: 60

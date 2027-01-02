@@ -15,6 +15,8 @@ public class AstralCommand implements TabExecutor {
     private static final List<String> PLAYER_COMMANDS = List.of("star", "info", "trust", "withdraw", "ability", "recipe");
     private static final List<String> ADMIN_COMMANDS = List.of("start", "set", "give", "giveitem", "rcd", "flowstate", "combat", "itemcd");
     private static final String FULL_SET = "god_set";
+    /** The ability of a special item, such as the God armour. The others are the star's. */
+    private static final String QUATERNARY = "quaternary";
     private final AstralPlugin plugin;
 
     public AstralCommand(AstralPlugin plugin) {
@@ -57,8 +59,12 @@ public class AstralCommand implements TabExecutor {
             case "star" -> plugin.menu().open(p);
             case "recipe" -> plugin.recipes().open(p);
             case "ability" -> {
+                if (args.length > 1 && args[1].equalsIgnoreCase(QUATERNARY)) {
+                    plugin.special().use(p);
+                    return null;
+                }
                 Ability ability = args.length > 1 ? Ability.parse(args[1]) : null;
-                if (ability == null) return usage("ability", "primary", "secondary", "tertiary");
+                if (ability == null) return usage("ability", "primary", "secondary", "tertiary", QUATERNARY);
                 plugin.stars().use(p, ability);
             }
             case "info" -> {
@@ -261,7 +267,11 @@ public class AstralCommand implements TabExecutor {
                 case "set", "give", "rcd", "flowstate" -> admin ? onlineNames() : List.of();
                 case "giveitem" -> admin ? itemNames() : List.of();
                 case "trust" -> List.of("add", "remove", "list");
-                case "ability" -> names(Ability.values());
+                case "ability" -> {
+                    List<String> abilities = new ArrayList<>(names(Ability.values()));
+                    abilities.add(QUATERNARY);
+                    yield abilities;
+                }
                 default -> List.of();
             };
         }

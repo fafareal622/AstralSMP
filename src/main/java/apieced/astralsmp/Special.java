@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * What the full God armour does, with /ability quaternary: for a few seconds time slows down for everything around
+ * What the full God armour does, with /astral ability quaternary: for a few seconds time slows down for everything around
  * the wearer, who leaves neon afterimages behind wherever they go.
  */
 public class Special implements Listener {
@@ -41,9 +41,11 @@ public class Special implements Listener {
         final Stride stride = new Stride();
         Location last;
         Afterimages.Stance stance; // where the next afterimage goes, once the player has left it
+        Bubble bubble;
         int left;
 
-        Run(int start, int ticks, Location at) {
+        Run(int start, int ticks, Location at, Bubble bubble) {
+            this.bubble = bubble;
             this.start = start;
             this.end = start + ticks;
             this.last = at;
@@ -79,7 +81,7 @@ public class Special implements Listener {
         }
         int cooldown = plugin.settings().specialCooldownTicks();
         ready.put(id, now + cooldown);
-        running.put(id, new Run(now, plugin.settings().specialTicks(), p.getLocation()));
+        running.put(id, new Run(now, plugin.settings().specialTicks(), p.getLocation(), new Bubble(plugin, p)));
         p.sendMessage(Text.chrome("»", "Special used · " + cooldown / 20 + "s cooldown"));
         start(p);
     }
@@ -93,10 +95,14 @@ public class Special implements Listener {
         int now = plugin.getServer().getCurrentTick();
         running.entrySet().removeIf(entry -> {
             Player p = plugin.getServer().getPlayer(entry.getKey());
-            if (p == null) return true;
             Run run = entry.getValue();
+            if (p == null) {
+                run.bubble.remove();
+                return true;
+            }
             if (now >= run.end || p.isDead() || p.getGameMode() == GameMode.SPECTATOR || !armor.wornBy(p)) {
                 stop(p);
+                run.bubble.close();
                 return true;
             }
             step(p, run, now);
@@ -124,6 +130,11 @@ public class Special implements Listener {
         run.stride.move(same ? Math.hypot(here.getX() - run.last.getX(), here.getZ() - run.last.getZ()) : 0);
         run.last = here;
         World world = p.getWorld();
+        if (!same) { // displays can't follow into another world
+            run.bubble.remove();
+            run.bubble = new Bubble(plugin, p);
+        }
+        run.bubble.follow(p, now - run.start);
         Location spine = here.clone().add(0, p.getHeight() * 0.6, 0);
         int age = now - run.start;
         // Kept low or behind the wearer, so that nothing gets in the way of their own view
@@ -131,7 +142,7 @@ public class Special implements Listener {
         if (now % 4 == 0) world.spawnParticle(Particle.REVERSE_PORTAL, here.clone().add(0, 0.2, 0), 4, 0.3, 0.05, 0.3, 0.02);
         if (now % 5 == 0) world.spawnParticle(Particle.GLOW, here, 3, SlowTime.REACH / 2, 1.5, SlowTime.REACH / 2, 0);
         if (age % 20 == 10) {
-            square(here, 0.5, 1, 20, age / 20);
+            circle(here, 0.5, 1, 20, age / 20);
             world.playSound(here, Sound.ENTITY_WARDEN_HEARTBEAT, 1f, 1.4f);
         }
         if (age % 30 == 20) world.playSound(here, Sound.BLOCK_BEACON_AMBIENT, 1.2f, 0.5f);
@@ -166,17 +177,14 @@ public class Special implements Listener {
         world.spawnParticle(Particle.END_ROD, body, 40, 0.1, 0.3, 0.1, 0.25);
         world.spawnParticle(Particle.FIREWORK, body, 40, 0.1, 0.3, 0.1, 0.3);
         world.playSound(at, Sound.ENTITY_WARDEN_SONIC_BOOM, 0.7f, 1.8f);
-        square(at, 0.08, 1, 80, 0);
-        square(at, 0.04, 0.6, 40, 3);
+        circle(at, 0.08, 1, 80, 0);
+        circle(at, 0.04, 0.6, 40, 3);
     }
 
-    /** A wave in neon colours between two sizes of the square where time is slow. 1 is its real size. */
-    private static void square(Location middle, double from, double to, int points, int colour) {
-        int side = points / 4;
+    /** A wave in neon colours along the ground, between two sizes of the area where time is slow. 1 is its real size. */
+    private static void circle(Location middle, double from, double to, int points, int colour) {
         for (int i = 0; i < points; i++) {
-            double along = (i % side + 0.5) / side * 2 - 1;
-            double x = switch (i / side) { case 0 -> along; case 1 -> 1; case 2 -> -along; default -> -1; } * SlowTime.REACH;
-            double z = switch (i / side) { case 0 -> -1; case 1 -> along; case 2 -> 1; default -> -along; } * SlowTime.REACH;
+            double a = i * 2 * Math.PI / points, x = Math.cos(a) * SlowTime.REACH, z = Math.sin(a) * SlowTime.REACH;
             Location start = middle.clone().add(x * from, 0.2, z * from), end = middle.clone().add(x * to, 0.2, z * to);
             middle.getWorld().spawnParticle(Particle.TRAIL, start, 1, 0, 0, 0, 0,
                     new Particle.Trail(end, Afterimages.color(colour + i * 8 / points), 14));
@@ -217,13 +225,14 @@ public class Special implements Listener {
         world.playSound(at, Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 0.7f, 1.6f);
         world.spawnParticle(Particle.ELECTRIC_SPARK, at.clone().add(0, 1, 0), 25, 0.3, 0.6, 0.3, 0.3);
         // Time rushes back in
-        square(at, 1, 0.05, 60, 0);
+        circle(at, 1, 0.05, 60, 0);
         world.spawnParticle(Particle.PORTAL, at.clone().add(0, 1, 0), 60, 0.2, 0.4, 0.2, 1.5);
         world.spawnParticle(Particle.GUST, at.clone().add(0, 1, 0), 1, 0, 0, 0, 0);
         p.sendMessage(Text.chrome("»", "Special has ended"));
     }
 
     public void shutdown() {
+        running.values().forEach(run -> run.bubble.remove());
         running.clear();
         slowTime.shutdown();
         images.shutdown();

@@ -295,6 +295,20 @@ class RulesTest {
     }
 
     @Test
+    void bubbleTintSaysWhenItBegan() {
+        for (int tick : new int[]{0, 63, 64, 4095, 4096, 12345, 23999}) {
+            for (boolean closing : new boolean[]{false, true}) {
+                int tint = Bubble.tint(tick, closing);
+                for (int off = -1; off <= 1; off++) { // as the shader reads it, even if the colours are slightly off
+                    int r = ((tint >> 16) + off) / 4, g = ((tint >> 8 & 255) + off) / 4, b = ((tint & 255) + off) / 4;
+                    assertEquals(tick, (r % 8) * 4096 + g * 64 + b);
+                    assertEquals(closing, r >= 8);
+                }
+            }
+        }
+    }
+
+    @Test
     void slowTimeLetsThingsBounceAndStop() {
         SlowFlight flight = new SlowFlight(new Vector(2, 0, 0), 5);
         flight.step(new Vector(-0.04, 0, 0), 0.05);
@@ -568,7 +582,7 @@ class RulesTest {
     @Test
     void someCommandsWorkInCombat() {
         CombatRules rules = new CombatRules();
-        for (String command : List.of("msg Steve hi", "minecraft:MSG Steve hi", "astral ability primary", "ability quaternary")) assertTrue(rules.allows(command), command);
+        for (String command : List.of("msg Steve hi", "minecraft:MSG Steve hi", "astral ability primary", "astral ability quaternary")) assertTrue(rules.allows(command), command);
         for (String command : List.of("home", "tpa msg", "spawn", "")) assertFalse(rules.allows(command), command);
     }
 

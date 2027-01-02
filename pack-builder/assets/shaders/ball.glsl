@@ -44,7 +44,74 @@ vec3 ballColor(vec3 outwards, float edge) {
     return color + grain / 255.0;                                      // hides banding
 }
 
+void setBallDepth(vec3 at) {
+    vec4 clip = ProjMat * vec4(at, 1.0);
+    #ifdef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE
+    gl_FragDepth = clamp(clip.z / clip.w, 0.0, 1.0);
+    #elif defined(ASTRAL_GUESS_DEPTH)
+    // Before 26.3 nothing says which of the two it is, but the depth the game gave the square does
+    vec4 square = ProjMat * vec4(ballView, 1.0);
+    float plain = square.z / square.w, halved = plain * 0.5 + 0.5, depth = clip.z / clip.w;
+    bool zeroToOne = abs(gl_FragCoord.z - plain) < abs(gl_FragCoord.z - halved);
+    gl_FragDepth = clamp(zeroToOne ? depth : depth * 0.5 + 0.5, 0.0, 1.0);
+    #else
+    gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
+    #endif
+}
+
+/** How strongly water-like rings cross a bubble here: drops fall on it all over, and each sends out a few rings. */
+float bubbleRipples(vec3 outwards, float time) {
+    float sum = 0.0;
+    for (int i = 0; i < 6; i++) {
+        float turns = time / 50.0 + float(i) / 6.0, part = fract(turns);
+        vec3 seed = vec3(floor(turns) * 0.37 + 1.0, float(i) * 1.7, 3.1);
+        float height = ballHash(seed) * 2.0 - 1.0, around = ballHash(seed + 5.3) * 6.28318531;
+        vec3 drop_ = vec3(sqrt(1.0 - height * height) * vec2(cos(around), sin(around)), height).xzy;
+        float away = acos(clamp(dot(outwards, drop_), -1.0, 1.0)) - part * 2.2; // behind the first ring is less than 0
+        float rings = away > 0.06 ? 0.0 : pow(0.5 + 0.5 * cos(away * 42.0), 6.0) * exp(away * 5.0);
+        sum += rings * (1.0 - part) * smoothstep(0.0, 0.06, part);
+    }
+    return sum;
+}
+
+/** The clear ball of the God armour. It can't be see-through in this pass, so it leaves out pixels instead. */
+void drawBubble() {
+    float time = GameTime * 24000.0, age = mod(time - ballCornerAt.x, 24000.0);
+    bool closing = ballCornerAt.y > 0.5;
+    age = age > 23900.0 ? 0.0 : age > 1200.0 && !closing ? 1200.0 : age;
+    float size = clamp(age / 10.0, 0.0, 1.0);
+    size = closing ? 1.0 - size * size : 1.0 - pow(1.0 - size, 3.0);
+    float radius = 10.0 * size;
+    vec3 ray = normalize(ballView - ballEye), from = ballEye - ballCorner;
+    float b = dot(from, ray), d = b * b - dot(from, from) + radius * radius;
+    if (d < 0.0 || radius < 0.05) discard;
+    float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    for (int i = 0; i < 2; i++) { // its near side, then the far one behind it
+        float reach = -b + (i == 0 ? -sqrt(d) : sqrt(d));
+        if (reach <= 0.05) continue;
+        vec3 hit = ballEye + ray * reach, outwards = (hit - ballCorner) / radius;
+        float facing = clamp(abs(dot(outwards, ray)), 0.0, 1.0);
+        outwards = transpose(mat3(ModelViewMat)) * outwards;
+        float ripples = bubbleRipples(outwards, time), rim = pow(1.0 - facing, 3.0);
+        float burst = (1.0 - clamp(age / 16.0, 0.0, 1.0)) * 0.35;           // brighter while it opens or closes
+        float cover = clamp(ripples * 0.75 + rim * 0.6 + burst + 0.02, 0.0, 0.9);
+        if (cover <= grain) continue;
+        float hue = outwards.y * 1.4 + atan(outwards.z, outwards.x) + time * 0.02;
+        vec3 color = 0.55 + 0.45 * cos(hue + vec3(2.6, 0.3, 5.6));
+        color = mix(color, vec3(0.25, 0.95, 1.0), 0.45);
+        color = mix(color, vec3(1.0), clamp(ripples * 0.6 + rim * 0.2, 0.0, 0.7));
+        setBallDepth(hit);
+        fragColor = apply_fog(vec4(color, 1.0), sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
+        return;
+    }
+    discard;
+}
+
 void drawBall() {
+    if (ballCornerAt.z > 1.5) {
+        drawBubble();
+        return;
+    }
     vec3 across = ballView - ballCorner;
     vec2 step_ = ballAt - ballCornerAt.xy;
     float half_ = length(across) / max(length(step_), 1.0e-4);          // half the square, in blocks
@@ -64,17 +131,6 @@ void drawBall() {
 
     // so that things in front of the ball, behind it and inside it look right
     // From inside, its wall goes in front of everything, as the plain ball is in there too
-    vec4 clip = ProjMat * vec4(near > 0.05 ? hit : ballEye + ray * 0.1, 1.0);
-    #ifdef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE
-    gl_FragDepth = clamp(clip.z / clip.w, 0.0, 1.0);
-    #elif defined(ASTRAL_GUESS_DEPTH)
-    // Before 26.3 nothing says which of the two it is, but the depth the game gave the square does
-    vec4 square = ProjMat * vec4(ballView, 1.0);
-    float plain = square.z / square.w, halved = plain * 0.5 + 0.5, depth = clip.z / clip.w;
-    bool zeroToOne = abs(gl_FragCoord.z - plain) < abs(gl_FragCoord.z - halved);
-    gl_FragDepth = clamp(zeroToOne ? depth : depth * 0.5 + 0.5, 0.0, 1.0);
-    #else
-    gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
-    #endif
+    setBallDepth(near > 0.05 ? hit : ballEye + ray * 0.1);
     fragColor = apply_fog(vec4(color, 1.0), sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 }

@@ -698,6 +698,25 @@ def black_hole():
               open(f"{ITEMS}/models/item/black_hole.json","w"))
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
 
+def area_bubble():
+    """The inside of a box, with an invisible texture that tells every corner which one it is. item.fsh draws the
+    rippling ball of the God armour in it, and corners.glsl reads the corners."""
+    lo, hi = 0, 16
+    walls = {"south": ([0,0,0],[16,16,0], [(lo,hi,lo),(lo,lo,lo),(hi,lo,lo),(hi,hi,lo)]), "north": ([0,0,16],[16,16,16], [(hi,hi,hi),(hi,lo,hi),(lo,lo,hi),(lo,hi,hi)]),
+             "up": ([0,0,0],[16,0,16], [(lo,lo,lo),(lo,lo,hi),(hi,lo,hi),(hi,lo,lo)]), "down": ([0,16,0],[16,16,16], [(lo,hi,hi),(lo,hi,lo),(hi,hi,lo),(hi,hi,hi)]),
+             "east": ([0,0,0],[0,16,16], [(lo,hi,hi),(lo,lo,hi),(lo,lo,lo),(lo,hi,lo)]), "west": ([16,0,0],[16,16,16], [(hi,hi,lo),(hi,lo,lo),(hi,lo,hi),(hi,hi,hi)])}
+    mark, elements = Image.new("RGBA", (16,16), (137,43,0,0)), []
+    for i, (side, (a, b, corners)) in enumerate(walls.items()):
+        u, v = i%4*4, i//4*4
+        for (x, y, z), (du, dv) in zip(corners, ((0,0),(0,2),(2,2),(2,0))):       # the order Minecraft gives the corners
+            which = (x == 0) + 2*(y == 16) + 4*(z == 0)                            # items are shown turned half round
+            for j in range(4): mark.putpixel((u+du+j%2, v+dv+j//2), (137,43,200+which,0))
+        elements.append({"from":a, "to":b, "shade":False, "light_emission":15, "faces":{side:{"uv":[u+1,v+1,u+3,v+3],"texture":"#m","tintindex":0}}})
+    mark.save(f"{ITEMS}/textures/item/bubble.png")
+    json.dump({"textures":{"m":"astral:item/bubble","particle":"astral:item/bubble"},"elements":elements}, open(f"{ITEMS}/models/item/bubble.json","w"))
+    json.dump({"model":{"type":"minecraft:model","model":"astral:item/bubble","tints":[{"type":"minecraft:custom_model_data","index":0,"default":0xFFFFFF}]}},
+              open(f"{ITEMS}/items/bubble.json","w"))
+
 # ---- Blood star ----
 # Pixel art with one image pixel for each interface pixel, like Minecraft's own: a few flat colours,
 # hard edges, light from the upper left. Two rails with blood winding along them, a wing at each end, the
@@ -1150,7 +1169,7 @@ resized(edges(), 144, 69, "edges", 0xE920)             # drawn as a title
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)
 item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()]); item("fire_star", [fire_star(f) for f in range(4)], 4)
 item("stardust", [stardust(f) for f in range(4)], 5); item("stardust_summoner", [summoner(f) for f in range(4)], 5)
-item("blood_star", [blood_star(f) for f in range(4)], 5); item("wisp", [wisp(f) for f in range(4)], 4); black_hole(); ghost()
+item("blood_star", [blood_star(f) for f in range(4)], 5); item("wisp", [wisp(f) for f in range(4)], 4); black_hole(); ghost(); area_bubble()
 
 # The mark starts level with the top of the hotbar, and the numbers stand in the middle of it
 add("combat_mark", [combat_mark(l) for l in range(MARK_LEVELS+1)], 7, -43, 0xED60)

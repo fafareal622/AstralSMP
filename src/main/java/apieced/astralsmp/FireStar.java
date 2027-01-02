@@ -42,6 +42,8 @@ public class FireStar implements Star, Listener {
 
     private static final int BEAM_TICKS = 80, BEAM_STUN = 30, BEAM_BURN = 60;
     private static final double BEAM_LENGTH = 12, BEAM_DAMAGE = 2;
+    /** How far below its real path the beam is drawn, and half of how high it looks. */
+    private static final double LOWER = 0.9, FLAT = 0.3;
 
     private static final int BALL_TICKS = 300;
     /** A charged creeper's explosion, and a ghast fireball's acceleration. */
@@ -456,7 +458,7 @@ public class FireStar implements Star, Listener {
             if (dodges || e.isDead() || plugin.stars().isFrozen(e)) continue;
             stun.hold(e, BEAM_STUN);
             scorch.ignite(e, p, BEAM_BURN, 1, Blow.IGNITION_BURST);
-            world.spawnParticle(Particle.LAVA, e.getLocation().add(0, 1, 0), 10, 0.3, 0.5, 0.3);
+            world.spawnParticle(Particle.LAVA, e.getLocation().add(0, 0.2, 0), 4, 0.3, 0.1, 0.3);
             world.playSound(e.getLocation(), Sound.ENTITY_PLAYER_HURT_ON_FIRE, 1f, 0.7f);
         }
         beam.age++;
@@ -473,23 +475,29 @@ public class FireStar implements Star, Listener {
         Vector side = ahead.clone().crossProduct(new Vector(0, 1, 0));
         side = side.lengthSquared() < 0.01 ? new Vector(1, 0, 0) : side.normalize();
         Vector up = side.clone().crossProduct(ahead);
-        for (double d = 1; d <= length; d += 0.5) { // starts clear of the player's view
-            Location middle = start.clone().add(ahead.clone().multiply(d));
+        for (double d = 1; d <= length; d += 0.5) {
+            Location middle = lowered(start.clone().add(ahead.clone().multiply(d)));
             double r = beamRadius(d), spread = r * 0.4;
-            world.spawnParticle(Particle.FLAME, middle, 4, spread, spread, spread, 0.03);
-            world.spawnParticle(Particle.DUST, middle, 2, spread * 0.4, spread * 0.4, spread * 0.4, dust(HOT, 1.8));
+            world.spawnParticle(Particle.FLAME, middle, 4, spread, FLAT * 0.4, spread, 0.015);
+            world.spawnParticle(Particle.DUST, middle, 2, spread * 0.4, FLAT * 0.2, spread * 0.4, dust(HOT, 1.4));
             // two strands coiled around it
             for (int i = 0; i < 2; i++) {
                 double a = d * 1.1 - age * 0.6 + i * Math.PI;
                 world.spawnParticle(Particle.DUST, middle.clone().add(side.clone().multiply(Math.cos(a) * r))
-                        .add(up.clone().multiply(Math.sin(a) * r)), 1, dust(i == 0 ? EMBER : DEEP, 1.6));
+                        .add(up.clone().multiply(Math.sin(a) * FLAT)), 1, dust(i == 0 ? EMBER : DEEP, 1.3));
             }
         }
-        Location tip = start.clone().add(ahead.clone().multiply(length));
+        Location tip = lowered(start.clone().add(ahead.clone().multiply(length)));
         double r = beamRadius(length) * 0.5;
-        world.spawnParticle(Particle.FLAME, tip, 18, r, r, r, 0.1);
-        world.spawnParticle(Particle.LAVA, tip, 3, r, r, r);
-        world.spawnParticle(Particle.LARGE_SMOKE, tip, 5, r, r, r, 0.04);
+        world.spawnParticle(Particle.FLAME, tip, 14, r, FLAT * 0.4, r, 0.03);
+        if (age % 4 == 0) world.spawnParticle(Particle.LAVA, tip, 1, r, 0, r);
+    }
+
+    /** The beam is drawn at knee height, or just above the ground if that is higher, so that nobody is hidden behind it. */
+    private static Location lowered(Location at) {
+        RayTraceResult floor = at.getWorld().rayTraceBlocks(at, new Vector(0, -1, 0), LOWER + FLAT, FluidCollisionMode.NEVER, true);
+        double room = floor == null ? LOWER : at.getY() - floor.getHitPosition().getY() - FLAT;
+        return at.subtract(0, Math.clamp(room, 0, LOWER), 0);
     }
 
     /** Nothing but the void and /kill hurts the player while their beam is burning. */

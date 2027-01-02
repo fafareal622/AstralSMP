@@ -40,7 +40,7 @@ public class GodArmor {
         ItemStack item = new ItemStack(piece.material);
         ItemMeta meta = item.getItemMeta();
         meta.displayName(Text.fade(piece.display, 0x3DF5FF, 0xFF4FD8));
-        meta.lore(List.of(Text.grey("Full set: Special"), Text.grey("Use it with ").append(Text.typed("/ability quaternary"))));
+        meta.lore(List.of(Text.grey("Full set: Special"), Text.grey("Use it with ").append(Text.typed("/astral ability quaternary"))));
         meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, piece.name());
         item.setItemMeta(meta);
         return item;

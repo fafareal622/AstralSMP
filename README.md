@@ -55,7 +55,7 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 | Colour | Ember Wave | Ignition Burst |
 | --- | --- | --- |
 | White | 4 blocks, 40° wide, 1 heart, 4 seconds of fire | After a 2.5 second vortex, a 7x7 burst that knocks back like Knockback III and sets fire that burns three times as hard for 4 seconds |
-| Orange | 6 blocks, 60° wide, 2½ hearts, 6 seconds of fire | A 12 block beam for 4 seconds. You can't move or be hurt. Each second it deals 1 heart that can't be reduced, stuns for 1.5 seconds and sets fire for 3. Stunned players can still be hurt by anyone, and can eat |
+| Orange | 6 blocks, 60° wide, 2½ hearts, 6 seconds of fire | A 12 block beam for 4 seconds, drawn at knee height so that it hides nobody. You can't move or be hurt. Each second it deals 1 heart that can't be reduced, stuns for 1.5 seconds and sets fire for 3. Stunned players can still be hurt by anyone, and can eat |
 | Red | 8 blocks, 80° wide, 4 hearts, 8 seconds of fire | Fills half of the small bar |
 
 ### Blood
@@ -91,12 +91,12 @@ Abilities recharge faster with more stardust:
 
 ## God armor
 
-The **God Helmet**, **God Chestplate**, **God Leggings** and **God Boots** are netherite armor that only admins can hand out, with `/astral giveitem`. Wear all four and use `/ability quaternary` for its **Special**:
+The **God Helmet**, **God Chestplate**, **God Leggings** and **God Boots** are netherite armor that only admins can hand out, with `/astral giveitem`. Wear all four and use `/astral ability quaternary` for its **Special**:
 
-- For 8 seconds, time runs five times slower for everything in the 20x20 area around you, up to 10 blocks above and below: mobs, other players, arrows, fireballs, falling blocks, TNT and dropped items. Walking, jumping, falling, attacking and mining are all slowed.
+- For 8 seconds, time runs five times slower for everything inside the clear, rippling ball around you, which reaches 10 blocks in every direction: mobs, other players, arrows, fireballs, falling blocks, TNT and dropped items. Walking, jumping, falling, attacking and mining are all slowed.
 - You keep your speed, and so do what you ride, what you shoot and anyone else whose Special is on. Players in creative mode aren't slowed.
 - You leave neon afterimages behind wherever you go, each in the pose you had there.
-- A wave in the same colours runs out to the edge of the area and back in at the end, and your hits burst into sparks.
+- A wave in the same colours runs out over the ground to the edge of the area and back in at the end, and your hits burst into sparks.
 - It ends early if you take a piece off. The cooldown is 60 seconds from when you use it.
 
 Star abilities of slowed players still work at full speed, and so does swimming.
@@ -118,7 +118,7 @@ Players who fight are in combat for 15 seconds after the last hit. Crossed sword
 | Blocked in combat | Ender pearls, chorus fruit, elytra, Riptide, flying, teleports, portals, commands, ender chests, totems, building, changing star | Elytra, flying, teleports, commands, changing star |
 | Leaving in combat | Dying on the spot, telling everyone, whether lost connections and kicks count, extra stardust dropped, and a ban of 5 minutes to 7 days | Dying, telling everyone, lost connections |
 
-Admins can always use commands, and everyone can always use `/ability`. The other commands everyone can still use are `allowed-commands` in `plugins/AstralSMP/combat.yml`. Stopping the server never punishes anyone.
+Admins can always use commands. The commands everyone can still use are `allowed-commands` in `plugins/AstralSMP/combat.yml`. Stopping the server never punishes anyone.
 
 ### Item cooldowns
 
@@ -139,7 +139,7 @@ A death caused by a star names the player and the ability, such as "Steve was bo
 | `/astral withdraw [amount]` | Turn stored stardust into items |
 | `/astral trust <add\|remove\|list> [player]` | Choose who your Hot Bath heals and who Heart Accumulation gives hearts to. Players are told when you trust them, but not when you stop |
 | `/astral ability <primary\|secondary\|tertiary>` | Use an ability without the keybind |
-| `/ability quaternary` | Use the ability of a special item, for now the God armor |
+| `/astral ability quaternary` | Use the ability of a special item, for now the God armor |
 | `/astral recipe` | Look at the crafting recipes |
 | `/astral start` | Admin: give a star to everyone online without one. Later joiners get theirs automatically |
 | `/astral set <player> <star>` | Admin: set an online player's star to `ocean`, `velocity`, `void`, `fire` or `blood` |

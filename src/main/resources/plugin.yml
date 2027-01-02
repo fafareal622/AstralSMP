@@ -6,9 +6,6 @@ commands:
   astral:
     description: Astral SMP stars
     usage: /astral <command>
-  ability:
-    description: Use the ability of a special item
-    usage: /ability quaternary
 permissions:
   astral.admin:
     default: op

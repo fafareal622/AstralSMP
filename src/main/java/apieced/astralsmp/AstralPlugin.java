@@ -69,9 +69,6 @@ public class AstralPlugin extends JavaPlugin {
         AstralCommand command = new AstralCommand(this);
         getCommand("astral").setExecutor(command);
         getCommand("astral").setTabCompleter(command);
-        AbilityCommand ability = new AbilityCommand(this);
-        getCommand("ability").setExecutor(ability);
-        getCommand("ability").setTabCompleter(ability);
         getServer().getScheduler().runTaskTimer(this, () -> {
             combatTag.tick(getServer().getCurrentTick());
             stars.tick();

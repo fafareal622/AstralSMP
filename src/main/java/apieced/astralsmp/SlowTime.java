@@ -28,6 +28,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
 import java.util.HashMap;
@@ -39,7 +40,7 @@ import java.util.UUID;
 
 /** Time runs five times slower for everything near someone whose {@link Special} is on, apart from themselves. */
 public class SlowTime implements Listener {
-    /** Blocks in every direction, so a 20x20 square. */
+    /** Blocks in every direction from the middle of the wearer. Must match ball.glsl. */
     static final double REACH = 10;
     private static final int SLOWER = 5;
     /** The fastest someone can glide, in blocks a tick. */
@@ -85,8 +86,8 @@ public class SlowTime implements Listener {
         if (wearers.isEmpty() && slowed.isEmpty()) return;
         Set<UUID> near = new HashSet<>();
         for (Player wearer : wearers) {
-            for (Entity e : wearer.getNearbyEntities(REACH, REACH, REACH)) {
-                if (!affects(e) || !near.add(e.getUniqueId())) continue;
+            for (Entity e : wearer.getNearbyEntities(REACH, REACH + 1, REACH)) {
+                if (!inside(wearer, e) || !affects(e) || !near.add(e.getUniqueId())) continue;
                 Slowed s = slowed.get(e.getUniqueId());
                 if (s == null) catchIt(e);
                 else if (s.flight != null) fly(s);
@@ -98,6 +99,15 @@ public class SlowTime implements Listener {
             release(entry.getValue());
             return true;
         });
+    }
+
+    /** Whether any part of it is in the ball around the wearer. */
+    private static boolean inside(Player wearer, Entity e) {
+        Vector middle = Bubble.around(wearer).toVector();
+        BoundingBox box = e.getBoundingBox();
+        Vector nearest = new Vector(Math.clamp(middle.getX(), box.getMinX(), box.getMaxX()),
+                Math.clamp(middle.getY(), box.getMinY(), box.getMaxY()), Math.clamp(middle.getZ(), box.getMinZ(), box.getMaxZ()));
+        return nearest.distanceSquared(middle) <= REACH * REACH;
     }
 
     /** Everyone whose own Special is on keeps their speed, and so do what they ride and what they shoot. */
@@ -215,9 +225,7 @@ public class SlowTime implements Listener {
     public void onLaunch(ProjectileLaunchEvent event) {
         Projectile shot = event.getEntity();
         for (Player wearer : wearers) {
-            if (wearer.getWorld() != shot.getWorld()) continue;
-            Vector away = shot.getLocation().toVector().subtract(wearer.getLocation().toVector());
-            if (Math.abs(away.getX()) > REACH || Math.abs(away.getY()) > REACH || Math.abs(away.getZ()) > REACH) continue;
+            if (wearer.getWorld() != shot.getWorld() || !inside(wearer, shot)) continue;
             if (affects(shot) && !slowed.containsKey(shot.getUniqueId())) catchIt(shot);
             return;
         }
