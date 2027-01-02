@@ -25,7 +25,9 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.ItemMergeEvent;
 import org.bukkit.event.inventory.InventoryPickupItemEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
@@ -45,9 +47,9 @@ public class Ritual implements Listener {
    private static final DustOptions WISP = new DustOptions(Color.fromRGB(0xD9A8FF), 1.2F);
    private static final DustOptions GLINT = new DustOptions(Color.fromRGB(0xFFFFFF), 0.8F);
 
-   private static final SkyLine LIGHT = new SkyLine(0.5, 256), STRAND = new SkyLine(0.6, 64);
-   /** Ticks each particle of the light lasts, and how many points of a strand make one turn. */
-   private static final int GLOW = 60, TURN = 28;
+   private static final SkyLine LIGHT = new SkyLine(0.5, 256);
+   /** Ticks each particle of the light lasts. */
+   private static final int GLOW = 60;
 
    private final AstralPlugin plugin;
    private final NamespacedKey reward;
@@ -118,6 +120,14 @@ public class Ritual implements Listener {
    @EventHandler(ignoreCancelled = true)
    public void onHopper(InventoryPickupItemEvent event) {
       if (this.isReward(event.getItem())) {
+         event.setCancelled(true);
+      }
+   }
+
+   /** The rockets of a ritual are only there to look at. */
+   @EventHandler(priority = EventPriority.LOWEST)
+   public void onRocket(EntityDamageByEntityEvent event) {
+      if (event.getDamager().getScoreboardTags().contains(RitualSparks.ROCKET)) {
          event.setCancelled(true);
       }
    }
@@ -315,8 +325,8 @@ public class Ritual implements Listener {
    }
 
    /**
-    * A column of light with nine coloured strands winding up around it. Every tick sends one point in
-    * each GLOW of them, and each particle climbs until it goes out, just as its point's turn comes again.
+    * A column of light in nine colours inside the beam, which can still be seen from very far away. Every tick sends
+    * one point in each GLOW, and each particle climbs until it goes out, just as its point's turn comes again.
     */
    private void beam(Session s) {
       Location base = s.beacon.getLocation().add(0.5, 1.0, 0.5);
@@ -325,13 +335,7 @@ public class Ritual implements Listener {
       for (int k = due; k < LIGHT.points(); k += GLOW) {
          int color = k % ORES.length;
          double a = color * Math.PI * 2.0 / ORES.length + s.age * 0.04;
-         glow(around(base, a, 0.25, LIGHT.height(k)), around(base, a + 1.2, 0.25, LIGHT.height(k + 4)), ORES[color]);
-      }
-
-      for (int k = due; k < STRAND.points(); k += GLOW) {
-         for (int i = 0; i < ORES.length; i++) {
-            glow(this.strandSpot(base, s, i, k), this.strandSpot(base, s, i, k + 2), ORES[i]);
-         }
+         glow(around(base, a, 0.25, LIGHT.height(k)), around(base, a, 0.25, LIGHT.height(k + 4)), ORES[color]);
       }
 
       if (s.age % 80 == 0) {
@@ -384,12 +388,6 @@ public class Ritual implements Listener {
       }
 
       return found;
-   }
-
-   private Location strandSpot(Location base, Session s, int strand, int point) {
-      double up = STRAND.height(point);
-      double a = strand * Math.PI * 2.0 / ORES.length + point * Math.PI * 2.0 / TURN + s.age * 0.004;
-      return around(base, a, 1.5 + up * 0.01, up); // wider higher up, so it can still be made out
    }
 
    private static Location around(Location base, double angle, double radius, double up) {

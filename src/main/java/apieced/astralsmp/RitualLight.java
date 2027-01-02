@@ -90,8 +90,14 @@ final class RitualLight {
             d.setTeleportDuration(STEP + 1);
             d.setInterpolationDuration(STEP + 1);
             d.setTransformation(shape(i));
+            d.setGlowing(true); // outlined in its own colour
+            d.setGlowColorOverride(oreAt(i).color);
             d.addScoreboardTag(Combat.GHOST);
         });
+    }
+
+    private Ore oreAt(int i) {
+        return RitualSparks.ore(beacon, (BASE[i][1] + 1) * 3 + BASE[i][0] + 1);
     }
 
     private void enter(int phase, int age) {
@@ -175,7 +181,9 @@ final class RitualLight {
         for (int i = 0; i < ores.size(); i++) {
             BlockDisplay d = ores.get(i);
             if (!d.isValid()) continue;
-            d.teleport(spot(i));
+            Location spot = spot(i);
+            d.teleport(spot);
+            if (phase != CLOSING && (risen / STEP + i) % 3 == 0) RitualSparks.own(oreAt(i), spot, 1, 0.12);
             d.setInterpolationDelay(0);
             d.setTransformation(shape(i));
         }

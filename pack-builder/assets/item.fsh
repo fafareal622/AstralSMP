@@ -401,21 +401,6 @@ void lay(inout vec4 under, vec3 color, float solid) {
     under = vec4(color * solid, solid) + under * (1.0 - solid);
 }
 
-/** Nine threads of light winding up around the beam, each in the colour of one ore, where the ray meets their cylinder. */
-void threads(inout vec4 under, vec3 at, float radius, float pixel, float facing, float strength, float heat) {
-    float u = atan(at.z, at.x) / TAU * 9.0 + at.y * 1.15 - turns(60.0) * 9.0;
-    float n = round(u);
-    float off = abs(u - n) / 9.0 * TAU * radius * 0.62;                  // in blocks, across the thread
-    float width = max(0.030, pixel * 0.8);
-    float bead = 0.65 + 0.35 * sin((at.y * 0.55 - turns(900.0)) * TAU + n * TAU * 4.0 / 9.0);
-    vec3 ore = oreColor(n);
-    float line = exp(-off * off / (width * width)) * 0.030 / width;
-    float haze = exp(-off * off / 0.018) * 0.38;
-    float show = strength * smoothstep(0.0, 0.35, facing) * bead;
-    lay(under, ore + 0.12, haze * show);
-    lay(under, mix(ore, vec3(1.0), 0.40 + 0.25 * heat), line * show * 1.3);
-}
-
 void drawLight() {
     int phase = int(ballPhase.x + 0.5);
     float age = phaseAge();
@@ -437,10 +422,9 @@ void drawLight() {
     float top = phase == 1 ? 0.45 * fired * fired + 2.0 * fired : 1.0e4;    // how high the light has come
     float thread = phase == 1 ? smoothstep(4.0, 30.0, age) * (1.0 - smoothstep(30.0, 34.0, age)) : 0.0;
     float breath = sin(turns(300.0) * TAU);
-    float core = (0.335 + 0.012 * breath + 0.10 * charge + 0.30 * flash) * (0.25 + 0.75 * life);
+    float core = (0.385 + 0.014 * breath + 0.10 * charge + 0.30 * flash) * (0.25 + 0.75 * life);
     if (phase == 1) core *= 1.0 + 0.9 * exp(-fired / 6.0);
     core *= max(1.0, distance_ / 85.0);                                  // Minecraft widens its own beam far away. This hides it
-    float around_ = mix(0.95, 0.66, charge) + 0.25 * flash + (1.0 - life) * 0.5;
 
     float y = close.y;
     float head = smoothstep(top + 2.0, top - 6.0, y) * smoothstep(-0.15, 0.10, y);
@@ -460,24 +444,13 @@ void drawLight() {
     // The colours climb, and wind around the beam as they do
     float climb = y * 0.22 - turns(200.0) * 9.0;
 
-    // Behind it: the far side of the threads
-    float half_ = around_ * around_ - line * line;
-    float back = 0.0, front = 0.0, side = 0.0;
-    if (half_ > 0.0) {
-        side = sqrt(half_) / around_;
-        back = along + sqrt(half_) / flat_;
-        front = along - sqrt(half_) / flat_;
-        vec3 at = from + ray * back;
-        if (back > 0.0 && at.y > 0.0 && at.y < top) threads(color, at, around_, pixel, side, 0.55 * life, charge + flash);
-    }
-
     // The glow around it
     float out_ = max(miss - core, 0.0);
     float edge = 1.0 - smoothstep(1.05, 1.46, miss);
     float wave = 0.5 + 0.5 * sin((y * 0.11 - turns(400.0)) * TAU + 2.0 * sin((y * 0.037 - turns(150.0)) * TAU));
     vec3 tint = oreColor(climb + 0.6 + miss * 1.5);
     tint = mix(tint, vec3(dot(tint, vec3(0.333))) + tint * 0.5 + 0.10, 0.25) + 0.05;
-    float glow = (0.50 * exp(-out_ * 7.0) + (0.13 + 0.09 * wave) * exp(-out_ * 2.3)) * edge;
+    float glow = (0.60 * exp(-out_ * 6.0) + (0.17 + 0.11 * wave) * exp(-out_ * 2.1)) * edge;
     glow *= 1.0 + 0.9 * charge + 2.2 * flare + 2.5 * flash;
     lay(color, mix(tint, vec3(1.0), clamp(flare * 0.35 + flash * 0.7 + charge * 0.05, 0.0, 0.9)), min(glow, 0.9) * head * life);
 
@@ -507,12 +480,6 @@ void drawLight() {
         float width = max(0.035, pixel);
         float reach = smoothstep(age * 0.30, age * 0.30 - 2.0, y) * smoothstep(-0.1, 0.1, y);
         lay(color, vec3(1.0, 0.98, 0.93), (exp(-miss * miss / (width * width)) + 0.30 * exp(-miss * 6.0)) * thread * reach * edge);
-    }
-
-    // In front of it: the near side of the threads
-    if (half_ > 0.0 && front > 0.0) {
-        vec3 at = from + ray * front;
-        if (at.y > 0.0 && at.y < top) threads(color, at, around_, pixel, side, life, charge + flash);
     }
 
     // See-through parts end at their far side, or at the ground, so that what is behind them stays visible
