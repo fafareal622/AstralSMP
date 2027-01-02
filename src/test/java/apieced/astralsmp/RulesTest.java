@@ -295,6 +295,15 @@ class RulesTest {
     }
 
     @Test
+    void wispsSwoopAroundTheFront() {
+        Vector from = new Vector(0, 0, -1.7); // behind someone who faces +z, which is yaw 0
+        assertEquals(0, Shadows.swoop(from, 0, 1, 0).distance(from), 1e-9);
+        assertTrue(Shadows.swoop(from, 0, 1, 0.7).getZ() > 0.5); // in front of them
+        assertTrue(Shadows.swoop(from, 0, 1, 1).length() < 0.4); // and into the chest
+        assertEquals(Shadows.swoop(from, 0, 1, 0.5).getX(), -Shadows.swoop(from, 0, -1, 0.5).getX(), 1e-9);
+    }
+
+    @Test
     void bubbleTintSaysWhenItBegan() {
         for (int tick : new int[]{0, 63, 64, 4095, 4096, 12345, 23999}) {
             for (boolean closing : new boolean[]{false, true}) {

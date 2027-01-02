@@ -23,6 +23,9 @@ import java.util.function.Consumer;
 /** Shadow Swarm and the three stages of Gravitational Burst. */
 public class Shadows implements Listener {
     private static final int SWARM_TICKS = 300, FREEZE_TICKS = 100, HOLE_TICKS = 120;
+    /** A wisp bites this often. It spends the last ticks before that swooping in, and the first after it tearing out behind. */
+    private static final int BITE_EVERY = 20, SWOOP_TICKS = 8, TEAR_TICKS = 4;
+    private static final double BITE_DAMAGE = 2;
     private static final double WISP_DISTANCE = 1.7, COSMIC_RADIUS = 6, HOLE_RADIUS = 8;
     private static final Color GREY = Color.fromRGB(0x6E6E78);
 
@@ -30,7 +33,7 @@ public class Shadows implements Listener {
     private final Combat combat;
     private final VoidFx fx;
     private final Consumer<UUID> reward;
-    private final List<Wisp> wisps = new ArrayList<>();
+    private final List<Wisp> wisps = new ArrayList<>(), biting = new ArrayList<>();
     private final Map<UUID, Field> fields = new HashMap<>();
     private final Map<UUID, Frozen> frozen = new HashMap<>();
     private final List<Hole> holes = new ArrayList<>();
@@ -42,6 +45,8 @@ public class Shadows implements Listener {
         Interaction hitbox;
         ItemDisplay body;
         int age, slot;
+        Vector from; // where it began to swoop, seen from the chest it is heading for. Null if it isn't swooping
+        int tearing; // ticks left of flying out of their back
     }
 
     private static class Field {
@@ -164,16 +169,42 @@ public class Shadows implements Listener {
         Vector behind = new Vector(Math.sin(yaw), 0, -Math.cos(yaw)).rotateAroundY((w.slot - 1) * 1.2);
         Location goal = victim.getLocation().add(behind.multiply(WISP_DISTANCE))
                 .add(0, 1.2 + Math.sin(w.age * 0.12 + w.slot * 2) * 0.3, 0);
-        Location here = w.body.getLocation();
-        if (here.distanceSquared(goal) < 144) {
-            goal = here.clone().add(goal.toVector().subtract(here.toVector()).multiply(0.09));
+        Location here = w.body.getLocation(), chest = victim.getLocation().add(0, victim.getHeight() * 0.6, 0);
+        int swoop = w.age % BITE_EVERY - (BITE_EVERY - SWOOP_TICKS);
+        if (swoop == 0 && isTurnOf(w) && Combat.targetable(victim)) {
+            w.from = here.toVector().subtract(chest.toVector());
+            look(w, "wisp_bite", 1.1f, SWOOP_TICKS);
+            solid(w, false);
+            here.getWorld().playSound(here, Sound.ENTITY_VEX_CHARGE, 0.8f, 0.8f);
+        }
+        if (w.from != null) {
+            boolean there = w.age % BITE_EVERY == 0;
+            goal = chest.add(swoop(w.from, yaw, w.slot == 2 ? -1 : 1, there ? 1 : (double) swoop / SWOOP_TICKS));
+            if (there) {
+                w.from = null;
+                w.tearing = TEAR_TICKS;
+                biting.add(w);
+            }
+        } else if (here.distanceSquared(goal) < 144) {
+            goal = here.clone().add(goal.toVector().subtract(here.toVector()).multiply(w.tearing > 0 ? 0.35 : 0.09));
+            if (w.tearing > 0 && --w.tearing == 0) {
+                look(w, "wisp", 0.8f, 6);
+                solid(w, true);
+            }
         }
         goal.setYaw(0);
         goal.setPitch(0);
         w.body.teleport(goal);
         w.hitbox.teleport(goal.clone().add(0, -0.4, 0));
         World world = goal.getWorld();
-        world.spawnParticle(Particle.DUST, goal, 4, 0.15, 0.15, 0.15, new Particle.DustOptions(VoidFx.BLACK, 1.3f));
+        // not over its teeth
+        if (w.from == null) world.spawnParticle(Particle.DUST, goal, 4, 0.15, 0.15, 0.15, new Particle.DustOptions(VoidFx.BLACK, 1.3f));
+        if (w.from != null || w.tearing > 0) {
+            for (int i = 0; i < 3; i++) { // a streak behind it
+                Location at = here.clone().subtract(goal.toVector().subtract(here.toVector()).multiply(i / 2.0));
+                world.spawnParticle(Particle.DUST, at, 2, 0.06, 0.06, 0.06, new Particle.DustOptions(i == 1 ? VoidFx.LILAC : VoidFx.VIOLET, 1.1f));
+            }
+        }
         if (w.age % 4 == 0) {
             world.spawnParticle(Particle.DUST, goal, 2, 0.25, 0.25, 0.25, new Particle.DustOptions(VoidFx.VIOLET, 0.9f));
             world.spawnParticle(Particle.SCULK_SOUL, goal, 1, 0.1, 0.1, 0.1, 0.01);
@@ -183,6 +214,67 @@ public class Shadows implements Listener {
         Combat.effect(victim, PotionEffectType.GLOWING, 10, 0);
         fx.watched(victim);
         return false;
+    }
+
+    /** The wisps that are left take turns, so that there is one bite each time however many they are. */
+    private boolean isTurnOf(Wisp w) {
+        List<Wisp> swarm = wisps.stream().filter(o -> o.owner.equals(w.owner) && o.victim.equals(w.victim)).toList();
+        return swarm.get(w.age / BITE_EVERY % swarm.size()) == w;
+    }
+
+    /**
+     * The way from behind someone around their side and into their chest from the front, so that they see it coming.
+     * All of it is seen from the chest. Time runs from 0 to 1.
+     */
+    static Vector swoop(Vector from, double yaw, int side, double time) {
+        double t = Math.pow(time, 1.5); // faster and faster
+        Vector ahead = new Vector(-Math.sin(yaw), 0, Math.cos(yaw)), beside = new Vector(Math.cos(yaw), 0, Math.sin(yaw));
+        Vector bend = ahead.clone().multiply(2.2).add(beside.multiply(2.6 * side)).setY(0.8);
+        return from.clone().multiply((1 - t) * (1 - t)).add(bend.multiply(2 * t * (1 - t))).add(ahead.multiply(0.35 * t * t));
+    }
+
+    private void look(Wisp w, String model, float scale, int ticks) {
+        w.body.setItemStack(item(model, Material.WITHER_SKELETON_SKULL));
+        w.body.setInterpolationDelay(0);
+        w.body.setInterpolationDuration(ticks);
+        w.body.setTransformation(size(scale, 0));
+    }
+
+    /** While it bites nobody can hit it, as it would get in the way of hits on whoever it is biting. */
+    private static void solid(Wisp w, boolean solid) {
+        w.hitbox.setInteractionWidth(solid ? 0.8f : 0);
+        w.hitbox.setInteractionHeight(solid ? 0.8f : 0);
+    }
+
+    private void bite(Wisp w) {
+        Player victim = Bukkit.getPlayer(w.victim);
+        if (victim == null || !Combat.targetable(victim)) return;
+        World world = victim.getWorld();
+        double yaw = Math.toRadians(victim.getLocation().getYaw());
+        Vector ahead = new Vector(-Math.sin(yaw), 0, Math.cos(yaw)), beside = new Vector(Math.cos(yaw), 0, Math.sin(yaw));
+        Location chest = victim.getLocation().add(0, victim.getHeight() * 0.6, 0);
+        // three claw marks across the chest
+        for (int mark = -1; mark <= 1; mark++) {
+            for (int i = -4; i <= 4; i++) {
+                Location at = chest.clone().add(ahead.clone().multiply(0.4))
+                        .add(beside.clone().multiply(i * 0.09 + mark * 0.16)).add(0, i * 0.1 - mark * 0.1, 0);
+                world.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0,
+                        new Particle.DustOptions(Math.abs(i) == 4 ? VoidFx.VIOLET : VoidFx.LILAC, Math.abs(i) == 4 ? 0.6f : 0.9f));
+            }
+        }
+        // and what it tore out of them, flying off behind them with it
+        for (int i = 0; i < 10; i++) {
+            Location to = chest.clone().subtract(ahead.clone().multiply(1.4 + Math.random()))
+                    .add(Vector.getRandom().subtract(new Vector(0.5, 0.3, 0.5)).multiply(1.4));
+            world.spawnParticle(Particle.TRAIL, chest, 1, 0.1, 0.2, 0.1, 0,
+                    new Particle.Trail(to, i % 2 == 0 ? VoidFx.VIOLET : VoidFx.LILAC, 10 + i));
+        }
+        world.spawnParticle(Particle.DAMAGE_INDICATOR, chest, 3, 0.15, 0.1, 0.15, 0.15);
+        // behind them, as souls in front of their eyes would hide everything
+        world.spawnParticle(Particle.SCULK_SOUL, chest.clone().subtract(ahead.clone().multiply(1.1)), 5, 0.2, 0.3, 0.2, 0.03);
+        world.playSound(chest, Sound.ENTITY_PHANTOM_BITE, 1f, 0.8f);
+        world.playSound(chest, Sound.PARTICLE_SOUL_ESCAPE, 1.5f, 1.2f);
+        force(victim, w.owner, BITE_DAMAGE, DamageType.STARVE, Blow.SHADOW_SWARM);
     }
 
     private void remove(Wisp w) {
@@ -468,6 +560,10 @@ public class Shadows implements Listener {
 
     public void tick(int now) {
         wisps.removeIf(this::drift);
+        // Only now, as a death changes the list of wisps
+        List<Wisp> bites = List.copyOf(biting);
+        biting.clear();
+        bites.forEach(this::bite);
         fields.entrySet().removeIf(entry -> {
             Player p = Bukkit.getPlayer(entry.getKey());
             if (p == null || p.isDead() || now >= entry.getValue().until) {

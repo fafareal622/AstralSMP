@@ -33,7 +33,7 @@ Every star has a **primary** ability (swap hands key, `F` by default) and a **se
 ### Void
 
 - **Passive:** every third hit (attack cooldown recovered, no damage taken in between) withers the target for 2 seconds and darkens the edges of their screen. It fills your bar by 10% for a player, 2% for a mob. The number under the bar shows how full it is, and a full bar is this star's flow state.
-- **Primary, Shadow Swarm:** three wisps haunt the player within 10 blocks nearest your crosshair for 15 seconds. The target glows, and their whole view throbs in time with a heartbeat. They drift behind their target. Whoever destroys one takes 1.5 hearts, and you gain 10%.
+- **Primary, Shadow Swarm:** three wisps haunt the player within 10 blocks nearest your crosshair for 15 seconds. The target glows, and their whole view throbs in time with a heartbeat. Once a second one of them swoops around its target and bites through their chest for 1 heart, which armor doesn't reduce. The wisps that are left take turns, so it goes on until all three are gone. Otherwise they drift behind their target. Whoever destroys one takes 1.5 hearts, and you gain 10%.
 - **Secondary, Gravitational Burst:** depends on your bar.
 
 | Bar | Effect | Uses | Cooldown (shining / lighted / dying) |

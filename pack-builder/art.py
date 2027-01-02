@@ -373,7 +373,7 @@ def summoner(f):
         for x, y in ((8+i, 6), (8, 6+i)): img.putpixel((x, y), (255,255,255,255) if abs(i) < 2 else (255,216,120,255))
     return img
 
-def wisp(f):
+def wisp(f, bite=False):
     rows = ["",
             ".....pppppp.....",
             "...ppIIIIIIpp...",
@@ -390,9 +390,17 @@ def wisp(f):
             "......ppIIIp....",
             ".........pIp....",
             "..........p....."]
+    if bite:                                           # angry eyes and an open mouth full of teeth
+        rows[5:12] = [".pwwIIIIIIIIwwp.",
+                      ".pIwwwIIIIwwwIp.",
+                      ".pIIvwIIIIwvIIp.",
+                      ".pIIIIIIIIIIIIp.",
+                      "..pwmwmwwmwmwp..",
+                      "..pmmmmmmmmmmp..",
+                      "...pwmwmmwmwp..."]
     sway = (0, 1, 0, -1)[f]                            # only the tail
     rows = [row if y < 12 or not row else ("." + row[:-1] if sway > 0 else row[1:] + "." if sway < 0 else row) for y, row in enumerate(rows)]
-    return drawn(rows, {"p": (116,70,190), "I": (18,10,32), "s": (52,32,86), "w": (255,255,255), "v": (196,150,255)})
+    return drawn(rows, {"p": (116,70,190), "I": (18,10,32), "s": (52,32,86), "w": (255,255,255), "v": (196,150,255), "m": (92,22,110)})
 
 def item(name, frames, frametime=4):
     size = frames[0].width
@@ -1169,7 +1177,7 @@ resized(edges(), 144, 69, "edges", 0xE920)             # drawn as a title
 item("ocean_star", [ocean_star(f) for f in range(4)]); item("velocity_star", [velocity_star(f) for f in range(4)], 3)
 item("void_star", [void_star(f) for f in range(4)], 5); item("blank_star", [blank_star()]); item("fire_star", [fire_star(f) for f in range(4)], 4)
 item("stardust", [stardust(f) for f in range(4)], 5); item("stardust_summoner", [summoner(f) for f in range(4)], 5)
-item("blood_star", [blood_star(f) for f in range(4)], 5); item("wisp", [wisp(f) for f in range(4)], 4); black_hole(); ghost(); area_bubble()
+item("blood_star", [blood_star(f) for f in range(4)], 5); item("wisp", [wisp(f) for f in range(4)], 4); item("wisp_bite", [wisp(f, True) for f in range(4)], 2); black_hole(); ghost(); area_bubble()
 
 # The mark starts level with the top of the hotbar, and the numbers stand in the middle of it
 add("combat_mark", [combat_mark(l) for l in range(MARK_LEVELS+1)], 7, -43, 0xED60)
