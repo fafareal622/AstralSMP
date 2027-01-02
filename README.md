@@ -198,7 +198,7 @@ The plugin is saved as `target/AstralSMP.jar`. Copy it into your server's `plugi
 
 ### 3. Build the resource pack
 
-The Minecraft 26.3 pack draws the bars, cooldowns and white flash. The bars sit above the held item name and stay clear of all other text. The pack replaces Minecraft's text shader with the same one plus a few lines that draw the flow state glow; all other text is drawn as usual. To play without it, set `use-resource-pack: false` in the config for a plain text bar.
+The pack works on Minecraft 1.21.11 to 26.3. To let players on versions older than 26.3 join, the server needs ViaVersion and ViaBackwards. The pack draws the bars, cooldowns and white flash. The bars sit above the held item name and stay clear of all other text. The pack replaces Minecraft's text shader with each version's own plus a few lines that draw the flow state glow; all other text is drawn as usual. To play without it, set `use-resource-pack: false` in the config for a plain text bar.
 
 The heartbeat's zoom needs **FOV Effects** (Options > Accessibility) above 0%, which it is by default.
 

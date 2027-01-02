@@ -1,39 +1,33 @@
 #version 330
-#extension GL_ARB_separate_shader_objects : require
 
 #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
-#include <minecraft:fog.glsl>
-#include <minecraft:sample_lightmap.glsl>
+#moj_import <minecraft:fog.glsl>
+#moj_import <minecraft:sample_lightmap.glsl>
 #endif
 
-#include <minecraft:dynamictransforms.glsl>
-#include <minecraft:projection.glsl>
+#moj_import <minecraft:dynamictransforms.glsl>
+#moj_import <minecraft:projection.glsl>
 
-layout(location = 0) in vec3 Position;
-layout(location = 1) in vec4 Color;
-layout(location = 2) in vec2 UV0;
+in vec3 Position;
+in vec4 Color;
+in vec2 UV0;
 #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
-layout(location = 3) in ivec2 UV2;
+in ivec2 UV2;
 #endif
 
 #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
 uniform sampler2D Sampler2;
-layout(location = 0) out float sphericalVertexDistance;
-layout(location = 1) out float cylindricalVertexDistance;
+out float sphericalVertexDistance;
+out float cylindricalVertexDistance;
 #endif
 
-layout(location = 2) out vec4 vertexColor;
-layout(location = 3) out vec2 texCoord0;
+out vec4 vertexColor;
+out vec2 texCoord0;
 
 #ifdef IS_GUI
-layout(location = 4) out vec3 darkEdges; // -1 to 1 across the screen, then how dark its edges are from 0 to 1
+out vec3 darkEdges; // -1 to 1 across the screen, then how dark its edges are from 0 to 1
 
-// AstralSMP: the dark screen edges are a title in a colour that no other text uses. Its blue says how dark they
-// are, from 16 to 116 (see VoidFx.java)
-float edgeDarkness() {
-    ivec3 c = ivec3(round(Color.rgb * 255.0));
-    return c.r == 7 && c.g == 3 && c.b >= 16 && c.b <= 116 ? float(c.b - 16) / 100.0 : -1.0;
-}
+//!darkness
 #endif
 
 void main() {

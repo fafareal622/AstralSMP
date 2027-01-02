@@ -19,8 +19,8 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
-/// Resource pack format of Minecraft 26.3.
-const PACK_FORMAT: u32 = 97;
+/// Every Minecraft version the pack is for, and the first and last pack format that its shaders work with.
+const VERSIONS: [(&str, u32, u32); 4] = [("1.21.11", 75, 83), ("26.1", 84, 87), ("26.2", 88, 96), ("26.3", 97, 97)];
 /// How far everything is lifted above where the action bar normally is.
 const RAISE: i32 = 16;
 
@@ -81,9 +81,17 @@ impl Pack {
     fn write_zip(mut self, path: &PathBuf) -> Result<()> {
         let font = json!({ "providers": self.providers });
         self.files.push(("assets/astral/font/bar.json".into(), serde_json::to_vec(&font)?));
-        let meta = json!({"pack": {
-            "description": "Astral SMP Resource Pack for Minecraft 26.3", "min_format": PACK_FORMAT, "max_format": PACK_FORMAT,
-        }});
+        // Each version only reads the shaders in its own folder
+        let overlays: Vec<_> = VERSIONS.iter().map(|(version, min, max)| {
+            json!({ "directory": overlay(version), "min_format": min, "max_format": max })
+        }).collect();
+        let meta = json!({
+            "pack": {
+                "description": "Astral SMP Resource Pack for Minecraft 1.21.11 to 26.3",
+                "min_format": VERSIONS[0].1, "max_format": VERSIONS[VERSIONS.len() - 1].2,
+            },
+            "overlays": { "entries": overlays },
+        });
         self.files.push(("pack.mcmeta".into(), serde_json::to_vec(&meta)?));
 
         let mut zip = ZipWriter::new(File::create(path)?);
@@ -130,17 +138,39 @@ fn add_generated(pack: &mut Pack, folder: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The folder in the pack with the files for one version.
+fn overlay(version: &str) -> String {
+    format!("v{}", version.replace('.', "_"))
+}
+
+/// Adds Minecraft's own text and item shaders, with a few lines that draw the dark screen edges and the smooth ball of
+/// the Void star's black hole. They differ in every version. A line like `//!ball` stands for all of ball.glsl.
+fn add_shaders(pack: &mut Pack, folder: &Path) -> Result<()> {
+    let mut parts = Vec::new();
+    for part in ["ball", "corners", "darkness", "edges"] {
+        parts.push((format!("//!{part}\n"), fs::read_to_string(folder.join(part).with_extension("glsl"))?));
+    }
+    for (version, _, _) in VERSIONS {
+        let mut paths = fs::read_dir(folder.join(version))?.map(|e| e.map(|e| e.path())).collect::<std::io::Result<Vec<_>>>()?;
+        paths.sort();
+        for path in paths {
+            let mut shader = fs::read_to_string(&path)?;
+            for (line, text) in &parts {
+                shader = shader.replace(line, text);
+            }
+            let name = path.file_name().ok_or("a shader without a name")?.to_string_lossy();
+            pack.files.push((format!("{}/assets/minecraft/shaders/core/{name}", overlay(version)), shader.into_bytes()));
+        }
+    }
+    Ok(())
+}
+
 fn build() -> Result<Pack> {
     let mut pack = Pack::default();
     pack.providers.push(spaces()?);
 
     // The bars, screen overlays and item textures are drawn by art.py
-    // Minecraft 26.3's own text shader, with a few lines that draw the dark screen edges
-    pack.files.push(("assets/minecraft/shaders/core/text.vsh".into(), include_bytes!("../assets/text.vsh").to_vec()));
-    pack.files.push(("assets/minecraft/shaders/core/text.fsh".into(), include_bytes!("../assets/text.fsh").to_vec()));
-    // And its item shader, with the smooth ball of the Void star's black hole
-    pack.files.push(("assets/minecraft/shaders/core/item.vsh".into(), include_bytes!("../assets/item.vsh").to_vec()));
-    pack.files.push(("assets/minecraft/shaders/core/item.fsh".into(), include_bytes!("../assets/item.fsh").to_vec()));
+    add_shaders(&mut pack, &Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/shaders"))?;
     add_generated(&mut pack, &Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/generated"))?;
 
     // An ascent of 10 puts the bar where the action bar text is
@@ -231,6 +261,22 @@ fn cooldown_font_supports_both_plugin_formats() {
     for ch in '\u{ED60}'..='\u{ED74}' { assert_eq!(advances[&ch], 23); }
     for ch in '\u{ED80}'..='\u{ED89}' { assert_eq!(advances[&ch], 7); }
     for ch in '\u{ED90}'..='\u{ED92}' { assert_eq!(advances[&ch], 177); }
+}
+
+#[test]
+fn every_version_has_its_shaders() {
+    let pack = build().unwrap();
+    for (version, _, _) in VERSIONS {
+        let folder = format!("{}/", overlay(version));
+        let shaders: Vec<_> = pack.files.iter().filter(|(name, _)| name.starts_with(&folder)).collect();
+        assert_eq!(shaders.len(), 4, "{version}");
+        for (name, bytes) in shaders {
+            let text = std::str::from_utf8(bytes).unwrap();
+            assert!(!text.contains("//!"), "{name} has a part that wasn't filled in");
+        }
+    }
+    // They have to follow each other without a gap
+    for pair in VERSIONS.windows(2) { assert_eq!(pair[0].2 + 1, pair[1].1); }
 }
 
 fn main() -> Result<()> {

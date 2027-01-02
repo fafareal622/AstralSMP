@@ -1,71 +1,3 @@
-#version 330
-#extension GL_ARB_separate_shader_objects : require
-
-#if !defined(OIT) && !defined(GLINT)
-#define ASTRAL_BALL
-#include <minecraft:projection.glsl>
-#endif
-#if defined(GLINT) || defined(ASTRAL_BALL)
-#include <minecraft:globals.glsl>
-#endif
-#include <minecraft:fog.glsl>
-#include <minecraft:dynamictransforms.glsl>
-#include <minecraft:oit.glsl>
-
-uniform sampler2D Sampler0;
-
-#ifdef GLINT
-uniform sampler2D GlintSampler;
-#endif
-
-#ifndef OIT_ALPHA_ONLY
-layout(location = 0) in float sphericalVertexDistance;
-layout(location = 1) in float cylindricalVertexDistance;
-#endif
-layout(location = 2) in vec4 vertexColor;
-#ifndef OIT_ALPHA_ONLY
-layout(location = 3) in vec4 lightMapColor;
-layout(location = 4) in vec4 overlayColor;
-#endif
-layout(location = 5) in vec2 texCoord0;
-#ifdef GLINT
-layout(location = 6) in vec2 texCoordGlint;
-#endif
-
-#ifndef OIT_ALPHA_ONLY
-layout(location = 0) out vec4 fragColor;
-#endif
-
-#ifndef OIT_ALPHA_ONLY
-vec4 calculateFinalColor(vec4 color) {
-    color.rgb = mix(overlayColor.rgb, color.rgb, overlayColor.a);
-    color *= lightMapColor;
-
-    #ifdef GLINT
-    vec4 glintColor = GlintAlpha * texture(GlintSampler, texCoordGlint);// Glint color modulator?
-    // Matches BlendFuntion.GLINT
-    color.rgb += glintColor.rgb * glintColor.rgb;
-    #endif
-
-    #ifdef OIT_ACCUMULATE
-    color = sampleColorForAccumulation(color);
-    vec4 fogColor = vec4(FogColor.rgb * color.a, FogColor.a);
-    #else
-    vec4 fogColor = FogColor;
-    #endif
-
-    return apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, fogColor);
-}
-#endif
-
-#ifdef ASTRAL_BALL
-// AstralSMP: a smooth ball, drawn on a square that faces the camera. See item.vsh
-layout(location = 7) in vec3 ballView;
-layout(location = 8) in vec2 ballAt;
-layout(location = 9) flat in vec3 ballCorner;
-layout(location = 10) flat in vec3 ballCornerAt;
-layout(location = 11) flat in vec3 ballEye;
-
 const float BALL_SIZE = 0.55 / 1.5; // its radius next to half the square. The plain ball inside has a radius of 0.5
 
 float ballHash(vec3 p) {
@@ -135,37 +67,14 @@ void drawBall() {
     vec4 clip = ProjMat * vec4(near > 0.05 ? hit : ballEye + ray * 0.1, 1.0);
     #ifdef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE
     gl_FragDepth = clamp(clip.z / clip.w, 0.0, 1.0);
+    #elif defined(ASTRAL_GUESS_DEPTH)
+    // Before 26.3 nothing says which of the two it is, but the depth the game gave the square does
+    vec4 square = ProjMat * vec4(ballView, 1.0);
+    float plain = square.z / square.w, halved = plain * 0.5 + 0.5, depth = clip.z / clip.w;
+    bool zeroToOne = abs(gl_FragCoord.z - plain) < abs(gl_FragCoord.z - halved);
+    gl_FragDepth = clamp(zeroToOne ? depth : depth * 0.5 + 0.5, 0.0, 1.0);
     #else
     gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);
     #endif
     fragColor = apply_fog(vec4(color, 1.0), sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
-}
-#endif
-
-void main() {
-    #ifdef ASTRAL_BALL
-    if (ballCornerAt.z > 0.5) {
-        drawBall();
-        return;
-    }
-    gl_FragDepth = gl_FragCoord.z;
-    #endif
-    vec4 color = texture(Sampler0, texCoord0);
-    #ifdef ALPHA_CUTOUT
-    if (color.a < ALPHA_CUTOUT) {
-        discard;
-    }
-    #endif
-
-    color *= vertexColor * ColorModulator;
-
-    #ifdef GLINT
-    color.a = max(color.a, GlintAlpha);
-    #endif
-
-    #ifdef OIT_ALPHA_ONLY
-    executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
-    #else
-    fragColor = calculateFinalColor(color);
-    #endif
 }
