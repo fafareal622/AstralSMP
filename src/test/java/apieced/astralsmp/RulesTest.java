@@ -304,17 +304,18 @@ class RulesTest {
     }
 
     @Test
-    void bubbleTintSaysWhenItBegan() {
-        for (int tick : new int[]{0, 63, 64, 4095, 4096, 12345, 23999}) {
-            for (boolean closing : new boolean[]{false, true}) {
-                int tint = Bubble.tint(tick, closing);
-                for (int off = -1; off <= 1; off++) { // as the shader reads it, even if the colours are slightly off
-                    int r = ((tint >> 16) + off) / 4, g = ((tint >> 8 & 255) + off) / 4, b = ((tint & 255) + off) / 4;
-                    assertEquals(tick, (r % 8) * 4096 + g * 64 + b);
-                    assertEquals(closing, r >= 8);
-                }
+    void runesReadFromLeftToRight() {
+        for (int tick : new int[]{0, 77, 12345}) {
+            for (int i = 0; i + 1 < VoidRunes.WORD.length(); i++) {
+                Vector out = direction(VoidRunes.yaw(i, tick)), next = direction(VoidRunes.yaw(i + 1, tick));
+                Vector right = new Vector(out.getZ(), 0, -out.getX()); // for someone who looks at the letter from outside
+                assertTrue(next.dot(right) > 0.2);
             }
         }
+    }
+
+    private static Vector direction(float yaw) {
+        return new Vector(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw)));
     }
 
     @Test

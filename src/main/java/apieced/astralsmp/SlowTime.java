@@ -39,7 +39,7 @@ import java.util.UUID;
 
 /** Time runs five times slower for everything in the {@link Bubble} of someone whose {@link Special} is on, apart from themselves. */
 public class SlowTime implements Listener {
-    /** Blocks in every direction from the middle of the bubble. Must match ball.glsl. */
+    /** Blocks in every direction from the middle of the bubble. */
     static final double REACH = 10;
     private static final int SLOWER = 5;
     /** The fastest someone can glide, in blocks a tick. */

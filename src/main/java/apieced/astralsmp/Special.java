@@ -33,6 +33,7 @@ public class Special implements Listener {
     private final GodArmor armor;
     private final SlowTime slowTime;
     private final Afterimages images;
+    private final VoidRunes runes;
     private final Map<UUID, Run> running = new HashMap<>();
     private final Map<UUID, Integer> ready = new HashMap<>(); // the tick when it can be used again
 
@@ -57,6 +58,7 @@ public class Special implements Listener {
         this.armor = armor;
         slowTime = new SlowTime(plugin);
         images = new Afterimages(plugin);
+        runes = new VoidRunes(plugin, armor);
         plugin.getServer().getPluginManager().registerEvents(slowTime, plugin);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
@@ -115,6 +117,7 @@ public class Special implements Listener {
         });
         slowTime.tick(wearers, bubbles, now);
         images.tick();
+        runes.tick();
         ready.entrySet().removeIf(entry -> {
             if (now < entry.getValue()) return false;
             Player p = plugin.getServer().getPlayer(entry.getKey());
@@ -237,5 +240,6 @@ public class Special implements Listener {
         running.clear();
         slowTime.shutdown();
         images.shutdown();
+        runes.shutdown();
     }
 }

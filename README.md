@@ -93,7 +93,7 @@ Abilities recharge faster with more stardust:
 
 ## God armor
 
-The **God Helmet**, **God Chestplate**, **God Leggings** and **God Boots** are netherite armor that only admins can hand out, with `/astral giveitem`. Wear all four and use `/astral ability quaternary` for its **Special**:
+The **God Helmet**, **God Chestplate**, **God Leggings** and **God Boots** are netherite armor that only admins can hand out, with `/astral giveitem`. Whoever wears all four has the letters of an enchanting table circling their body, which spell "void". Use `/astral ability quaternary` for its **Special**:
 
 - For 8 seconds, time runs five times slower for everything inside a clear, rippling ball that reaches 10 blocks in every direction: mobs, other players, arrows, fireballs, falling blocks, TNT and dropped items. The ball appears around you and stays where you used it, even if you walk out. Walking, jumping, falling, attacking and mining are all slowed.
 - You keep your speed, and so do what you ride, what you shoot and anyone else whose Special is on. Players in creative mode aren't slowed.
@@ -226,7 +226,7 @@ cargo run --release --manifest-path pack-builder/Cargo.toml
 
 This creates `target/AstralPack.zip` for players to install.
 
-The bars, screen overlays and item textures are drawn by `pack-builder/art.py` and committed under `pack-builder/assets/generated`. After changing it, run `python3 pack-builder/art.py` (needs Pillow) and commit the results.
+The bars, screen overlays and item textures are drawn by `pack-builder/art.py` and committed under `pack-builder/assets/generated`. After changing it, run `python3 pack-builder/art.py` (needs Pillow and NumPy) and commit the results.
 
 Update the plugin and pack together. Replace any older Astral pack in the client and reload resources with F3+T.
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Draws the art the Rust pack builder can't: run `python3 pack-builder/art.py` (needs Pillow),
+"""Draws the art the Rust pack builder can't: run `python3 pack-builder/art.py` (needs Pillow and NumPy),
 commit what changes under assets/generated, then build the pack as usual. Glyph codes must match the Java."""
 import json, math, os, random, shutil
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "generated")
@@ -706,24 +707,70 @@ def black_hole():
               open(f"{ITEMS}/models/item/black_hole.json","w"))
     json.dump({"model":{"type":"minecraft:model","model":"astral:item/black_hole"}}, open(f"{ITEMS}/items/black_hole.json","w"))
 
+ROUND, BANDS, PANEL, SPLASH = 24, 12, 32, 32           # panels round the ball and from top to bottom, their pixels, and frames
 def area_bubble():
-    """The inside of a box, with an invisible texture that tells every corner which one it is. item.fsh draws the
-    rippling ball of the God armour in it, and corners.glsl reads the corners."""
-    lo, hi = 0, 16
-    walls = {"south": ([0,0,0],[16,16,0], [(lo,hi,lo),(lo,lo,lo),(hi,lo,lo),(hi,hi,lo)]), "north": ([0,0,16],[16,16,16], [(hi,hi,hi),(hi,lo,hi),(lo,lo,hi),(lo,hi,hi)]),
-             "up": ([0,0,0],[16,0,16], [(lo,lo,lo),(lo,lo,hi),(hi,lo,hi),(hi,lo,lo)]), "down": ([0,16,0],[16,16,16], [(lo,hi,hi),(lo,hi,lo),(hi,hi,lo),(hi,hi,hi)]),
-             "east": ([0,0,0],[0,16,16], [(lo,hi,hi),(lo,lo,hi),(lo,lo,lo),(lo,hi,lo)]), "west": ([16,0,0],[16,16,16], [(hi,hi,lo),(hi,lo,lo),(hi,lo,hi),(hi,hi,hi)])}
-    mark, elements = Image.new("RGBA", (16,16), (137,43,0,0)), []
-    for i, (side, (a, b, corners)) in enumerate(walls.items()):
-        u, v = i%4*4, i//4*4
-        for (x, y, z), (du, dv) in zip(corners, ((0,0),(0,2),(2,2),(2,0))):       # the order Minecraft gives the corners
-            which = (x == 0) + 2*(y == 16) + 4*(z == 0)                            # items are shown turned half round
-            for j in range(4): mark.putpixel((u+du+j%2, v+dv+j//2), (137,43,200+which,0))
-        elements.append({"from":a, "to":b, "shade":False, "light_emission":15, "faces":{side:{"uv":[u+1,v+1,u+3,v+3],"texture":"#m","tintindex":0}}})
-    mark.save(f"{ITEMS}/textures/item/bubble.png")
-    json.dump({"textures":{"m":"astral:item/bubble","particle":"astral:item/bubble"},"elements":elements}, open(f"{ITEMS}/models/item/bubble.json","w"))
-    json.dump({"model":{"type":"minecraft:model","model":"astral:item/bubble","tints":[{"type":"minecraft:custom_model_data","index":0,"default":0xFFFFFF}]}},
-              open(f"{ITEMS}/items/bubble.json","w"))
+    """The clear ball of the God armour: flat panels, each cut to its shape by its own piece of the texture, which is
+    animated with rings running over it like drops on water. Its radius is 16, or one block. Most of it is left empty,
+    because Minecraft doesn't draw water or clouds behind a see-through pixel of an item."""
+    half = ROUND//2                                     # the two halves are the same
+    elements, at, inside = [], np.zeros((BANDS*PANEL, half*PANEL, 3)), np.zeros((BANDS*PANEL, half*PANEL), bool)
+    delta = math.pi/ROUND
+    for band in range(BANDS):
+        low, high = (math.pi*(band + k)/BANDS - math.pi/2 for k in (0, 1))
+        (r0, y0), (r1, y1) = ((16*math.cos(a)*math.cos(delta), 16*math.sin(a)) for a in (low, high))
+        long = math.hypot(r1-r0, y1-y0)
+        out, along = ((y1-y0)/long, (r0-r1)/long), ((r1-r0)/long, (y1-y0)/long)   # away from the middle, and up the panel
+        away, a, b = out[0]*r0 + out[1]*y0, along[0]*r0 + along[1]*y0, along[0]*r1 + along[1]*y1
+        w0, w1 = 16*math.cos(low)*math.sin(delta), 16*math.cos(high)*math.sin(delta)
+        wide, tilt = max(w0, w1), math.degrees(math.atan2(out[1], out[0]))
+        for k in range(ROUND):
+            col, turn = k % half, 360*k/ROUND
+            u, v, size = col*16/half, (BANDS-1-band)*16/BANDS, (16/half, 16/BANDS)
+            uv = [u, v, u+size[0], v+size[1]]
+            elements.append({"from":[round(8-wide,4), round(8+a,4), round(8-away,4)], "to":[round(8+wide,4), round(8+b,4), round(8-away,4)],
+                             "rotation":{"origin":[8,8,8], "x":round(tilt,4), "y":turn, "z":0}, "shade":False, "shade_direction_override":"up",
+                             "light_emission":15, "faces":{"south":{"uv":uv,"texture":"#s"}, "north":{"uv":[uv[2],v,u,uv[3]],"texture":"#s"}}})
+            if k >= half: continue
+            for py in range(PANEL):
+                t = 1 - (py+.5)/PANEL
+                for px in range(PANEL):
+                    x = ((px+.5)/PANEL*2 - 1)*wide
+                    y, x0, c, s_ = a + (b-a)*t, (BANDS-1-band)*PANEL+py, math.cos(math.radians(turn)), math.sin(math.radians(turn))
+                    rho, up = out[0]*away + along[0]*y, out[1]*away + along[1]*y
+                    at[x0, col*PANEL+px] = (x*c - rho*s_, up, -x*s_ - rho*c)       # where this pixel ends up
+                    inside[x0, col*PANEL+px] = abs(x) <= w0 + (w1-w0)*t + .02
+    at /= np.linalg.norm(at, axis=2, keepdims=True)
+    lon, height = np.arctan2(at[...,2], at[...,0]), at[...,1]
+    rows, cols = np.indices(inside.shape)
+    neon = np.array([(74,240,255), (96,170,255), (176,120,255), (255,110,226), (176,120,255), (96,170,255)], float)   # round the ball
+    hue = neon[np.floor((lon*2/(2*math.pi) + height*.35) % 1*6).astype(int)]
+    drops = [(.5,.62,0), (2.2,.2,.4), (1.3,.9,.6), (2.9,.48,.2), (1.6,.05,.8)]       # where they fall, and when
+    sheet = Image.new("RGBA", (4*half*PANEL, SPLASH//4*BANDS*PANEL))
+    for frame in range(SPLASH):
+        glow = np.zeros(inside.shape)
+        for around, up, when in drops:
+            part = (frame/SPLASH + when) % 1
+            # the same drop on both halves, and the nearer one counts
+            near = np.abs(at[...,0]*math.cos(around) + at[...,2]*math.sin(around))*math.sqrt(1-up*up) + height*up
+            far = np.arccos(np.clip(near, -1, 1))
+            fade = min(1, part*12)*(1-part)**.8
+            for ring, power in enumerate((1, .62, .36)):
+                front = part*1.5 - ring*.17
+                if front <= 0: continue
+                glow = np.maximum(glow, power*fade*np.clip(1.25 - np.abs(far-front)/.03, 0, 1))
+        base = np.clip(1 - np.abs(height+.1)/.07, 0, 1)                        # a brighter foot, where it meets the ground
+        film = np.where((rows % 2 == 0) & (cols % 2 == 0), .3, 0)
+        film = np.where(((rows+cols) % 2 == 0) & (base > 0), np.maximum(film, .2 + .3*base), film)
+        level = np.select([glow > .66, glow > .4, glow > .2, glow > .09], [.95, .74, .5, .3], 0)  # a few steps, as in pixel art
+        alpha = np.maximum(level, film)*inside
+        white = np.select([glow > .66, glow > .4], [.85, .4], 0)[...,None]
+        rgba = np.dstack([hue + (255-hue)*white, alpha*255]).round().astype(np.uint8)
+        rgba[alpha == 0] = 0
+        sheet.paste(Image.fromarray(rgba, "RGBA"), (frame%4*half*PANEL, frame//4*BANDS*PANEL))
+    sheet.save(f"{ITEMS}/textures/item/bubble.png", optimize=True)
+    json.dump({"animation":{"width":half*PANEL,"height":BANDS*PANEL,"frametime":2,"interpolate":True}}, open(f"{ITEMS}/textures/item/bubble.png.mcmeta","w"))
+    json.dump({"textures":{"s":"astral:item/bubble","particle":"astral:item/bubble"},"elements":elements}, open(f"{ITEMS}/models/item/bubble.json","w"))
+    json.dump({"model":{"type":"minecraft:model","model":"astral:item/bubble"}}, open(f"{ITEMS}/items/bubble.json","w"))
 
 # ---- Blood star ----
 # Pixel art with one image pixel for each interface pixel, like Minecraft's own: a few flat colours,
